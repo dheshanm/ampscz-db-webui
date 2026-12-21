@@ -215,6 +215,7 @@ export interface FormsDataDictionary {
   field_label: string | null;
   field_name: string | null;
   field_note: string | null;
+  field_order: number | null;
   field_type: string | null;
   form_name: string | null;
   identifier: string | null;

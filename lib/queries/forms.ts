@@ -41,6 +41,26 @@ export async function getFormRecord(
   };
 }
 
+/**
+ * All of a subject's values, merged per event across forms (incl. the
+ * `uncategorized` status row). Branching logic reads fields from other forms in
+ * the same event and, via [event][var], from other events.
+ */
+export async function getSubjectValues(subjectId: string): Promise<Record<string, FormData>> {
+  "use cache";
+  cacheLife("hours");
+
+  const rows = await db
+    .selectFrom("forms.forms")
+    .select(["event_name", "form_data"])
+    .where("subject_id", "=", subjectId)
+    .execute();
+
+  const byEvent: Record<string, FormData> = {};
+  for (const r of rows) Object.assign((byEvent[r.event_name] ??= {}), r.form_data as FormData);
+  return byEvent;
+}
+
 /** One form for one subject across all events (longitudinal view). */
 export async function getFormAcrossEvents(
   subjectId: string,

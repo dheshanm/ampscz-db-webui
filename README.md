@@ -4,7 +4,7 @@ A read-only, REDCap-style viewer for the forms data that
 [`ampscz-formsdb`](../ampscz-formsdb) loads into Postgres (`ampscz_db`).
 
 - **Record status grid**: forms × timepoints for one subject, colored by `<form>_complete`.
-- **Form view**: every dictionary field with labels, all options, the selected value(s), section headers, matrix groups, branching logic and calc formulas.
+- **Form view**: every dictionary field with labels, all options, the selected value(s), section headers, matrix groups and calc formulas. **Branching logic is evaluated** (fields whose logic is false are hidden, as in REDCap). An *Ignore branching logic* toggle shows everything. A field hidden by its logic that still holds data stays visible, flagged amber.
 - **Longitudinal view**: one form, with variables × timepoints and changed values highlighted.
 - **Explore**: distribution of any variable (split by cohort, network, site or timepoint) and trajectories across timepoints.
 - **Fast navigation**: `⌘K` jumps to a subject, form or variable. `[` / `]` move between timepoints, `j` / `k` between subjects (within the current site/network/cohort filter), `g` opens the grid and `l` the longitudinal view.
@@ -42,7 +42,8 @@ Each page renders a static shell, and the data streams in behind `<Suspense>`. D
 | REDCap appends missing-data codes (`-3`, `-9`, `1901-01-01`, …) to every checkbox, and some options are no longer in the dictionary | `extraCheckboxOptions` |
 | Form status (`<form>_complete`) lives in the `uncategorized` row of each event | `lib/queries/subjects.ts` |
 | Status can exist without imported form data (shown as `∅`) | record grid, form sidebar |
-| The dictionary has no order column, so it's read in `ctid` order (the table is rebuilt from the CSV each run) | `lib/dictionary.ts` |
+| Fields are ordered by `field_order` (row position in the REDCap metadata export, written by the import). Physical `ctid` order isn't insertion order in Postgres | `lib/dictionary.ts` |
+| Branching logic: `[var]`, `[event][var]`, checkbox `[var(code)]`, `= <> != < > <= >=`, `and`/`or`, `datediff`, `if`, arithmetic. Missing = blank; `<`/`>` on blank is false; unparseable logic is shown as "not evaluable" instead of guessed | `lib/branching.ts` |
 | Numeric sentinels (`-3`, `-9`, `-99`, `999` = calc couldn't compute) are excluded from numeric charts by default, with excluded counts shown and a toggle to include them | `lib/queries/explore.ts` |
 | RPMS dates carry a UTC offset | `lib/format.ts` |
 

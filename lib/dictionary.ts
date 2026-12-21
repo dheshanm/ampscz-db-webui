@@ -1,7 +1,6 @@
 import "server-only";
 
 import { cacheLife } from "next/cache";
-import { sql } from "kysely";
 import { parseChoices } from "./choices";
 import type { FieldDef } from "./display";
 import { db } from "./db";
@@ -21,12 +20,13 @@ const TTL_MS = 60 * 60 * 1000;
 let memo: { at: number; promise: Promise<Dictionary> } | null = null;
 
 async function loadDictionary(): Promise<Dictionary> {
-  // The table has no ordering column. The pipeline rebuilds it with
-  // pandas `to_sql(if_exists="replace")`, so physical (ctid) order == CSV order.
+  // field_order = row position in the REDCap metadata export (written by
+  // ampscz-formsdb import_data_dictionary.py). Physical (ctid) order is NOT
+  // insertion order in Postgres, so never rely on it.
   const rows = await db
     .selectFrom("forms.data_dictionary")
     .selectAll()
-    .orderBy(sql`ctid`)
+    .orderBy("field_order")
     .execute();
 
   const fields: Field[] = rows

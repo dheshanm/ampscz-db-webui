@@ -9,10 +9,11 @@ import { SubjectHeader, subjectNavBindings } from "@/components/subject/subject-
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
+import { type BranchResult, evaluateBranching } from "@/lib/branching";
 import { getDictionaryFormOrder, getFormFields } from "@/lib/dictionary";
 import { eventLabel, parseEvent } from "@/lib/events";
 import { humanize } from "@/lib/format";
-import { getFormRecord } from "@/lib/queries/forms";
+import { getFormRecord, getSubjectValues } from "@/lib/queries/forms";
 import { getSubjectRecords } from "@/lib/queries/subjects";
 import { pickScope, routes } from "@/lib/routes";
 import { statusKey } from "@/lib/status";
@@ -32,13 +33,18 @@ async function FormContent({ params, searchParams }: Pick<Props, "params" | "sea
   const scope = pickScope(await searchParams);
   const hrefFor = (id: string) => routes.form(id, event, form, scope);
 
-  const [records, record, fields, formOrder, subjectBindings] = await Promise.all([
+  const [records, record, fields, formOrder, subjectBindings, values] = await Promise.all([
     getSubjectRecords(subjectId),
     getFormRecord(subjectId, event, form),
     getFormFields(form),
     getDictionaryFormOrder(),
     subjectNavBindings(subjectId, scope, hrefFor),
+    getSubjectValues(subjectId),
   ]);
+
+  // Evaluate branching logic on the server; only the small result map goes to the client.
+  const branching: Record<string, BranchResult> = {};
+  for (const f of fields) if (f.branching) branching[f.name] = evaluateBranching(f.branching, { event, values });
 
   const cellByKey = new Map(records.cells.map((c) => [`${c.form}|${c.event}`, c]));
   const statusOf = (f: string, e: string) => statusKey(records.statuses[e]?.[f], cellByKey.has(`${f}|${e}`));
@@ -122,7 +128,7 @@ async function FormContent({ params, searchParams }: Pick<Props, "params" | "sea
           </div>
 
           {record ? (
-            <FormRenderer form={form} fields={fields} data={record.data} />
+            <FormRenderer form={form} fields={fields} data={record.data} branching={branching} />
           ) : (
             <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
               No <code>{form}</code> data for {subjectId} at {eventLabel(event)}.
