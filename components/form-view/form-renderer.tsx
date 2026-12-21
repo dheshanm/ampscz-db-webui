@@ -165,12 +165,14 @@ function BranchBadge({ field, branch }: { field: FieldDef; branch?: BranchResult
         </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-md text-xs">
+        <div className="min-w-0">
         <div className="font-mono break-all">Show if: {field.branching}</div>
         {branch && branch.show !== true && (
           <div className="mt-1">
             {branch.show === null ? `Could not evaluate: ${branch.error}` : "Evaluates to false (hidden)"}
           </div>
         )}
+        </div>
       </TooltipContent>
     </Tooltip>
   );

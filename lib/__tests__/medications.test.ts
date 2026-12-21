@@ -1,0 +1,201 @@
+import { describe, expect, it } from "vitest";
+import {
+  classFamily,
+  cleanMedDate,
+  type MedRow,
+  positionPct,
+  studyDay,
+  timeTicks,
+  timeWindow,
+  toTimelineRows,
+  sortMedRows,
+  medStatus,
+} from "../medications";
+
+const med = (over: Partial<MedRow>): MedRow => ({
+  sourceForm: "current_pharmaceutical_treatment_floating_med_125",
+  medIdx: 1,
+  medId: 20,
+  medName: "amitriptyline",
+  medClass: "ANTIDEPRESSANT",
+  indication: null,
+  indicationComment: null,
+  dosage: null,
+  use: 1,
+  frequencyPerMonth: null,
+  compliance: null,
+  start: "2024-01-01",
+  end: "2024-03-01",
+  stopped: true,
+  durationDays: null,
+  durationSource: null,
+  ...over,
+});
+
+describe("cleanMedDate", () => {
+  it("drops placeholder and missing-code years", () => {
+    expect(cleanMedDate("1903-03-03")).toMatchObject({ date: null, reason: "missing-data code (−3)" });
+    expect(cleanMedDate("1909-09-09")).toMatchObject({ date: null, reason: "missing-data code (−9)" });
+    expect(cleanMedDate("1901-01-01")).toMatchObject({ date: null, raw: "1901-01-01" });
+    expect(cleanMedDate("1900-03-03").date).toBeNull();
+    expect(cleanMedDate("2024-05-01")).toEqual({ date: "2024-05-01" });
+    expect(cleanMedDate(null)).toEqual({ date: null });
+  });
+});
+
+describe("studyDay (DPdash convention)", () => {
+  it("counts consent as day 1 with no day 0", () => {
+    expect(studyDay("2024-01-10", "2024-01-10")).toBe(1);
+    expect(studyDay("2024-01-11", "2024-01-10")).toBe(2);
+    expect(studyDay("2024-01-09", "2024-01-10")).toBe(-2);
+  });
+
+  it("matches start_days_from_consent for real midnight-dated rows", () => {
+    // [consent, start, stored start_days_from_consent] from forms_derived.medication_data
+    const rows: [string, string, number][] = [
+      ["2023-09-08", "2023-11-07", 61], // NC23705
+      ["2024-10-01", "2024-04-04", -181], // TE55318
+      ["2024-05-03", "2024-05-01", -3], // GW63683
+      ["2023-09-29", "2007-08-30", -5875], // CM11781
+      ["2023-07-27", "2023-08-01", 6], // LS56289
+    ];
+    for (const [consent, start, stored] of rows) expect(studyDay(start, consent)).toBe(stored);
+  });
+});
+
+describe("classFamily", () => {
+  it("maps every class in the table", () => {
+    const classes = [
+      "NO_MEDS", "ANTIDEPRESSANT", "VITAMIN/SUPPLEMENT", "STIMULANT", "ANTIPSYCHOTIC", "SPECIAL CODE", "OTHER",
+      "ALLERGY/COLD", "BENZODIAZEPINE", "ANTIBIOTIC", "MOOD STABILIZER", "MISC. PSYCHOTROPIC",
+      "NONBENZO ANXIOLYTIC", "NSAID/ANTIINFLAMMATORY", "UNCATEGORIZED", "STEROID", "DIET PILL",
+    ];
+    for (const c of classes) expect(classFamily(c).color).toMatch(/^var\(--viz-/);
+    expect(classFamily("BENZODIAZEPINE").key).toBe(classFamily("NONBENZO ANXIOLYTIC").key);
+    expect(classFamily("ANTIPSYCHOTIC").color).toBe("var(--viz-1)");
+    expect(classFamily("STEROID").key).toBe("other");
+    expect(classFamily(null).key).toBe("other");
+  });
+});
+
+describe("toTimelineRows", () => {
+  const today = "2025-06-01";
+  it("classifies row kinds and separates non-medication rows", () => {
+    const { rows, noMeds, specialCodes } = toTimelineRows(
+      [
+        med({ medIdx: 1 }),
+        med({ medIdx: 2, stopped: false, end: "2025-01-01" }),
+        med({ medIdx: 3, start: null }),
+        med({ medIdx: 4, end: null, stopped: null }),
+        med({ medIdx: 5, start: "1901-01-01", end: "1903-03-03", durationDays: 90, durationSource: "lifetime_ap_exposure_screen" }),
+        med({ medIdx: 6, medClass: "NO_MEDS", medName: "NO MEDS" }),
+        med({ medIdx: 7, medClass: "SPECIAL CODE", medName: "NO INFORMATION" }),
+      ],
+      "2024-01-10",
+      today,
+    );
+    expect(Object.fromEntries(rows.map((r) => [r.med.medIdx, r.kind]))).toEqual({
+      1: "range",
+      2: "ongoing",
+      3: "openStart",
+      4: "openEnd",
+      5: "undated",
+    });
+    expect(noMeds).toHaveLength(1);
+    expect(specialCodes).toHaveLength(1);
+    expect(rows.find((r) => r.med.medIdx === 5)?.start.reason).toBe("placeholder date (1901)");
+    expect(rows.find((r) => r.med.medIdx === 1)?.startDay).toBe(-10);
+  });
+
+  it("flags end-before-start and future end dates", () => {
+    const { rows } = toTimelineRows(
+      [med({ start: "2024-05-01", end: "2024-04-01" }), med({ medIdx: 2, end: "2026-01-01" })],
+      "2024-01-10",
+      today,
+    );
+    expect(rows[0].flags.concat(rows[1].flags)).toEqual(
+      expect.arrayContaining(["End date is before start date", "End date is in the future"]),
+    );
+  });
+
+  it("puts current entries before past ones, then by start date", () => {
+    const { rows } = toTimelineRows(
+      [
+        med({ medIdx: 1, sourceForm: "past_pharmaceutical_treatment", start: "2010-01-01" }),
+        med({ medIdx: 2, start: "2024-06-01" }),
+        med({ medIdx: 3, start: "2024-02-01" }),
+      ],
+      "2024-01-10",
+      today,
+    );
+    expect(rows.map((r) => r.med.medIdx)).toEqual([3, 2, 1]);
+  });
+});
+
+describe("timeWindow / ticks", () => {
+  const { rows } = toTimelineRows(
+    [
+      med({ medIdx: 1, sourceForm: "past_pharmaceutical_treatment", start: "1995-01-01", end: "2023-12-01" }),
+      med({ medIdx: 2, start: "2024-02-01", end: "2024-09-01" }),
+    ],
+    "2024-01-10",
+    "2025-06-01",
+  );
+
+  it("clips old starts in the study window but keeps them in full history", () => {
+    const study = timeWindow(rows, "2024-01-10", ["2024-01-10", "2025-01-15"], false);
+    expect(study.start > "2022-12-01" && study.start < "2023-01-10").toBe(true);
+    expect(study.end >= "2025-01-15").toBe(true);
+    const full = timeWindow(rows, "2024-01-10", [], true);
+    expect(full.start < "1995-01-01").toBe(true);
+    expect(positionPct("1995-01-01", study)).toBeLessThan(0);
+  });
+
+  it("scales tick spacing with the span", () => {
+    const short = timeTicks({ start: "2024-01-15", end: "2024-12-20" });
+    expect(short.length).toBeGreaterThanOrEqual(10);
+    expect(short[0]).toEqual({ date: "2024-02-01", label: "Feb 24" });
+    const long = timeTicks({ start: "1994-06-01", end: "2025-06-01" });
+    expect(long.length).toBeLessThan(10);
+    expect(long.every((t) => /^\d{4}$/.test(t.label))).toBe(true);
+  });
+});
+
+describe("sortMedRows", () => {
+  const { rows } = toTimelineRows(
+    [
+      med({ medIdx: 1, medName: "zoloft", dosage: 100, start: "2024-03-01" }),
+      med({ medIdx: 2, medName: "Abilify", dosage: 2.5, start: null }),
+      med({ medIdx: 3, medName: "lithium", dosage: 10, start: "2023-01-01" }),
+      med({ medIdx: 4, medName: "Lithium", dosage: null, start: "2024-03-01" }),
+    ],
+    "2024-01-10",
+    "2025-06-01",
+  );
+  const ids = (rs: typeof rows) => rs.map((r) => r.med.medIdx);
+
+  it("keeps missing values last in both directions", () => {
+    // Timeline (input) order is [3, 2, 4, 1]; 4 and 1 share a start date, so they keep that order.
+    expect(ids(rows)).toEqual([3, 2, 4, 1]);
+    expect(ids(sortMedRows(rows, "start", "asc"))).toEqual([3, 4, 1, 2]);
+    expect(ids(sortMedRows(rows, "start", "desc"))).toEqual([4, 1, 3, 2]);
+  });
+
+  it("sorts doses numerically", () => {
+    expect(ids(sortMedRows(rows, "dose", "asc"))).toEqual([2, 3, 1, 4]);
+  });
+
+  it("sorts names case-insensitively and keeps ties in input order", () => {
+    expect(ids(sortMedRows(rows, "name", "asc"))).toEqual([2, 3, 4, 1]);
+  });
+
+  it("does not mutate the input", () => {
+    const before = ids(rows);
+    sortMedRows(rows, "dose", "desc");
+    expect(ids(rows)).toEqual(before);
+  });
+
+  it("derives status labels", () => {
+    expect(medStatus(rows.find((r) => r.med.medIdx === 2)!)).toBe("stopped");
+  });
+});

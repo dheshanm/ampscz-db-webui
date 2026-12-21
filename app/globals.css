@@ -139,6 +139,7 @@
   --viz-text-2: #666666;
   --viz-grid: #e5e5e5;
   --viz-context: #c4c4c4; /* recessive per-subject lines */
+  --viz-other: #8c8c8c; /* folded "other" category (neutral) */
   --viz-1: #257de0;
   --viz-2: #f47230;
   --viz-3: #00b894;
@@ -156,6 +157,7 @@
   --viz-text-2: #9c9c9c;
   --viz-grid: #333333;
   --viz-context: #4a4a4a;
+  --viz-other: #7a7a7a;
   --viz-1: #338ced;
   --viz-2: #e76624;
   --viz-3: #00a888;

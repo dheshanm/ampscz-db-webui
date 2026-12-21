@@ -1,0 +1,347 @@
+/**
+ * Medication timeline logic (pure; no DB, no clock reads).
+ *
+ * Source: forms_derived.medication_data, built by
+ * ampscz-formsdb/formsdb/runners/compute/compute_medication.py.
+ */
+
+/** One forms_derived.medication_data row, dates as "YYYY-MM-DD". */
+export interface MedRow {
+  sourceForm: string;
+  medIdx: number;
+  medId: number;
+  medName: string;
+  medClass: string;
+  indication: string | null;
+  indicationComment: string | null;
+  dosage: number | null;
+  use: number | null;
+  frequencyPerMonth: number | null;
+  compliance: number | null;
+  start: string | null;
+  end: string | null;
+  stopped: boolean | null;
+  durationDays: number | null;
+  durationSource: string | null;
+}
+
+/* ------------------------------------------------------------------ dates */
+
+const DAY_MS = 86_400_000;
+
+export function toUtcMs(date: string): number {
+  return Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10));
+}
+
+export function fromUtcMs(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+export function addDays(date: string, days: number): string {
+  return fromUtcMs(toUtcMs(date) + days * DAY_MS);
+}
+
+export interface CleanDate {
+  date: string | null;
+  /** Original value when it was dropped as a placeholder / missing-data code. */
+  raw?: string;
+  reason?: string;
+}
+
+/**
+ * REDCap/RPMS encode missing dates as placeholder years: 1903 (= −3),
+ * 1909 (= −9), 1901 (ongoing placeholder) and 1900. Any year before 1910 is
+ * treated as missing.
+ */
+export function cleanMedDate(value: string | null | undefined): CleanDate {
+  if (!value) return { date: null };
+  const date = value.slice(0, 10);
+  const year = Number(date.slice(0, 4));
+  if (year >= 1910) return { date };
+  const reason =
+    year === 1903
+      ? "missing-data code (−3)"
+      : year === 1909
+        ? "missing-data code (−9)"
+        : year === 1901
+          ? "placeholder date (1901)"
+          : "placeholder date";
+  return { date: null, raw: date, reason };
+}
+
+/**
+ * Study day, DPdash convention (dpdash.get_days_between_dates):
+ * consent = day 1, after = diff + 1, before = −(|diff| + 1). There is no day 0.
+ */
+export function studyDay(date: string, consent: string): number {
+  const diff = Math.round((toUtcMs(date) - toUtcMs(consent)) / DAY_MS);
+  return diff >= 0 ? diff + 1 : -(Math.abs(diff) + 1);
+}
+
+export function formatStudyDay(day: number): string {
+  return day > 0 ? `day ${day}` : `day −${Math.abs(day)}`;
+}
+
+/* ------------------------------------------------------------------ classes */
+
+export interface ClassFamily {
+  key: string;
+  label: string;
+  /** CSS color (validated palette slot). */
+  color: string;
+}
+
+const FAMILIES: Record<string, ClassFamily> = {
+  antipsychotic: { key: "antipsychotic", label: "Antipsychotic", color: "var(--viz-1)" },
+  antidepressant: { key: "antidepressant", label: "Antidepressant", color: "var(--viz-2)" },
+  moodStabilizer: { key: "moodStabilizer", label: "Mood stabilizer", color: "var(--viz-3)" },
+  anxiolytic: { key: "anxiolytic", label: "Benzodiazepine / anxiolytic", color: "var(--viz-4)" },
+  stimulant: { key: "stimulant", label: "Stimulant", color: "var(--viz-5)" },
+  miscPsychotropic: { key: "miscPsychotropic", label: "Misc. psychotropic", color: "var(--viz-6)" },
+  supplement: { key: "supplement", label: "Vitamin / supplement", color: "var(--viz-7)" },
+  other: { key: "other", label: "Other (somatic)", color: "var(--viz-other)" },
+};
+
+/** Fixed legend order (slot order). */
+export const FAMILY_ORDER = Object.values(FAMILIES);
+
+const CLASS_TO_FAMILY: Record<string, string> = {
+  ANTIPSYCHOTIC: "antipsychotic",
+  ANTIDEPRESSANT: "antidepressant",
+  "MOOD STABILIZER": "moodStabilizer",
+  BENZODIAZEPINE: "anxiolytic",
+  "NONBENZO ANXIOLYTIC": "anxiolytic",
+  STIMULANT: "stimulant",
+  "MISC. PSYCHOTROPIC": "miscPsychotropic",
+  "VITAMIN/SUPPLEMENT": "supplement",
+};
+
+/** Rows that are not medications: "no meds" answers and special codes. */
+export const NON_MEDICATION_CLASSES = new Set(["NO_MEDS", "SPECIAL CODE"]);
+
+export function classFamily(medClass: string | null | undefined): ClassFamily {
+  return FAMILIES[CLASS_TO_FAMILY[(medClass ?? "").toUpperCase()] ?? "other"];
+}
+
+/* ------------------------------------------------------------------ rows */
+
+export type RowKind = "range" | "ongoing" | "openStart" | "openEnd" | "undated";
+
+export interface TimelineRow {
+  key: string;
+  med: MedRow;
+  group: "current" | "past";
+  family: ClassFamily;
+  start: CleanDate;
+  end: CleanDate;
+  kind: RowKind;
+  ongoing: boolean;
+  startUnknown: boolean;
+  endUnknown: boolean;
+  flags: string[];
+  startDay: number | null;
+  endDay: number | null;
+}
+
+export interface SubjectMedications {
+  rows: TimelineRow[];
+  noMeds: MedRow[];
+  specialCodes: MedRow[];
+}
+
+/**
+ * Split a subject's medication rows into timeline rows, "no meds" answers and
+ * special codes. `today` is passed in so this stays pure.
+ */
+export function toTimelineRows(meds: MedRow[], consent: string | null, today: string): SubjectMedications {
+  const rows: TimelineRow[] = [];
+  const noMeds: MedRow[] = [];
+  const specialCodes: MedRow[] = [];
+
+  for (const med of meds) {
+    if (med.medClass === "NO_MEDS") {
+      noMeds.push(med);
+      continue;
+    }
+    if (med.medClass === "SPECIAL CODE") {
+      specialCodes.push(med);
+      continue;
+    }
+    const start = cleanMedDate(med.start);
+    const end = cleanMedDate(med.end);
+    const s = start.date;
+    const e = end.date;
+    const ongoing = med.stopped === false;
+
+    const flags: string[] = [];
+    if (s && e && e < s) flags.push("End date is before start date");
+    if (e && e > today) flags.push("End date is in the future");
+
+    let kind: RowKind;
+    if (!s && !e) kind = "undated";
+    else if (ongoing && e) kind = "ongoing";
+    else if (!s) kind = "openStart";
+    else if (!e) kind = "openEnd";
+    else kind = "range";
+
+    rows.push({
+      key: `${med.sourceForm}:${med.medIdx}`,
+      med,
+      group: med.sourceForm.startsWith("past") ? "past" : "current",
+      family: classFamily(med.medClass),
+      start,
+      end,
+      kind,
+      ongoing,
+      startUnknown: !s,
+      endUnknown: !e,
+      flags,
+      startDay: s && consent ? studyDay(s, consent) : null,
+      endDay: e && consent ? studyDay(e, consent) : null,
+    });
+  }
+
+  const sortDate = (r: TimelineRow) => r.start.date ?? r.end.date ?? "9999";
+  rows.sort(
+    (a, b) =>
+      (a.group === b.group ? 0 : a.group === "current" ? -1 : 1) ||
+      sortDate(a).localeCompare(sortDate(b)) ||
+      a.med.medName.localeCompare(b.med.medName),
+  );
+  return { rows, noMeds, specialCodes };
+}
+
+/* ------------------------------------------------------------------ axis */
+
+export interface Window {
+  start: string;
+  end: string;
+}
+
+/**
+ * Visible time range. Default ("study window"): a year before consent (or the
+ * earliest start within 3 years of consent) through the last visit / latest end.
+ * Full history: everything placed on the timeline.
+ */
+export function timeWindow(rows: TimelineRow[], consent: string | null, visits: string[], full: boolean): Window {
+  const placed = rows.filter((r) => r.kind !== "undated");
+  const all = [
+    ...placed.flatMap((r) => [r.start.date, r.end.date]),
+    ...visits,
+    ...(consent ? [consent] : []),
+  ].filter((d): d is string => !!d);
+  if (all.length === 0) {
+    const anchor = consent ?? "2020-01-01";
+    return { start: addDays(anchor, -365), end: addDays(anchor, 365) };
+  }
+  const min = (xs: string[]) => xs.reduce((a, b) => (b < a ? b : a));
+  const max = (xs: string[]) => xs.reduce((a, b) => (b > a ? b : a));
+
+  let start: string;
+  let end: string;
+  if (full || !consent) {
+    start = min(all);
+    end = max(all);
+  } else {
+    const nearStarts = placed
+      .map((r) => r.start.date)
+      .filter((d): d is string => !!d && d >= addDays(consent, -3 * 365));
+    start = min([addDays(consent, -365), ...nearStarts]);
+    end = max([addDays(consent, 30), ...visits, ...placed.map((r) => r.end.date).filter((d): d is string => !!d)]);
+  }
+  // 2% padding on each side so markers at the edges stay visible.
+  const pad = Math.max(7, Math.round((toUtcMs(end) - toUtcMs(start)) / DAY_MS / 50));
+  return { start: addDays(start, -pad), end: addDays(end, pad) };
+}
+
+/** Position of a date in the window, in percent (unclamped). */
+export function positionPct(date: string, w: Window): number {
+  const lo = toUtcMs(w.start);
+  const hi = toUtcMs(w.end);
+  return ((toUtcMs(date) - lo) / (hi - lo)) * 100;
+}
+
+export interface Tick {
+  date: string;
+  label: string;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Calendar ticks aligned to month starts; step grows with the span. */
+export function timeTicks(w: Window): Tick[] {
+  const spanDays = (toUtcMs(w.end) - toUtcMs(w.start)) / DAY_MS;
+  const stepMonths =
+    spanDays > 365 * 40 ? 120 : spanDays > 365 * 16 ? 60 : spanDays > 365 * 8 ? 24 : spanDays > 365 * 4 ? 12 : spanDays > 365 * 1.5 ? 3 : 1;
+  let y = Number(w.start.slice(0, 4));
+  let m = Number(w.start.slice(5, 7)) - 1;
+  // Advance to the first month boundary inside the window that is a multiple of the step.
+  const total = () => y * 12 + m;
+  const aligned = (t: number) => t % stepMonths === 0;
+  const ticks: Tick[] = [];
+  for (let guard = 0; guard < 2000; guard++) {
+    const date = `${y}-${String(m + 1).padStart(2, "0")}-01`;
+    if (date > w.end) break;
+    if (date >= w.start && aligned(total())) {
+      ticks.push({ date, label: stepMonths >= 12 ? String(y) : `${MONTHS[m]} ${String(y).slice(2)}` });
+    }
+    m++;
+    if (m === 12) {
+      m = 0;
+      y++;
+    }
+  }
+  return ticks;
+}
+
+/* ------------------------------------------------------------------ table sort */
+
+export type MedSortKey = "name" | "class" | "dose" | "start" | "end" | "duration" | "status";
+export type SortDir = "asc" | "desc";
+
+export function medStatus(r: TimelineRow): string {
+  if (r.kind === "undated") return "undated";
+  if (r.ongoing) return "ongoing";
+  if (r.med.stopped) return "stopped";
+  if (r.kind === "openEnd") return "end unknown";
+  return "—";
+}
+
+function sortValue(r: TimelineRow, key: MedSortKey): string | number | null {
+  switch (key) {
+    case "name":
+      return r.med.medName || null;
+    case "class":
+      return r.med.medClass || null;
+    case "status": {
+      const s = medStatus(r);
+      return s === "—" ? null : s;
+    }
+    case "dose":
+      return r.med.dosage;
+    case "start":
+      return r.start.date;
+    case "end":
+      return r.end.date;
+    case "duration":
+      return r.med.durationDays;
+  }
+}
+
+const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+
+/**
+ * Sort table rows by a column. Missing values always go last (in both
+ * directions); ties keep the incoming order (Array.prototype.sort is stable).
+ * Returns a new array.
+ */
+export function sortMedRows(rows: TimelineRow[], key: MedSortKey, dir: SortDir): TimelineRow[] {
+  const sign = dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const va = sortValue(a, key);
+    const vb = sortValue(b, key);
+    if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1;
+    const c = typeof va === "number" && typeof vb === "number" ? va - vb : collator.compare(String(va), String(vb));
+    return sign * c;
+  });
+}

@@ -26,6 +26,7 @@ export const routes = {
   subject: (id: string, scope: Scope = {}) => `/subjects/${id}${scopeQuery(scope)}`,
   form: (id: string, event: string, form: string, scope: Scope = {}) =>
     `/subjects/${id}/${event}/${form}${scopeQuery(scope)}`,
+  medications: (id: string, scope: Scope = {}) => `/subjects/${id}/medications${scopeQuery(scope)}`,
   longitudinal: (id: string, form: string, scope: Scope = {}) =>
     `/subjects/${id}/longitudinal/${form}${scopeQuery(scope)}`,
   explore: (params: Record<string, string | undefined>) => {

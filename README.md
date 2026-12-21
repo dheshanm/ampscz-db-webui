@@ -6,6 +6,7 @@ A read-only, REDCap-style viewer for the forms data that
 - **Record status grid**: forms × timepoints for one subject, colored by `<form>_complete`.
 - **Form view**: every dictionary field with labels, all options, the selected value(s), section headers, matrix groups and calc formulas. **Branching logic is evaluated** (fields whose logic is false are hidden, as in REDCap). An *Ignore branching logic* toggle shows everything. A field hidden by its logic that still holds data stays visible, flagged amber.
 - **Longitudinal view**: one form, with variables × timepoints and changed values highlighted.
+- **Medications** (subject tab): timeline of `forms_derived.medication_data`, one bar per entry, colored by class family (7 psychotropic families + gray "other"). The axis shows calendar dates **and** study days (DPdash convention: consent = day 1, no day 0), with consent and visit markers. A *Full history* toggle zooms out past the study window. Bars link to the source form. Undated entries, "no meds" answers and special codes are listed below the chart.
 - **Explore**: distribution of any variable (split by cohort, network, site or timepoint) and trajectories across timepoints.
 - **Fast navigation**: `⌘K` jumps to a subject, form or variable. `[` / `]` move between timepoints, `j` / `k` between subjects (within the current site/network/cohort filter), `g` opens the grid and `l` the longitudinal view.
 
@@ -47,13 +48,13 @@ Each page renders a static shell, and the data streams in behind `<Suspense>`. D
 | Numeric sentinels (`-3`, `-9`, `-99`, `999` = calc couldn't compute) are excluded from numeric charts by default, with excluded counts shown and a toggle to include them | `lib/queries/explore.ts` |
 | RPMS dates carry a UTC offset | `lib/format.ts` |
 
-## Adding a module (e.g. medications)
+## Adding a subject-level module
 
-Subject-level views are registered in `lib/subject-views.ts`. For `forms_derived.medication_data`:
+Subject-level views are registered in `lib/subject-views.ts` (Medications is the reference example):
 
-1. `lib/queries/medications.ts`: a cached query by `subject_id`. The types already exist in `lib/db-types.ts`.
-2. `app/subjects/[subjectId]/medications/page.tsx`: follow the pattern in `app/subjects/[subjectId]/page.tsx` (Suspense + `SubjectHeader` + `KeyboardNav`).
-3. Register it in `SUBJECT_VIEWS`. The subject tab bar appears once there are two or more views.
+1. `lib/queries/<module>.ts`: a cached query by `subject_id` (see `lib/queries/medications.ts`).
+2. `app/subjects/[subjectId]/<module>/page.tsx`: follow `app/subjects/[subjectId]/medications/page.tsx` (Suspense + `SubjectHeader` + `KeyboardNav`).
+3. Register it in `SUBJECT_VIEWS` so it appears in the subject tab bar.
 
 Top-level sections go in `NAV` in `components/nav/app-sidebar.tsx`.
 
