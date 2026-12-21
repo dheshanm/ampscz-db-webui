@@ -1,0 +1,31 @@
+import { type NextRequest, NextResponse } from "next/server";
+import { searchFields } from "@/lib/dictionary";
+import { getFormsSummary } from "@/lib/queries/forms";
+import { listSubjects } from "@/lib/queries/subjects";
+
+/** Cmd+K backend: subjects, forms and variables matching `q`. */
+export async function GET(request: NextRequest) {
+  const q = (request.nextUrl.searchParams.get("q") ?? "").trim();
+  if (q.length < 2) return NextResponse.json({ subjects: [], forms: [], fields: [] });
+
+  const upper = q.toUpperCase();
+  const lower = q.toLowerCase();
+  const [subjects, forms, fields] = await Promise.all([
+    listSubjects(),
+    getFormsSummary(),
+    searchFields(q, 12),
+  ]);
+
+  return NextResponse.json({
+    subjects: subjects
+      .filter((s) => s.id.includes(upper))
+      .sort((a, b) => Number(!b.id.startsWith(upper)) - Number(!a.id.startsWith(upper)))
+      .slice(0, 10)
+      .map((s) => ({ id: s.id, site: s.siteId, cohort: s.cohort })),
+    forms: forms
+      .filter((f) => f.form.includes(lower) && f.form !== "uncategorized")
+      .slice(0, 8)
+      .map((f) => ({ form: f.form, nSubjects: f.nSubjects })),
+    fields,
+  });
+}

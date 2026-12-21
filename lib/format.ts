@@ -1,0 +1,52 @@
+/**
+ * Value formatting. The pipeline stores dates/times as ISO strings
+ * (`import_jsons.py` parses "%Y-%m-%d", "%H:%M", "%Y-%m-%d %H:%M" into datetimes
+ * and writes `.isoformat()`), so times come back as "1900-01-01T13:45:00".
+ */
+
+// RPMS-imported values may carry fractional seconds and a UTC offset ("…T00:00:00+00:00").
+const ISO_RE = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
+
+export function formatValue(value: unknown, validation?: string | null): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") {
+    const m = ISO_RE.exec(value);
+    if (m) {
+      const [, date, time] = m;
+      if (validation === "time" || date === "1900-01-01") return time;
+      if (validation?.startsWith("date_") || time === "00:00") return date;
+      return `${date} ${time}`;
+    }
+    return value;
+  }
+  if (typeof value === "number") return String(value);
+  return JSON.stringify(value);
+}
+
+/** "perceived_stress_scale" -> "Perceived Stress Scale" */
+export function humanize(name: string): string {
+  return name
+    .split("_")
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+const ENTITIES: Record<string, string> = {
+  "&nbsp;": " ",
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+};
+
+/** Dictionary labels have HTML tags stripped by the pipeline, but entities can remain. */
+export function cleanLabel(label: string | null | undefined): string {
+  if (!label) return "";
+  return label.replace(/&(nbsp|amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e] ?? e).trim();
+}
+
+export function isNumeric(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}

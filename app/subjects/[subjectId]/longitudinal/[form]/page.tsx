@@ -1,0 +1,143 @@
+import { Grid3x3 } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
+import { KeyboardNav } from "@/components/nav/keyboard-nav";
+import { SubjectHeader, subjectNavBindings } from "@/components/subject/subject-header";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getFormFields } from "@/lib/dictionary";
+import { displayValue, fieldHasValue, type FieldDef } from "@/lib/display";
+import { eventShortLabel, parseEvent } from "@/lib/events";
+import { humanize } from "@/lib/format";
+import { getFormAcrossEvents } from "@/lib/queries/forms";
+import { pickScope, routes } from "@/lib/routes";
+import { cn } from "@/lib/utils";
+
+type Props = PageProps<"/subjects/[subjectId]/longitudinal/[form]">;
+
+export default function LongitudinalPage({ params, searchParams }: Props) {
+  return (
+    <Suspense fallback={<Skeleton className="h-[70vh] w-full" />}>
+      <LongitudinalContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function LongitudinalContent({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+  const { subjectId, form } = await params;
+  const scope = pickScope(await searchParams);
+  const hrefFor = (id: string) => routes.longitudinal(id, form, scope);
+
+  const [records, fields, bindings] = await Promise.all([
+    getFormAcrossEvents(subjectId, form),
+    getFormFields(form),
+    subjectNavBindings(subjectId, scope, hrefFor),
+  ]);
+
+  // Dictionary fields that have data at any event; fall back to raw keys for undocumented forms.
+  const dataFields: FieldDef[] = fields.length
+    ? fields.filter((f) => f.type !== "descriptive" && records.some((r) => fieldHasValue(f, r.data)))
+    : [...new Set(records.flatMap((r) => Object.keys(r.data)))].sort().map((k) => ({
+        name: k,
+        form,
+        sectionHeader: null,
+        type: "text",
+        label: "",
+        choices: [],
+        choicesRaw: null,
+        note: null,
+        validation: null,
+        min: null,
+        max: null,
+        identifier: false,
+        branching: null,
+        matrixGroup: null,
+      }));
+
+  return (
+    <>
+      <SubjectHeader subjectId={subjectId} scope={scope} hrefFor={hrefFor} activeView="records" />
+      <KeyboardNav bindings={{ ...bindings, g: routes.subject(subjectId, scope) }} />
+
+      <div className="mb-3 flex flex-wrap items-end gap-3">
+        <div>
+          <h1 className="text-xl font-semibold">{humanize(form)}: across timepoints</h1>
+          <p className="text-sm text-muted-foreground">
+            <code>{form}</code> · {records.length} timepoints · {dataFields.length} variables with data. Highlighted cells
+            changed since the previous timepoint.
+          </p>
+        </div>
+        <Button variant="outline" size="sm" asChild className="ml-auto">
+          <Link href={routes.subject(subjectId, scope)}>
+            <Grid3x3 /> Grid
+          </Link>
+        </Button>
+      </div>
+
+      {records.length === 0 ? (
+        <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+          No <code>{form}</code> records for {subjectId}.
+        </div>
+      ) : (
+        <div className="overflow-auto rounded-lg border">
+          <table className="border-separate border-spacing-0 text-xs">
+            <thead className="sticky top-0 z-10 bg-background">
+              <tr>
+                <th className="sticky left-0 z-20 min-w-64 border-b bg-background px-3 py-2 text-left font-medium">
+                  Variable
+                </th>
+                {records.map((r) => (
+                  <th key={r.event} className="border-b border-l px-2 py-2 text-left font-medium whitespace-nowrap">
+                    <Link href={routes.form(subjectId, r.event, form, scope)} className="hover:underline" title={r.event}>
+                      {eventShortLabel(r.event)}
+                      {parseEvent(r.event).cohort === "HC" ? " HC" : ""}
+                    </Link>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {dataFields.map((f) => {
+                let prev: string | null = null;
+                return (
+                  <tr key={f.name} className="group align-top">
+                    <th className="sticky left-0 z-10 max-w-80 border-b bg-background px-3 py-1.5 text-left font-normal group-hover:bg-muted">
+                      <div className="line-clamp-2" title={f.label}>
+                        {f.label || f.name}
+                      </div>
+                      <Link
+                        href={routes.explore({ field: f.name, mode: "trajectory", highlight: subjectId })}
+                        className="font-mono text-[10px] text-muted-foreground hover:underline"
+                        title="Explore this variable"
+                      >
+                        {f.name}
+                      </Link>
+                    </th>
+                    {records.map((r) => {
+                      const v = displayValue(f, r.data);
+                      const changed = prev !== null && v !== "" && v !== prev;
+                      if (v !== "") prev = v;
+                      return (
+                        <td
+                          key={r.event}
+                          className={cn(
+                            "max-w-56 border-b border-l px-2 py-1.5 group-hover:bg-muted/50",
+                            changed && "bg-amber-500/10",
+                          )}
+                        >
+                          <div className="line-clamp-3 break-words" title={v}>
+                            {v || <span className="text-muted-foreground/40">·</span>}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

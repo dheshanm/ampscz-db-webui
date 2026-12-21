@@ -1,69 +1,111 @@
-import Image from "next/image";
+import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { listSubjects } from "@/lib/queries/subjects";
 
-export default function Home() {
+export default function OverviewPage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">AMPSCZ forms data</h1>
+        <p className="text-sm text-muted-foreground">
+          Read-only view of <code>forms.forms</code> as loaded by the ampscz-formsdb pipeline. Press{" "}
+          <kbd className="rounded border px-1 font-mono text-xs">⌘K</kbd> to jump to a subject, form or variable.
+        </p>
+      </div>
+      <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+        <OverviewContent />
+      </Suspense>
     </div>
+  );
+}
+
+async function OverviewContent() {
+  // Request-time only: never query the DB during `next build`.
+  await connection();
+  const subjects = await listSubjects();
+
+  type Row = { siteId: string; siteName: string; network: string; CHR: number; HC: number; total: number };
+  const bySite = new Map<string, Row>();
+  const byNetwork = new Map<string, { CHR: number; HC: number; total: number }>();
+  for (const s of subjects) {
+    const row = bySite.get(s.siteId) ?? { siteId: s.siteId, siteName: s.siteName, network: s.network, CHR: 0, HC: 0, total: 0 };
+    const net = byNetwork.get(s.network) ?? { CHR: 0, HC: 0, total: 0 };
+    row.total++;
+    net.total++;
+    if (s.cohort) {
+      row[s.cohort]++;
+      net[s.cohort]++;
+    }
+    bySite.set(s.siteId, row);
+    byNetwork.set(s.network, net);
+  }
+  const chr = subjects.filter((s) => s.cohort === "CHR").length;
+  const hc = subjects.filter((s) => s.cohort === "HC").length;
+  const sites = [...bySite.values()].sort((a, b) => a.network.localeCompare(b.network) || b.total - a.total);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Subjects" value={subjects.length} href="/subjects" />
+        <Stat label="CHR" value={chr} href="/subjects?cohort=CHR" />
+        <Stat label="HC" value={hc} href="/subjects?cohort=HC" />
+        {[...byNetwork].map(([n, c]) => (
+          <Stat key={n} label={n} value={c.total} href={`/subjects?network=${n}`} sub={`${c.CHR} CHR · ${c.HC} HC`} />
+        ))}
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Subjects by site</CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-muted-foreground">
+              <tr className="border-b">
+                <th className="py-2 pr-3 font-medium">Site</th>
+                <th className="py-2 pr-3 font-medium">Network</th>
+                <th className="py-2 pr-3 text-right font-medium">CHR</th>
+                <th className="py-2 pr-3 text-right font-medium">HC</th>
+                <th className="py-2 text-right font-medium">Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {sites.map((s) => (
+                <tr key={s.siteId} className="hover:bg-muted/40">
+                  <td className="py-1.5 pr-3">
+                    <Link href={`/subjects?site=${s.siteId}`} className="hover:underline">
+                      <span className="font-mono">{s.siteId}</span> · {s.siteName}
+                    </Link>
+                  </td>
+                  <td className="py-1.5 pr-3 text-muted-foreground">{s.network}</td>
+                  <td className="py-1.5 pr-3 text-right font-mono tabular-nums">{s.CHR}</td>
+                  <td className="py-1.5 pr-3 text-right font-mono tabular-nums">{s.HC}</td>
+                  <td className="py-1.5 text-right font-mono font-medium tabular-nums">{s.total}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function Stat({ label, value, href, sub }: { label: string; value: number; href: string; sub?: string }) {
+  return (
+    <Link href={href}>
+      <Card className="transition-colors hover:bg-muted/40">
+        <CardHeader className="pb-1">
+          <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-3xl font-semibold tabular-nums">{value.toLocaleString()}</div>
+          {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
+        </CardContent>
+      </Card>
+    </Link>
   );
 }
