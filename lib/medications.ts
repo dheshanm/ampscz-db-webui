@@ -101,6 +101,16 @@ export function rowGaps(r: TimelineRow): Gap[] {
   return GAPS.filter((g) => missing[g]);
 }
 
+/** What is highlighted in the medication view. null = no restriction. */
+export interface Highlight {
+  gap: Gap | null;
+  /** ClassFamily key. */
+  family: string | null;
+}
+
+export const matchesHighlight = (r: TimelineRow, { gap, family }: Highlight) =>
+  (gap === null || rowGaps(r).includes(gap)) && (family === null || r.family.key === family);
+
 /* ------------------------------------------------------------------ dates */
 
 const DAY_MS = 86_400_000;

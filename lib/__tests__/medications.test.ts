@@ -6,6 +6,7 @@ import {
   cleanMedDate,
   fieldStates,
   lastUpdates,
+  matchesHighlight,
   type MedRow,
   positionPct,
   rowGaps,
@@ -46,6 +47,31 @@ describe("cleanMedDate", () => {
     expect(cleanMedDate("1900-03-03").date).toBeNull();
     expect(cleanMedDate("2024-05-01")).toEqual({ date: "2024-05-01" });
     expect(cleanMedDate(null)).toEqual({ date: null });
+  });
+});
+
+describe("matchesHighlight", () => {
+  const row = (over: Partial<MedRow>) => toTimelineRows([med(over)], null, "2025-06-01").rows[0];
+  const noDose = row({ medClass: "ANTIPSYCHOTIC", compliance: 100 });
+  const complete = row({ medClass: "ANTIPSYCHOTIC", dosage: 5, compliance: 100 });
+
+  it("matches everything without a selection", () => {
+    expect(matchesHighlight(complete, { gap: null, family: null })).toBe(true);
+  });
+
+  it("restricts by gap, by class, and by both together", () => {
+    expect(matchesHighlight(noDose, { gap: "dose", family: null })).toBe(true);
+    expect(matchesHighlight(complete, { gap: "dose", family: null })).toBe(false);
+    expect(matchesHighlight(complete, { gap: null, family: "antipsychotic" })).toBe(true);
+    expect(matchesHighlight(complete, { gap: null, family: "antidepressant" })).toBe(false);
+    expect(matchesHighlight(noDose, { gap: "dose", family: "antipsychotic" })).toBe(true);
+    expect(matchesHighlight(complete, { gap: "dose", family: "antipsychotic" })).toBe(false);
+    expect(matchesHighlight(noDose, { gap: "dose", family: "antidepressant" })).toBe(false);
+  });
+
+  it("goes by class family, as the legend does", () => {
+    for (const medClass of ["BENZODIAZEPINE", "NONBENZO ANXIOLYTIC"])
+      expect(matchesHighlight(row({ medClass }), { gap: null, family: "anxiolytic" })).toBe(true);
   });
 });
 

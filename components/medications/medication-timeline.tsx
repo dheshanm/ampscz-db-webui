@@ -3,6 +3,7 @@
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, History } from "lucide-react";
 import Link from "next/link";
 import { type CSSProperties, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventShortLabel } from "@/lib/events";
@@ -11,6 +12,7 @@ import { type AgeReference, type DoseTable, exposureCurve, isInconclusive, measu
 import {
   affectsDoseMeasures,
   clampDate,
+  type ClassFamily,
   classFamily,
   type CleanDate,
   effectiveDailyDose,
@@ -19,14 +21,15 @@ import {
   fieldStates,
   formatStudyDay,
   type Gap,
+  type Highlight,
   isIntermittent,
   type LastUpdates,
+  matchesHighlight,
   type MedSortKey,
   medStatus,
   type SortDir,
   sortMedRows,
   positionPct,
-  rowGaps,
   studyDay,
   type SubjectMedications,
   type TimelineRow,
@@ -70,6 +73,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const [picked, setPicked] = useState<string | null>(null);
   const [table, setTable] = useState<DoseTable>("standard");
   const [gap, setGap] = useState<Gap | null>(null);
+  const [family, setFamily] = useState<string | null>(null);
   const placed = data.rows.filter((r) => r.kind !== "undated");
   const undated = data.rows.filter((r) => r.kind === "undated");
   const w = useMemo(
@@ -87,9 +91,10 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const ongoing = placed.filter((r) => r.ongoing).length;
   const gapCounts = countGaps(data.rows);
   const toCheck = data.rows.filter((r) => isUnknownMed(r) || r.flags.length > 0).length;
-  // Ignored for a subject without that gap, or every entry would be dimmed.
-  const highlight = gap && gapCounts[gap].n > 0 ? gap : null;
-  const isDimmed = (r: TimelineRow) => highlight !== null && !rowGaps(r).includes(highlight);
+  // Each is ignored for a subject without that gap or class, or every entry would be dimmed.
+  const selectedFamily = families.find((f) => f.key === family) ?? null;
+  const highlight: Highlight = { gap: gap && gapCounts[gap].n > 0 ? gap : null, family: selectedFamily?.key ?? null };
+  const isDimmed = (r: TimelineRow) => !matchesHighlight(r, highlight);
 
   // Derived measures on the selected date (consent, study day 1, until one is picked).
   // Clamped on read, so a date outside the study window comes back with "Full history".
@@ -146,7 +151,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
           {consent ? ` · consent ${consent} (day 1)` : " · no consent date"}
         </span>
         <LastUpdated updates={updates} consent={consent} visits={visits.map((v) => v.date)} today={today} />
-        {data.rows.length > 0 && <GapSummary counts={gapCounts} toCheck={toCheck} selected={highlight} onSelect={setGap} />}
+        {data.rows.length > 0 && <GapSummary counts={gapCounts} toCheck={toCheck} selected={highlight.gap} onSelect={setGap} />}
       </div>
 
       {data.rows.length > 0 && (
@@ -163,13 +168,13 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
       )}
 
       {families.length > 0 && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          {families.map((f) => (
-            <span key={f.key} className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm" style={FILLS[f.key === "unknown" ? "hatched" : "solid"](f.color)} />
-              {f.label}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+          <ClassLegend families={families} selected={highlight.family} onSelect={setFamily} />
+          {selectedFamily && highlight.gap && data.rows.every(isDimmed) && (
+            <span role="status" className="font-medium">
+              No {selectedFamily.label.toLowerCase()} entries with missing {highlight.gap}
             </span>
-          ))}
+          )}
           <span className="flex items-center gap-1.5 text-muted-foreground">
             <ChevronRight className="size-3" /> ongoing (as of last form update)
           </span>
@@ -209,18 +214,22 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
             {shownStrips.length > 0 && (
               <section>
                 <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">Cumulative exposure</div>
-                {shownStrips.map((s) => (
-                  <ExposureCurve
-                    key={s.key}
-                    title={s.title}
-                    unit={s.unit}
-                    color={classFamily(s.title).color}
-                    points={curves[s.key]}
-                    marker={{ date, value: s.exposure.cumulativePrescribed.value }}
-                    w={w}
-                    onDate={setPicked}
-                  />
-                ))}
+                {shownStrips.map((s) => {
+                  const { key, color } = classFamily(s.title);
+                  return (
+                    <div key={s.key} className={cn("transition-opacity", highlight.family && highlight.family !== key && "opacity-30")}>
+                      <ExposureCurve
+                        title={s.title}
+                        unit={s.unit}
+                        color={color}
+                        points={curves[s.key]}
+                        marker={{ date, value: s.exposure.cumulativePrescribed.value }}
+                        w={w}
+                        onDate={setPicked}
+                      />
+                    </div>
+                  );
+                })}
               </section>
             )}
             {/* Guide lines over the bar tracks (same box: the tracks have mx-2) */}
@@ -277,6 +286,35 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
           </div>
         </details>
       )}
+    </div>
+  );
+}
+
+/** Class colors. Selecting a class dims every entry of the others. */
+function ClassLegend({
+  families,
+  selected,
+  onSelect,
+}: {
+  families: ClassFamily[];
+  selected: string | null;
+  onSelect: (family: string | null) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Highlight a medication class">
+      {families.map((f) => (
+        <Button
+          key={f.key}
+          size="xs"
+          variant={selected === f.key ? "default" : "outline"}
+          aria-pressed={selected === f.key}
+          title={selected === f.key ? "Clear the class highlight" : `Highlight the ${f.label.toLowerCase()} entries`}
+          onClick={() => onSelect(selected === f.key ? null : f.key)}
+        >
+          <span className="size-2.5 rounded-sm" style={FILLS[f.key === "unknown" ? "hatched" : "solid"](f.color)} aria-hidden />
+          {f.label}
+        </Button>
+      ))}
     </div>
   );
 }
