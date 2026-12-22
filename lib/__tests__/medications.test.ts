@@ -69,9 +69,10 @@ describe("missing fields", () => {
   it("lists the gaps of an entry", () => {
     const gaps = (over: Partial<MedRow>) => rowGaps(toTimelineRows([med(over)], null, "2025-06-01").rows[0]);
     expect(gaps({ dosage: 20, compliance: 100 })).toEqual([]);
-    expect(gaps({ dosage: 1, use: 2 })).toEqual([]);
     expect(gaps({ dosage: 20, compliance: 100, end: "1903-03-03" })).toEqual(["dates"]);
     expect(gaps({ use: null, start: null })).toEqual(["dose", "compliance", "dates", "use"]);
+    expect(gaps({ use: 2, dosage: 20 })).toEqual(["frequency"]);
+    expect(gaps({ use: 2, dosage: 20, frequencyPerMonth: 0 })).toEqual([]);
   });
 
   it("matters for the classes with dose measures only", () => {

@@ -12,7 +12,7 @@
  *     part of an exposure that rests on known days only.
  */
 import { AP_EQUIVALENT_DOSE, AP_LEUCHT_FACTOR, BZD_EQUIVALENT_DOSE } from "./medication-equivalents";
-import { cleanMedDate, cleanNumber, fieldStates, fromUtcMs, type MedRow, toUtcMs, type Window } from "./medications";
+import { cleanMedDate, cleanNumber, effectiveDailyDose, fromUtcMs, type MedRow, toUtcMs, type Window } from "./medications";
 
 const DAY_MS = 86_400_000;
 const DAYS_PER_YEAR = 365.25;
@@ -52,6 +52,7 @@ export type Cause =
   | "undatedNoDuration"
   | "inconclusive"
   | "missingDose"
+  | "missingFrequency"
   | "noEquivalent"
   | "missingCompliance"
   | "neverPrescribed"
@@ -115,7 +116,7 @@ export interface DoseMeasures {
 
 /**
  * The part of an exposure that is known: days with a known state only, and for
- * the mg values a known dose (and compliance). mg = null: no record contributes
+ * the mg values a known dose (and frequency or compliance). mg = null: no record contributes
  * a known dose, which is not the same as a known 0.
  */
 export interface DocumentedPart {
@@ -238,16 +239,16 @@ interface DailyDose {
   takenCause: Cause | null;
 }
 
-/** med_dosage is the daily dose, also for intermittent / PRN use (pipeline decision). */
+/** Equivalent mg per day. For intermittent / PRN use this is an average: see effectiveDailyDose. */
 function dailyDose(med: MedRow, cls: ExposureClass, table: DoseTable): DailyDose {
-  const dosage = cleanNumber(med.dosage);
+  const { mg, compliance } = effectiveDailyDose(med);
   const factor = doseFactor(med, cls, table);
-  if (dosage === null || factor === null) {
-    const cause: Cause = dosage === null ? "missingDose" : "noEquivalent";
+  if (mg === null || factor === null) {
+    const cause: Cause =
+      cleanNumber(med.dosage) === null ? "missingDose" : mg === null ? "missingFrequency" : "noEquivalent";
     return { prescribed: null, taken: null, prescribedCause: cause, takenCause: cause };
   }
-  const prescribed = dosage * factor;
-  const compliance = cleanNumber(med.compliance);
+  const prescribed = mg * factor;
   return {
     prescribed,
     taken: compliance === null ? null : prescribed * (compliance / 100),
@@ -561,9 +562,9 @@ const CAUSE_TEXT: Record<Cause, (m: MedRow) => string> = {
   undatedNoDuration: () => "undated past use, duration unknown",
   inconclusive: (m) => `medications not known (code ${m.medId})`,
   missingDose: () => "dose missing",
+  missingFrequency: () => "frequency missing (intermittent use)",
   noEquivalent: () => "no dose equivalent for this drug",
-  missingCompliance: (m) =>
-    fieldStates(m).compliance === "notAsked" ? "compliance not asked (intermittent use)" : "compliance missing",
+  missingCompliance: () => "compliance missing",
   neverPrescribed: () => "never prescribed",
   ageUnknown: () => "age not available",
 };

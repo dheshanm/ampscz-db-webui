@@ -13,11 +13,13 @@ import {
   clampDate,
   classFamily,
   type CleanDate,
+  effectiveDailyDose,
   FAMILY_ORDER,
   type FieldState,
   fieldStates,
   formatStudyDay,
   type Gap,
+  isIntermittent,
   type LastUpdates,
   type MedSortKey,
   medStatus,
@@ -283,9 +285,9 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
 function GapLegend({ rows }: { rows: TimelineRow[] }) {
   const fills = new Set(rows.filter((r) => r.kind !== "undated").map(barFill));
   const fields = rows.map((r) => ({ f: fieldStates(r.med), strong: affectsDoseMeasures(r.med) }));
-  const missing = fields.filter(({ f }) => f.dose === "missing" || f.compliance === "missing");
+  const missing = fields.filter(({ f }) => [f.dose, f.frequency, f.compliance].includes("missing"));
   const bars: [Fill, string][] = [
-    ["pale", "compliance missing"],
+    ["pale", "compliance or frequency missing"],
     ["hollow", "dose missing"],
   ];
   const item = "flex items-center gap-1.5 text-muted-foreground";
@@ -419,7 +421,8 @@ function AxisRow({ label, children, muted, tall }: { label: string; children: Re
 
 /* ------------------------------------------------------------------ rows */
 
-const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, ""));
+/** Unit doses can be small (0.125 mg): don't round them to 2 decimals. */
+const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(4).replace(/\.?0+$/, ""));
 
 function medUseLabel(r: TimelineRow, useLabels: Record<string, string>): string | null {
   if (fieldStates(r.med).use === "missing") return null;
@@ -434,7 +437,25 @@ function dateText(d: CleanDate, consent: string | null): string {
 
 /** Dose and compliance as shown in the columns. Empty when not known. */
 const doseText = (r: TimelineRow) => (r.med.dosage === null ? "" : `${fmtNum(r.med.dosage)} mg`);
+const fmtAverage = (n: number) => n.toLocaleString("en-US", { maximumSignificantDigits: 3 });
 const complianceText = (r: TimelineRow) => (r.med.compliance === null ? "" : `${fmtNum(r.med.compliance)}%`);
+
+/** The dose; for intermittent use this is the dose per intake, so its frequency goes with it. */
+function DoseCell({ row: r, inline }: { row: TimelineRow; inline?: boolean }) {
+  const f = fieldStates(r.med);
+  const strong = affectsDoseMeasures(r.med);
+  const Tag = inline ? "span" : "div";
+  return (
+    <>
+      <FieldCell label="Dose" value={doseText(r)} state={f.dose} strong={strong} />
+      {isIntermittent(r.med) && (
+        <Tag className={cn("whitespace-nowrap text-muted-foreground tabular-nums", inline ? "ml-1" : "text-[11px] leading-tight")}>
+          × {f.frequency === "known" ? r.med.frequencyPerMonth : <MissingChip label="Frequency" strong={strong} />}/mo
+        </Tag>
+      )}
+    </>
+  );
+}
 
 interface Detail {
   label: string;
@@ -448,6 +469,8 @@ function effectText(r: TimelineRow): string | null {
   if (!affectsDoseMeasures(r.med)) return null;
   const f = fieldStates(r.med);
   if (f.dose === "missing") return "Without a dose, the prescribed and taken doses are NA";
+  if (isIntermittent(r.med))
+    return f.frequency === "missing" ? "Without a frequency, the prescribed and taken doses are NA" : null;
   if (f.compliance !== "known") return "Without compliance, the taken dose is NA";
   return null;
 }
@@ -468,11 +491,13 @@ function details(r: TimelineRow, consent: string | null, useLabels: Record<strin
   const out = [
     plain("Class", m.medClass || "—"),
     field("Indication", m.indication || m.indicationComment ? "known" : "missing", () => indication.filter(Boolean).join(" ")),
-    field("Dose", f.dose, () => doseText(r)),
+    field(isIntermittent(m) ? "Dose per intake" : "Dose", f.dose, () => doseText(r)),
     field("Use", f.use, () => useLabels[String(m.use)] ?? String(m.use)),
   ];
   // Only asked for intermittent use, where its absence says something.
   if (f.frequency !== "notAsked") out.push(field("Frequency", f.frequency, () => `${m.frequencyPerMonth} / month`));
+  const { mg } = effectiveDailyDose(m);
+  if (isIntermittent(m) && mg !== null) out.push(plain("Average", `${fmtAverage(mg)} mg / day (used for the dose measures)`));
   out.push(
     field("Compliance", f.compliance, () => complianceText(r)),
     date("Start", r.start),
@@ -489,7 +514,7 @@ function details(r: TimelineRow, consent: string | null, useLabels: Record<strin
 }
 
 /** Fields the dose measures are computed from. */
-const MEASURE_FIELDS = new Set(["Dose", "Compliance", "Start", "End", "Ongoing as of"]);
+const MEASURE_FIELDS = new Set(["Dose", "Dose per intake", "Frequency", "Compliance", "Start", "End", "Ongoing as of"]);
 /** The tooltip is dark in light mode and light in dark mode. */
 const TOOLTIP_WARN = "font-medium text-amber-300 dark:text-amber-700";
 
@@ -568,7 +593,7 @@ function Row({
           )}
         </div>
         <div className="text-right text-xs">
-          <FieldCell label="Dose" value={doseText(r)} state={states.dose} strong={strong} />
+          <DoseCell row={r} />
         </div>
         <div className="text-right text-xs">
           <FieldCell label="Compliance" value={complianceText(r)} state={states.compliance} strong={strong} />
@@ -748,7 +773,7 @@ function MedTable({
                 {r.med.medClass}
               </td>
               <td className="py-1 pr-3">
-                <FieldCell label="Dose" value={doseText(r)} state={fieldStates(r.med).dose} strong={affectsDoseMeasures(r.med)} />
+                <DoseCell row={r} inline />
                 {` · ${medUseLabel(r, useLabels) ?? "use missing"}`}
               </td>
               <td className="py-1 pr-3">

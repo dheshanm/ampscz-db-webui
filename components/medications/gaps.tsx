@@ -13,7 +13,7 @@ export const hatch = (color: string) =>
 /** Bar fills: the more of the fill is gone, the less is known about the amount taken. */
 export const FILLS = {
   solid: (color: string): CSSProperties => ({ background: color }),
-  /** Compliance missing. */
+  /** Compliance or (intermittent use) frequency missing. */
   pale: (color: string): CSSProperties => ({
     background: `color-mix(in srgb, ${color} 25%, transparent)`,
     border: `1.5px solid ${color}`,
@@ -28,7 +28,7 @@ export type Fill = keyof typeof FILLS;
 export function barFill(r: TimelineRow): Fill {
   if (isUnknownMed(r)) return "hatched";
   const f = fieldStates(r.med);
-  return f.dose === "missing" ? "hollow" : f.compliance === "missing" ? "pale" : "solid";
+  return f.dose === "missing" ? "hollow" : f.compliance === "missing" || f.frequency === "missing" ? "pale" : "solid";
 }
 
 /** `strong`: the gap makes a derived dose measure NA. */
@@ -69,7 +69,7 @@ export function countGaps(rows: TimelineRow[]): Record<Gap, { n: number; strong:
   for (const r of rows) {
     for (const g of rowGaps(r)) {
       out[g].n++;
-      // The measures don't use med_use, so a missing one can't make them NA.
+      // Without med_use, the dose counts as a daily dose: that can't make the measures NA.
       out[g].strong ||= g !== "use" && affectsDoseMeasures(r.med);
     }
   }
@@ -97,7 +97,7 @@ export function GapSummary({
     return toCheck === 0 ? (
       <span
         className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 py-0.5 pr-2 pl-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-300"
-        title="Every entry has a dose, compliance (if daily), dates and use"
+        title="Every entry has a dose, compliance (daily use) or frequency (intermittent use), dates and use"
       >
         <BadgeCheck className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
         No missing information

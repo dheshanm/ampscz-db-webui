@@ -36,6 +36,7 @@ export function cleanNumber(v: number | null): number | null {
 
 /** med_use code: PRN, other non-daily use, depot. */
 const USE_INTERMITTENT = 2;
+export const isIntermittent = (med: MedRow) => med.use === USE_INTERMITTENT;
 
 /**
  * notAsked: REDCap only asks for compliance with daily use, and for the
@@ -61,18 +62,38 @@ export function fieldStates(med: MedRow): FieldStates {
   };
 }
 
-/** Classes with derived dose measures: a missing dose or compliance makes those NA. */
+/** Average month length: med_frequency_per_month -> doses per day. */
+const DAYS_PER_MONTH = 365.25 / 12;
+
+/**
+ * Average daily dose (mg of the drug), and the compliance (%) to apply to it for
+ * the dose taken. null = unknown. Same rule as effective_daily_dose in
+ * ampscz-formsdb/formsdb/helpers/medication.py.
+ *
+ * Daily use (or use missing): the dosage is the total daily dose.
+ * Intermittent use: the dosage is the dose per intake, and the frequency the
+ * number of doses taken per month. That is what was taken: compliance is 100.
+ */
+export function effectiveDailyDose(med: MedRow): { mg: number | null; compliance: number | null } {
+  const dosage = cleanNumber(med.dosage);
+  if (!isIntermittent(med)) return { mg: dosage, compliance: cleanNumber(med.compliance) };
+  const frequency = cleanNumber(med.frequencyPerMonth);
+  return { mg: dosage === null || frequency === null ? null : (dosage * frequency) / DAYS_PER_MONTH, compliance: 100 };
+}
+
+/** Classes with derived dose measures: a missing dose, frequency (intermittent use) or compliance (daily use) makes those NA. */
 const DOSE_MEASURE_CLASSES = new Set(["ANTIPSYCHOTIC", "BENZODIAZEPINE"]);
 export const affectsDoseMeasures = (med: MedRow) => DOSE_MEASURE_CLASSES.has(med.medClass);
 
 /** What an entry can be incomplete in, in display order. */
-export const GAPS = ["dose", "compliance", "dates", "use"] as const;
+export const GAPS = ["dose", "frequency", "compliance", "dates", "use"] as const;
 export type Gap = (typeof GAPS)[number];
 
 export function rowGaps(r: TimelineRow): Gap[] {
   const f = fieldStates(r.med);
   const missing: Record<Gap, boolean> = {
     dose: f.dose === "missing",
+    frequency: f.frequency === "missing",
     compliance: f.compliance === "missing",
     dates: r.startUnknown || r.endUnknown,
     use: f.use === "missing",

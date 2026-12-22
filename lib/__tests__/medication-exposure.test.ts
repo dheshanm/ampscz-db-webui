@@ -83,6 +83,52 @@ describe("cumulative exposure", () => {
   });
 });
 
+describe("intermittent use", () => {
+  /** 10 mg per intake, 3.04375 intakes a month = 0.1 a day: 1 mg a day on average. */
+  const prn = (over: Partial<MedRow> = {}) => med({ use: 2, frequencyPerMonth: 3.04375, compliance: null, ...over });
+
+  it("averages the dose per intake over the month, for prescribed and taken alike", () => {
+    const e = ap([prn()], "2024-01-10");
+    expect(e.cumulativePrescribed.value).toBeCloseTo(10, 9);
+    expect(e.cumulativeTaken.value).toBeCloseTo(10, 9);
+    expect(e.prescribedOnDay.value).toBeCloseTo(1, 9);
+    expect(e.takenOnDay.value).toBeCloseTo(1, 9);
+    // Days are the period of use, not the days with an intake.
+    expect(e.days.value).toBe(10);
+  });
+
+  it("ignores a compliance entered by mistake: the frequency counts doses taken", () => {
+    expect(ap([prn({ compliance: 50 })], "2024-01-10").cumulativeTaken.value).toBeCloseTo(10, 9);
+  });
+
+  it("counts frequency 0 as no dose, and a missing one as NA", () => {
+    expect(ap([prn({ frequencyPerMonth: 0 })], "2024-01-10").cumulativePrescribed.value).toBe(0);
+    for (const frequencyPerMonth of [null, -3]) {
+      const e = ap([prn({ frequencyPerMonth })], "2024-01-10");
+      expect([e.cumulativePrescribed.value, e.cumulativeTaken.value, e.days.value]).toEqual([null, null, 10]);
+      expect(reasonTexts(e.cumulativeTaken.reasons)).toEqual(["haloperidol: frequency missing (intermittent use)"]);
+    }
+    expect(causes(ap([prn({ dosage: null, frequencyPerMonth: null })], "2024-01-10").cumulativePrescribed)).toEqual(["missingDose"]);
+  });
+
+  it("ignores the frequency of daily use and of a missing use", () => {
+    for (const use of [1, null])
+      expect(ap([med({ use, frequencyPerMonth: 30 })], "2024-01-10").cumulativePrescribed.value).toBe(100);
+  });
+
+  it("follows a change from intermittent to daily use", () => {
+    const clonazepam = { medId: 68, medName: "clonazepam/Klonopin", medClass: "BENZODIAZEPINE" }; // × 20
+    const meds = [
+      prn({ ...clonazepam, dosage: 0.25, frequencyPerMonth: 70 }),
+      med({ ...clonazepam, medIdx: 2, dosage: 1, compliance: 100, start: "2024-01-11", end: "2024-01-20" }),
+    ];
+    expect(at(meds, "2024-01-10").bzd.prescribedOnDay.value).toBeCloseTo((0.25 * 70 * 20) / 30.4375, 9);
+    const e = at(meds, "2024-01-20").bzd;
+    expect(e.cumulativeTaken.value).toBeCloseTo((10 * 0.25 * 70 * 20) / 30.4375 + 10 * 20, 9);
+    expect(e.cumulativeTaken.value).toBe(e.cumulativePrescribed.value);
+  });
+});
+
 describe("missing data", () => {
   it("is NA past the last contact, and reports the documented part", () => {
     const e = ap([med({ stopped: false })], "2024-03-01");
@@ -106,8 +152,6 @@ describe("missing data", () => {
     expect(e.cumulativeTaken.value).toBeNull();
     expect(causes(e.cumulativeTaken)).toEqual(["missingCompliance"]);
     expect(reasonTexts(e.cumulativeTaken.reasons)).toEqual(["haloperidol: compliance missing"]);
-    const prn = ap([med({ use: 2, compliance: null })], "2024-01-10");
-    expect(reasonTexts(prn.cumulativeTaken.reasons)).toEqual(["haloperidol: compliance not asked (intermittent use)"]);
   });
 
   it("missing dose or equivalent leaves days known", () => {

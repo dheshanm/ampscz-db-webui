@@ -94,7 +94,7 @@ describe.skipIf(!process.env.PARITY)("parity with forms_derived.medication_deriv
           indicationComment: null,
           dosage: num(r.med_dosage),
           use: num(r.med_use),
-          frequencyPerMonth: null,
+          frequencyPerMonth: num(r.med_frequency_per_month),
           compliance: num(r.med_compliance),
           start: r.s,
           end: r.e,
