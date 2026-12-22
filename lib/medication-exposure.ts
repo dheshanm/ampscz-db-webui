@@ -1,0 +1,549 @@
+/**
+ * Derived medication measures at any date (pure; no DB, no clock reads).
+ *
+ * Port of ampscz-formsdb: formsdb/runners/compute/compute_medication_derived.py
+ * and formsdb/helpers/medication.py. The definitions and decisions are in
+ * compute_medication_derived.md. `pnpm test:parity` checks this port against
+ * forms_derived.medication_derived.
+ *
+ * Differences from the pipeline:
+ *   - `undatedFrom` (see ExposureOptions). null = exact pipeline rule.
+ *   - every NA carries the records that caused it, and `documented` gives the
+ *     part of an exposure that rests on known days only.
+ */
+import { AP_EQUIVALENT_DOSE, AP_LEUCHT_FACTOR, BZD_EQUIVALENT_DOSE } from "./medication-equivalents";
+import { cleanMedDate, fromUtcMs, type MedRow, toUtcMs, type Window } from "./medications";
+
+const DAY_MS = 86_400_000;
+const DAYS_PER_YEAR = 365.25;
+/** 777: MEDICATION BUT NAME UNKNOWN, 888: NO INFORMATION */
+const INCONCLUSIVE_MED_IDS = new Set([777, 888]);
+const PAST_FORM = "past_pharmaceutical_treatment";
+const MISSING_NUMBERS = new Set([-9, -3, 99999, 999999]);
+
+/** Output prefix -> med_class, in pipeline column order. */
+export const CLASS_PREFIXES = {
+  ap: "ANTIPSYCHOTIC",
+  ad: "ANTIDEPRESSANT",
+  bzd: "BENZODIAZEPINE",
+  ms: "MOOD STABILIZER",
+  stim: "STIMULANT",
+} as const;
+export type ClassPrefix = keyof typeof CLASS_PREFIXES;
+export const CLASS_KEYS = Object.keys(CLASS_PREFIXES) as ClassPrefix[];
+
+/** Classes with cumulative mg and days measures. */
+export type ExposureClass = "ap" | "bzd";
+/** Antipsychotic equivalence table (benzodiazepines only have one). */
+export type DoseTable = "standard" | "leucht";
+
+const dayNumber = (date: string) => toUtcMs(date) / DAY_MS;
+const dayToDate = (day: number) => fromUtcMs(day * DAY_MS);
+
+/* ------------------------------------------------------------------ types */
+
+export type Cause =
+  | "ongoingPastContact"
+  | "endUnknown"
+  | "endBeforeStart"
+  | "startUnknown"
+  | "undatedEarlier"
+  | "undatedNoDuration"
+  | "inconclusive"
+  | "missingDose"
+  | "noEquivalent"
+  | "missingCompliance"
+  | "neverPrescribed"
+  | "ageUnknown";
+
+/** Why a measure is NA, and which record is responsible (null: not a record). */
+export interface Reason {
+  cause: Cause;
+  med: MedRow | null;
+}
+
+export interface Measure<T = number> {
+  /** null = NA; `reasons` then says why. */
+  value: T | null;
+  reasons: Reason[];
+}
+
+export interface ExposureOptions {
+  /**
+   * Undated past records (no start, no end) count as taken from this date on,
+   * and are unknown before it. null = count at every date (pipeline rule, which
+   * only ever evaluates the screening and baseline visits).
+   */
+  undatedFrom: string | null;
+}
+
+/** A medication row with cleaned dates as day numbers. */
+interface Rec {
+  med: MedRow;
+  start: number | null;
+  end: number | null;
+}
+
+/** Cleaned input, reusable across dates. */
+export interface PreparedMeds {
+  byClass: Record<ClassPrefix, Rec[]>;
+  inconclusive: Rec[];
+}
+
+export interface RecordState {
+  /** Started on or before the date. null = unknown. */
+  started: boolean | null;
+  /** Being taken on the date. null = unknown. */
+  active: boolean | null;
+  /** Days taken up to and including the date. null = unknown. */
+  days: number | null;
+  /** Dated days taken up to the date (day numbers, inclusive), if known. */
+  interval: [number, number] | null;
+  /** Set when any of the above is unknown. */
+  cause: Cause | null;
+}
+
+export type History = "never" | "past" | "ongoing";
+
+export interface DoseMeasures {
+  cumulativePrescribed: Measure;
+  cumulativeTaken: Measure;
+  prescribedOnDay: Measure;
+  takenOnDay: Measure;
+}
+
+/** Exposure from known days only (known dose / compliance for the mg values). */
+export interface DocumentedPart {
+  days: number;
+  prescribed: number;
+  taken: number;
+}
+
+export interface ClassExposure extends DoseMeasures {
+  days: Measure;
+  history: Measure<History>;
+  documented: DocumentedPart;
+}
+
+export interface AgeReference {
+  ageMonths: number;
+  date: string;
+}
+
+export interface ExposureMeasures {
+  /** A 777 / 888 record covers the date. */
+  inconclusive: boolean;
+  current: Record<ClassPrefix, Measure<0 | 1>>;
+  ap: Record<DoseTable, ClassExposure>;
+  bzd: ClassExposure;
+  everPsychotropic: Measure<0 | 1>;
+  /** Years. */
+  ageFirstPsychotropic: Measure;
+}
+
+/* ------------------------------------------------------------------ input */
+
+export function prepareMeds(meds: MedRow[]): PreparedMeds {
+  const recs = meds.map((med): Rec => {
+    const start = cleanMedDate(med.start).date;
+    const end = cleanMedDate(med.end).date;
+    return { med, start: start ? dayNumber(start) : null, end: end ? dayNumber(end) : null };
+  });
+  // Ordered by start date, so later-started records come after (and supersede) earlier ones.
+  recs.sort((a, b) => (a.start ?? -Infinity) - (b.start ?? -Infinity) || a.med.medIdx - b.med.medIdx);
+  const ofClass = (k: ClassPrefix) => recs.filter((r) => r.med.medClass === CLASS_PREFIXES[k]);
+  return {
+    byClass: { ap: ofClass("ap"), ad: ofClass("ad"), bzd: ofClass("bzd"), ms: ofClass("ms"), stim: ofClass("stim") },
+    inconclusive: recs.filter((r) => INCONCLUSIVE_MED_IDS.has(r.med.medId)),
+  };
+}
+
+/* ------------------------------------------------------------------ record state */
+
+function stateOn(r: Rec, day: number, undatedFrom: number | null): RecordState {
+  const { start, end } = r;
+  const ongoing = r.med.stopped === false;
+  const state = (s: Partial<RecordState>): RecordState => ({
+    started: null,
+    active: null,
+    days: null,
+    interval: null,
+    cause: null,
+    ...s,
+  });
+
+  if (start !== null) {
+    if (start > day) return state({ started: false, active: false });
+    if (end === null) return state({ started: true, cause: "endUnknown" });
+    if (end < start) return state({ started: true, cause: "endBeforeStart" });
+    if (day <= end) return state({ started: true, active: true, interval: [start, day], days: day - start + 1 });
+    if (ongoing) return state({ started: true, cause: "ongoingPastContact" });
+    return state({ started: true, active: false, interval: [start, end], days: end - start + 1 });
+  }
+
+  if (r.med.sourceForm === PAST_FORM && end === null) {
+    if (undatedFrom !== null && day < undatedFrom) return state({ cause: "undatedEarlier" });
+    const duration = num(r.med.durationDays);
+    const known = duration !== null && duration >= 0;
+    return state({
+      started: true,
+      active: false,
+      days: known ? Math.round(duration) : null,
+      cause: known ? null : "undatedNoDuration",
+    });
+  }
+
+  if (end !== null && end < day) return state({ started: true, active: ongoing ? null : false, cause: "startUnknown" });
+  return state({ cause: "startUnknown" });
+}
+
+/** State of one medication record on a date. */
+export function recordState(med: MedRow, date: string, opts: ExposureOptions): RecordState {
+  const start = cleanMedDate(med.start).date;
+  const end = cleanMedDate(med.end).date;
+  return stateOn(
+    { med, start: start ? dayNumber(start) : null, end: end ? dayNumber(end) : null },
+    dayNumber(date),
+    opts.undatedFrom ? dayNumber(opts.undatedFrom) : null,
+  );
+}
+
+/* ------------------------------------------------------------------ doses */
+
+function num(v: number | null): number | null {
+  return v === null || Number.isNaN(v) || MISSING_NUMBERS.has(v) ? null : v;
+}
+
+/** mg of the drug -> equivalent mg (haloperidol for AP, diazepam for BZD). null = not in the table. */
+export function doseFactor(med: MedRow, cls: ExposureClass, table: DoseTable): number | null {
+  if (cls === "bzd") {
+    const name = med.medName.split("/")[0].toLowerCase().split(" ")[0];
+    const eq = Object.hasOwn(BZD_EQUIVALENT_DOSE, name) ? BZD_EQUIVALENT_DOSE[name] : null;
+    return eq === null ? null : 5 / eq;
+  }
+  if (table === "leucht") return AP_LEUCHT_FACTOR[med.medId] ?? null;
+  const eq = AP_EQUIVALENT_DOSE[med.medId];
+  return eq === undefined ? null : 50 / eq;
+}
+
+interface DailyDose {
+  prescribed: number | null;
+  taken: number | null;
+  prescribedCause: Cause | null;
+  takenCause: Cause | null;
+}
+
+/** med_dosage is the daily dose, also for intermittent / PRN use (pipeline decision). */
+function dailyDose(med: MedRow, cls: ExposureClass, table: DoseTable): DailyDose {
+  const dosage = num(med.dosage);
+  const factor = doseFactor(med, cls, table);
+  if (dosage === null || factor === null) {
+    const cause: Cause = dosage === null ? "missingDose" : "noEquivalent";
+    return { prescribed: null, taken: null, prescribedCause: cause, takenCause: cause };
+  }
+  const prescribed = dosage * factor;
+  const compliance = num(med.compliance);
+  return {
+    prescribed,
+    taken: compliance === null ? null : prescribed * (compliance / 100),
+    prescribedCause: null,
+    takenCause: compliance === null ? "missingCompliance" : null,
+  };
+}
+
+/* ------------------------------------------------------------------ intervals */
+
+interface DatedRec {
+  rec: Rec;
+  interval: [number, number];
+}
+
+/** Days covered by at least one interval (inclusive ends). */
+function unionDays(intervals: [number, number][]): number {
+  let total = 0;
+  let covered = -Infinity;
+  for (const [s, e] of [...intervals].sort((a, b) => a[0] - b[0])) {
+    const from = Math.max(s, covered + 1);
+    if (e >= from) {
+      total += e - from + 1;
+      covered = e;
+    }
+  }
+  return total;
+}
+
+/**
+ * Days each record supplies the dose of its drug (med_id). Records of one drug
+ * supersede each other: where they overlap, the latest-started one counts.
+ * `dated` must be in start order. Records that supply no day are left out.
+ */
+function suppliedDays(dated: DatedRec[]): Map<Rec, number> {
+  const out = new Map<Rec, number>();
+  for (const medId of new Set(dated.map((d) => d.rec.med.medId))) {
+    const recs = dated.filter((d) => d.rec.med.medId === medId);
+    const edges = [...new Set(recs.flatMap(({ interval: [s, e] }) => [s, e + 1]))].sort((a, b) => a - b);
+    for (let i = 0; i + 1 < edges.length; i++) {
+      const supplier = recs.findLast(({ interval: [s, e] }) => s <= edges[i] && edges[i] <= e);
+      if (supplier) out.set(supplier.rec, (out.get(supplier.rec) ?? 0) + edges[i + 1] - edges[i]);
+    }
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ measures */
+
+interface StatedRec {
+  rec: Rec;
+  state: RecordState;
+}
+
+const known = <T>(value: T): Measure<T> => ({ value, reasons: [] });
+const na = <T>(reasons: Reason[]): Measure<T> => ({ value: null, reasons });
+const because = ({ rec, state }: StatedRec): Reason => ({ cause: state.cause ?? "startUnknown", med: rec.med });
+const inconclusiveReasons = (recs: Rec[]): Reason[] => recs.map((r) => ({ cause: "inconclusive", med: r.med }));
+
+/** 777 / 888 records covering the day. A missing start counts as covering it. */
+function inconclusiveOn(p: PreparedMeds, day: number): Rec[] {
+  return p.inconclusive.filter((r) => r.start === null || (r.start <= day && day <= (r.end ?? Infinity)));
+}
+
+/** 777 / 888 records started on or before the day (or with an unknown start). */
+function inconclusiveBefore(p: PreparedMeds, day: number): Rec[] {
+  return p.inconclusive.filter((r) => r.start === null || r.start <= day);
+}
+
+function currentUse(states: StatedRec[], covering: Rec[]): Measure<0 | 1> {
+  if (states.some((s) => s.state.active === true)) return known(1);
+  const reasons = [...inconclusiveReasons(covering), ...states.filter((s) => s.state.active === null).map(because)];
+  return reasons.length > 0 ? na(reasons) : known(0);
+}
+
+function classHistory(states: StatedRec[], current: Measure<0 | 1>, before: Rec[]): Measure<History> {
+  if (current.value === 1) return known("ongoing");
+  // ongoing vs past (vs never) cannot be determined
+  if (current.value === null) return na(current.reasons);
+  if (states.some((s) => s.state.started === true)) return known("past");
+  const reasons = [...inconclusiveReasons(before), ...states.filter((s) => s.state.started === null).map(because)];
+  return reasons.length > 0 ? na(reasons) : known("never");
+}
+
+/** Exposure of one class on known days only: see DocumentedPart. */
+function documentedPart(states: StatedRec[], cls: ExposureClass, day: number, table: DoseTable): DocumentedPart {
+  const dated: DatedRec[] = [];
+  const undated: { rec: Rec; days: number }[] = [];
+  for (const { rec, state } of states) {
+    if (state.started !== true) continue;
+    if (state.interval) dated.push({ rec, interval: state.interval });
+    else if (state.days !== null) undated.push({ rec, days: state.days });
+    else if (rec.start !== null) {
+      // Ongoing past the last contact: known up to it. End unusable: only the first dose is known.
+      const end = rec.end !== null && rec.end >= rec.start ? Math.min(rec.end, day) : rec.start;
+      dated.push({ rec, interval: [rec.start, end] });
+    }
+  }
+  const out: DocumentedPart = { days: unionDays(dated.map((d) => d.interval)), prescribed: 0, taken: 0 };
+  const add = (rec: Rec, days: number) => {
+    const dose = dailyDose(rec.med, cls, table);
+    out.prescribed += (dose.prescribed ?? 0) * days;
+    out.taken += (dose.taken ?? 0) * days;
+  };
+  for (const [rec, days] of suppliedDays(dated)) add(rec, days);
+  for (const { rec, days } of undated) {
+    out.days += days;
+    add(rec, days);
+  }
+  return out;
+}
+
+function classExposure(
+  p: PreparedMeds,
+  states: StatedRec[],
+  current: Measure<0 | 1>,
+  cls: ExposureClass,
+  day: number,
+  table: DoseTable,
+): ClassExposure {
+  const covering = inconclusiveOn(p, day);
+  const before = inconclusiveBefore(p, day);
+  const started = states.filter((s) => s.state.started === true);
+
+  // Days unknown: affects days and both cumulative doses alike.
+  const dayReasons = [
+    ...inconclusiveReasons(before),
+    ...states.filter((s) => s.state.started === null || (s.state.started && s.state.days === null)).map(because),
+  ];
+  const dated = started.flatMap(({ rec, state }) => (state.interval ? [{ rec, interval: state.interval }] : []));
+  // Undated records (duration only) are assumed not to overlap and are added on top.
+  const undated = started.filter(({ state }) => !state.interval && state.days !== null);
+  const days =
+    dayReasons.length > 0
+      ? na<number>(dayReasons)
+      : known(unionDays(dated.map((d) => d.interval)) + undated.reduce((sum, s) => sum + s.state.days!, 0));
+
+  const supplies: [Rec, number][] = [
+    ...suppliedDays(dated),
+    ...undated.map(({ rec, state }): [Rec, number] => [rec, state.days!]),
+  ];
+  // For each drug, the latest-started active record supplies the dose on the day.
+  const activeByDrug = new Map(started.filter((s) => s.state.active).map((s) => [s.rec.med.medId, s.rec]));
+  const onDay: [Rec, number][] = [...activeByDrug.values()].map((r) => [r, 1]);
+  const onDayReasons = [
+    ...inconclusiveReasons(covering),
+    ...states.filter((s) => s.state.active === null && s.state.started !== false).map(because),
+  ];
+
+  const total = (supplied: [Rec, number][], kind: "prescribed" | "taken", blocked: Reason[]): Measure => {
+    const reasons = [...blocked];
+    let sum = 0;
+    for (const [rec, n] of supplied) {
+      const dose = dailyDose(rec.med, cls, table);
+      const daily = dose[kind];
+      if (daily === null) reasons.push({ cause: dose[`${kind}Cause`]!, med: rec.med });
+      else sum += daily * n;
+    }
+    return reasons.length > 0 ? na(reasons) : known(sum);
+  };
+
+  return {
+    cumulativePrescribed: total(supplies, "prescribed", dayReasons),
+    cumulativeTaken: total(supplies, "taken", dayReasons),
+    prescribedOnDay: current.value === 0 ? known(0) : total(onDay, "prescribed", onDayReasons),
+    takenOnDay: current.value === 0 ? known(0) : total(onDay, "taken", onDayReasons),
+    days,
+    history: classHistory(states, current, before),
+    documented: documentedPart(states, cls, day, table),
+  };
+}
+
+function statesOn(recs: Rec[], day: number, opts: ExposureOptions): StatedRec[] {
+  const undatedFrom = opts.undatedFrom ? dayNumber(opts.undatedFrom) : null;
+  return recs.map((rec) => ({ rec, state: stateOn(rec, day, undatedFrom) }));
+}
+
+/** All derived measures on a date. */
+export function measuresAt(
+  p: PreparedMeds,
+  date: string,
+  age: AgeReference | null,
+  opts: ExposureOptions,
+): ExposureMeasures {
+  const day = dayNumber(date);
+  const covering = inconclusiveOn(p, day);
+  const perClass = <T>(f: (k: ClassPrefix) => T) =>
+    Object.fromEntries(CLASS_KEYS.map((k) => [k, f(k)])) as Record<ClassPrefix, T>;
+  const states = perClass((k) => statesOn(p.byClass[k], day, opts));
+  const current = perClass((k) => currentUse(states[k], covering));
+  const exposure = (cls: ExposureClass, table: DoseTable) => classExposure(p, states[cls], current[cls], cls, day, table);
+
+  const all = CLASS_KEYS.flatMap((k) => states[k]);
+  const started = all.filter((s) => s.state.started === true);
+  const unknownStart = all.filter((s) => s.state.started === null).map(because);
+
+  let ever: Measure<0 | 1>;
+  if (started.length > 0) ever = known(1);
+  else {
+    const reasons = [...inconclusiveReasons(inconclusiveBefore(p, day)), ...unknownStart];
+    ever = reasons.length > 0 ? na(reasons) : known(0);
+  }
+
+  let ageFirst: Measure;
+  if (ever.value === 0) ageFirst = na([{ cause: "neverPrescribed", med: null }]);
+  else if (ever.value === null) ageFirst = na(ever.reasons);
+  else {
+    const reasons: Reason[] = [
+      ...unknownStart,
+      ...started.filter((s) => s.rec.start === null).map((s): Reason => ({ cause: "startUnknown", med: s.rec.med })),
+    ];
+    if (!age) reasons.push({ cause: "ageUnknown", med: null });
+    if (reasons.length > 0 || !age) ageFirst = na(reasons);
+    else {
+      const first = Math.min(...started.map((s) => s.rec.start!));
+      ageFirst = known(age.ageMonths / 12 + (first - dayNumber(age.date)) / DAYS_PER_YEAR);
+    }
+  }
+
+  return {
+    inconclusive: covering.length > 0,
+    current,
+    ap: { standard: exposure("ap", "standard"), leucht: exposure("ap", "leucht") },
+    bzd: exposure("bzd", "standard"),
+    everPsychotropic: ever,
+    ageFirstPsychotropic: ageFirst,
+  };
+}
+
+/* ------------------------------------------------------------------ curve */
+
+export interface CurvePoint {
+  date: string;
+  /** null = NA. */
+  prescribed: number | null;
+  taken: number | null;
+  documented: number;
+}
+
+/**
+ * Cumulative dose over the window. Totals are linear between breakpoints (a
+ * record starting or ending), and a total can only turn NA between two adjacent
+ * days that are both breakpoints. So these points describe the curve exactly.
+ */
+export function exposureCurve(
+  p: PreparedMeds,
+  cls: ExposureClass,
+  w: Window,
+  table: DoseTable,
+  opts: ExposureOptions,
+): CurvePoint[] {
+  const lo = dayNumber(w.start);
+  const hi = dayNumber(w.end);
+  const days = new Set([lo, hi]);
+  const add = (d: number) => {
+    if (d >= lo && d <= hi) days.add(d);
+  };
+  for (const { start, end } of [...p.byClass[cls], ...p.inconclusive]) {
+    if (start !== null) [start - 1, start].forEach(add);
+    if (end !== null) [end, end + 1].forEach(add);
+  }
+  if (opts.undatedFrom) {
+    const from = dayNumber(opts.undatedFrom);
+    [from - 1, from].forEach(add);
+  }
+  return [...days]
+    .sort((a, b) => a - b)
+    .map((day) => {
+      const states = statesOn(p.byClass[cls], day, opts);
+      const e = classExposure(p, states, currentUse(states, inconclusiveOn(p, day)), cls, day, table);
+      return {
+        date: dayToDate(day),
+        prescribed: e.cumulativePrescribed.value,
+        taken: e.cumulativeTaken.value,
+        documented: e.documented.prescribed,
+      };
+    });
+}
+
+/* ------------------------------------------------------------------ text */
+
+const CAUSE_TEXT: Record<Cause, (m: MedRow) => string> = {
+  ongoingPastContact: (m) => `ongoing at last contact (${m.end}), unknown after`,
+  endUnknown: (m) => `started ${m.start}, end date unknown`,
+  endBeforeStart: () => "end date is before start date",
+  startUnknown: () => "start date unknown",
+  undatedEarlier: () => "undated past use: may not have started yet",
+  undatedNoDuration: () => "undated past use, duration unknown",
+  inconclusive: (m) => `medications not known (code ${m.medId})`,
+  missingDose: () => "dose missing",
+  noEquivalent: () => "no dose equivalent for this drug",
+  missingCompliance: () => "compliance missing",
+  neverPrescribed: () => "never prescribed",
+  ageUnknown: () => "age not available",
+};
+
+/** "quetiapine: compliance missing", without repeats. */
+export function reasonTexts(reasons: Reason[]): string[] {
+  const texts = reasons.map(({ cause, med }) => {
+    const text = CAUSE_TEXT[cause](med ?? ({} as MedRow));
+    return med && cause !== "inconclusive" ? `${med.medName.split("/")[0].trim()}: ${text}` : text;
+  });
+  return [...new Set(texts)];
+}

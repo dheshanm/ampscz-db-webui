@@ -7,7 +7,10 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventShortLabel } from "@/lib/events";
 import { humanize } from "@/lib/format";
+import { type AgeReference, type DoseTable, exposureCurve, measuresAt, prepareMeds } from "@/lib/medication-exposure";
 import {
+  clampDate,
+  classFamily,
   type CleanDate,
   FAMILY_ORDER,
   formatStudyDay,
@@ -25,6 +28,9 @@ import {
 } from "@/lib/medications";
 import type { VisitDate } from "@/lib/queries/medications";
 import { cn } from "@/lib/utils";
+import { DateSlider } from "./date-slider";
+import { ExposureCurve } from "./exposure-curve";
+import { ExposurePanel, type Jump } from "./exposure-panel";
 
 const LABEL_W = "17rem";
 /** Width (in % of the track) of the fade used for an unknown start or end. */
@@ -34,14 +40,17 @@ interface Props {
   data: SubjectMedications;
   consent: string | null;
   visits: VisitDate[];
+  age: AgeReference | null;
   /** med_use code -> dictionary label. */
   useLabels: Record<string, string>;
   /** row key -> source form record. */
   hrefs: Record<string, string>;
 }
 
-export function MedicationTimeline({ data, consent, visits, useLabels, hrefs }: Props) {
+export function MedicationTimeline({ data, consent, visits, age, useLabels, hrefs }: Props) {
   const [full, setFull] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [table, setTable] = useState<DoseTable>("standard");
   const placed = data.rows.filter((r) => r.kind !== "undated");
   const undated = data.rows.filter((r) => r.kind === "undated");
   const w = useMemo(
@@ -58,6 +67,21 @@ export function MedicationTimeline({ data, consent, visits, useLabels, hrefs }: 
   const families = FAMILY_ORDER.filter((f) => data.rows.some((r) => r.family.key === f.key));
   const ongoing = placed.filter((r) => r.ongoing).length;
 
+  // Derived measures on the selected date (consent, study day 1, until one is picked).
+  // Clamped on read, so a date outside the study window comes back with "Full history".
+  const date = clampDate(picked ?? consent ?? w.end, w);
+  const prepared = useMemo(() => prepareMeds([...data.rows.map((r) => r.med), ...data.specialCodes]), [data]);
+  // Undated past medications count from consent on: before it, they may not have started yet.
+  const exposureOpts = useMemo(() => ({ undatedFrom: consent }), [consent]);
+  const measures = measuresAt(prepared, date, age, exposureOpts);
+  const curves = useMemo(
+    () => ({
+      ap: exposureCurve(prepared, "ap", w, table, exposureOpts),
+      bzd: exposureCurve(prepared, "bzd", w, table, exposureOpts),
+    }),
+    [prepared, w, table, exposureOpts],
+  );
+
   if (data.rows.length === 0 && data.noMeds.length === 0 && data.specialCodes.length === 0) {
     return (
       <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -68,6 +92,15 @@ export function MedicationTimeline({ data, consent, visits, useLabels, hrefs }: 
 
   const inWindow = (d: string) => d >= w.start && d <= w.end;
   const shownVisits = visits.filter((v) => inWindow(v.date));
+  const jumps: Jump[] = [
+    ...(consent && inWindow(consent) ? [{ key: "consent", label: "Consent", date: consent }] : []),
+    ...shownVisits.map((v) => ({ key: v.event, label: eventShortLabel(v.event), date: v.date })),
+  ];
+  const strips = [
+    { key: "ap", title: "Antipsychotic", unit: `haloperidol-eq. mg (${table === "leucht" ? "Leucht" : "standard"})`, exposure: measures.ap[table] },
+    { key: "bzd", title: "Benzodiazepine", unit: "diazepam-eq. mg", exposure: measures.bzd },
+  ] as const;
+  const shownStrips = strips.filter((s) => prepared.byClass[s.key].length > 0);
   const groups = (["current", "past"] as const)
     .map((g) => ({
       key: g,
@@ -90,6 +123,19 @@ export function MedicationTimeline({ data, consent, visits, useLabels, hrefs }: 
         </span>
       </div>
 
+      {(data.rows.length > 0 || data.specialCodes.length > 0) && (
+        <ExposurePanel
+          date={date}
+          w={w}
+          consent={consent}
+          jumps={jumps}
+          measures={measures}
+          table={table}
+          onDate={setPicked}
+          onTable={setTable}
+        />
+      )}
+
       {families.length > 0 && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
           {families.map((f) => (
@@ -111,7 +157,9 @@ export function MedicationTimeline({ data, consent, visits, useLabels, hrefs }: 
       {placed.length > 0 && (
         <div className="relative overflow-x-auto rounded-lg border" style={{ "--label-w": LABEL_W } as CSSProperties}>
           <div className="min-w-[760px]">
-            <Axis w={w} ticks={ticks} consent={consent} visits={shownVisits} />
+            <Axis w={w} ticks={ticks} consent={consent} visits={shownVisits}>
+              <DateSlider date={date} w={w} consent={consent} onChange={setPicked} />
+            </Axis>
             {groups.map((g) => (
               <section key={g.key}>
                 <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">
@@ -122,10 +170,27 @@ export function MedicationTimeline({ data, consent, visits, useLabels, hrefs }: 
                 ))}
               </section>
             ))}
-            {/* Consent / visit guide lines over the bar tracks */}
+            {shownStrips.length > 0 && (
+              <section>
+                <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">Cumulative exposure</div>
+                {shownStrips.map((s) => (
+                  <ExposureCurve
+                    key={s.key}
+                    title={s.title}
+                    unit={s.unit}
+                    color={classFamily(s.title).color}
+                    points={curves[s.key]}
+                    marker={{ date, value: s.exposure.cumulativePrescribed.value }}
+                    w={w}
+                    onDate={setPicked}
+                  />
+                ))}
+              </section>
+            )}
+            {/* Guide lines over the bar tracks (same box: the tracks have mx-2) */}
             <div
-              className="pointer-events-none absolute top-0 bottom-0 right-0"
-              style={{ left: "var(--label-w)" }}
+              className="pointer-events-none absolute top-0 right-2 bottom-0"
+              style={{ left: "calc(var(--label-w) + 0.5rem)" }}
               aria-hidden
             >
               {consent && inWindow(consent) && (
@@ -138,6 +203,7 @@ export function MedicationTimeline({ data, consent, visits, useLabels, hrefs }: 
                   style={{ left: `${positionPct(v.date, w)}%` }}
                 />
               ))}
+              <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-(--viz-8)" style={{ left: `${positionPct(date, w)}%` }} />
             </div>
           </div>
         </div>
@@ -187,7 +253,19 @@ export function MedicationTimeline({ data, consent, visits, useLabels, hrefs }: 
 
 /* ------------------------------------------------------------------ axis */
 
-function Axis({ w, ticks, consent, visits }: { w: Window; ticks: ReturnType<typeof timeTicks>; consent: string | null; visits: VisitDate[] }) {
+function Axis({
+  w,
+  ticks,
+  consent,
+  visits,
+  children,
+}: {
+  w: Window;
+  ticks: ReturnType<typeof timeTicks>;
+  consent: string | null;
+  visits: VisitDate[];
+  children: React.ReactNode;
+}) {
   const consentPct = consent ? positionPct(consent, w) : -1;
   const consentVisible = consentPct >= 0 && consentPct <= 100;
   return (
@@ -232,6 +310,10 @@ function Axis({ w, ticks, consent, visits }: { w: Window; ticks: ReturnType<type
           </span>
         ))}
       </AxisRow>
+      <div className="grid" style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}>
+        <div className="px-3 py-1.5 font-medium text-muted-foreground">As of (drag)</div>
+        <div className="relative mx-2 h-7">{children}</div>
+      </div>
     </div>
   );
 }

@@ -261,6 +261,16 @@ export function positionPct(date: string, w: Window): number {
   return ((toUtcMs(date) - lo) / (hi - lo)) * 100;
 }
 
+/** Date at a position in the window (inverse of positionPct), clamped to the window. */
+export function dateAtPct(pct: number, w: Window): string {
+  const days = (toUtcMs(w.end) - toUtcMs(w.start)) / DAY_MS;
+  return addDays(w.start, Math.round((Math.min(100, Math.max(0, pct)) / 100) * days));
+}
+
+export function clampDate(date: string, w: Window): string {
+  return date < w.start ? w.start : date > w.end ? w.end : date;
+}
+
 export interface Tick {
   date: string;
   label: string;

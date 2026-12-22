@@ -7,6 +7,10 @@ A read-only, REDCap-style viewer for the forms data that
 - **Form view**: every dictionary field with labels, all options, the selected value(s), section headers, matrix groups and calc formulas. **Branching logic is evaluated** (fields whose logic is false are hidden, as in REDCap). An *Ignore branching logic* toggle shows everything. A field hidden by its logic that still holds data stays visible, flagged amber.
 - **Longitudinal view**: one form, with variables × timepoints and changed values highlighted.
 - **Medications** (subject tab): timeline of `forms_derived.medication_data`, one bar per entry, colored by class family (7 psychotropic families + gray "other"). The axis shows calendar dates **and** study days (DPdash convention: consent = day 1, no day 0), with consent and visit markers. A *Full history* toggle zooms out past the study window. Bars link to the source form. Undated entries, "no meds" answers and special codes are listed below the chart.
+  - **Date slider**: drag the date line (or use the arrow keys, the date field or the visit buttons) to compute the `forms_derived.medication_derived` measures on any date: cumulative and same-day antipsychotic / benzodiazepine dose, days taken, history, current use per class and age at first psychotropic. It starts at consent (study day 1). Curves under the timeline show the cumulative dose over time.
+  - **NA** follows the pipeline's rules, and the record that caused it is named. *Documented part* is the total over days with a known state and dose. It is not the derived measure.
+  - Undated past medications count in full from consent on, and make the totals NA before it. (The pipeline counts them at any date, but only evaluates the screening and baseline visits.)
+  - The visit buttons use the estimated visit dates, which can differ from the PSYCHS interview dates used in `medication_derived`.
 - **Explore**: distribution of any variable (split by cohort, network, site or timepoint) and trajectories across timepoints.
 - **Fast navigation**: `⌘K` jumps to a subject, form or variable. `[` / `]` move between timepoints, `j` / `k` between subjects (within the current site/network/cohort filter), `g` opens the grid and `l` the longitudinal view.
 
@@ -21,6 +25,7 @@ pnpm dev                       # http://localhost:3000
 | Script | |
 |---|---|
 | `pnpm test` | Unit tests (choice parsing, checkbox keys, event order, stats) |
+| `pnpm test:parity` | Compares `lib/medication-exposure.ts` with every dated row of `forms_derived.medication_derived` (needs the DB, read-only). Run it after changing the medication rules or dose tables on either side |
 | `pnpm typecheck` / `pnpm lint` | Types and lint |
 | `pnpm db:types` | Regenerate `lib/db-types.ts` from the live schema (kysely-codegen) |
 | `pnpm build` | Production build. **Does not need the DB**: all data loads at request time |

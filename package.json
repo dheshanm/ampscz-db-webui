@@ -8,6 +8,7 @@
     "start": "next start -H 127.0.0.1",
     "lint": "eslint",
     "test": "vitest run",
+    "test:parity": "PARITY=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run lib/__tests__/medication-exposure.parity.test.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "db:types": "kysely-codegen --env-file .env.local --dialect postgres --include-pattern '(forms|forms_derived|public).*' --out-file lib/db-types.ts"
   },

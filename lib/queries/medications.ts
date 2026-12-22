@@ -4,7 +4,8 @@ import { sql } from "kysely";
 import { cacheLife } from "next/cache";
 import { db } from "../db";
 import { sortEvents } from "../events";
-import type { MedRow } from "../medications";
+import type { AgeReference } from "../medication-exposure";
+import { cleanMedDate, type MedRow } from "../medications";
 
 /**
  * A subject's rows from forms_derived.medication_data.
@@ -72,6 +73,38 @@ export async function getSubjectConsentDate(subjectId: string): Promise<string |
     .executeTakeFirst();
   const d = r?.consent ?? null;
   return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= "1910-01-01" ? d : null;
+}
+
+const AGE_MONTHS_VARIABLES = ["chrdemo_age_mos_chr", "chrdemo_age_mos_hc", "chrdemo_age_mos2"] as const;
+const MISSING_CODES = new Set([-9, -3, 99999, 999999]);
+
+/**
+ * Age in months and the date it applies to, mirroring get_age_reference in
+ * compute_medication_derived.py: the first positive chrdemo_age_mos_* value at
+ * chrdemo_interview_date, falling back to the consent date.
+ */
+export async function getSubjectAgeReference(subjectId: string, consent: string | null): Promise<AgeReference | null> {
+  "use cache";
+  cacheLife("hours");
+
+  const r = await db
+    .selectFrom("forms.forms")
+    .select([
+      ...AGE_MONTHS_VARIABLES.map((v) => sql<string | null>`form_data ->> ${v}`.as(v)),
+      sql<string | null>`form_data ->> 'chrdemo_interview_date'`.as("date"),
+    ])
+    .where("subject_id", "=", subjectId)
+    .where("form_name", "=", "sociodemographics")
+    .executeTakeFirst();
+  if (!r) return null;
+
+  const values = r as Record<string, string | null>;
+  const ageMonths = AGE_MONTHS_VARIABLES.map((v) => (values[v] ? Number(values[v]) : NaN)).find(
+    (n) => n > 0 && !MISSING_CODES.has(n),
+  );
+  const interview = /^\d{4}-\d{2}-\d{2}/.test(r.date ?? "") ? cleanMedDate(r.date).date : null;
+  const date = interview ?? consent;
+  return ageMonths !== undefined && date ? { ageMonths, date } : null;
 }
 
 export interface VisitDate {

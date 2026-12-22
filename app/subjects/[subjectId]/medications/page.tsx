@@ -6,7 +6,12 @@ import { SubjectHeader, subjectNavBindings } from "@/components/subject/subject-
 import { Skeleton } from "@/components/ui/skeleton";
 import { getField } from "@/lib/dictionary";
 import { toTimelineRows } from "@/lib/medications";
-import { getSubjectConsentDate, getSubjectMedications, getSubjectVisitDates } from "@/lib/queries/medications";
+import {
+  getSubjectAgeReference,
+  getSubjectConsentDate,
+  getSubjectMedications,
+  getSubjectVisitDates,
+} from "@/lib/queries/medications";
 import { getSubject } from "@/lib/queries/subjects";
 import { pickScope, routes } from "@/lib/routes";
 
@@ -32,9 +37,11 @@ async function MedicationsContent({ params, searchParams }: Pick<Props, "params"
   const scope = pickScope(await searchParams);
   const hrefFor = (id: string) => routes.medications(id, scope);
 
-  const [meds, consent, visits, subject, useField, bindings] = await Promise.all([
+  const consentDate = getSubjectConsentDate(subjectId);
+  const [meds, consent, age, visits, subject, useField, bindings] = await Promise.all([
     getSubjectMedications(subjectId),
-    getSubjectConsentDate(subjectId),
+    consentDate,
+    consentDate.then((d) => getSubjectAgeReference(subjectId, d)),
     getSubjectVisitDates(subjectId),
     getSubject(subjectId),
     getField("chrpharm_med1_use"),
@@ -61,7 +68,7 @@ async function MedicationsContent({ params, searchParams }: Pick<Props, "params"
     <>
       <SubjectHeader subjectId={subjectId} scope={scope} hrefFor={hrefFor} activeView="medications" />
       <KeyboardNav bindings={{ ...bindings, g: routes.subject(subjectId, scope) }} />
-      <MedicationTimeline data={data} consent={consent} visits={visits} useLabels={useLabels} hrefs={hrefs} />
+      <MedicationTimeline data={data} consent={consent} visits={visits} age={age} useLabels={useLabels} hrefs={hrefs} />
     </>
   );
 }
