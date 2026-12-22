@@ -1,0 +1,27 @@
+# Podman Quadlet: /etc/containers/systemd/ampscz-db-webui.container
+# systemd turns this into ampscz-db-webui.service (after `systemctl daemon-reload`).
+
+[Unit]
+Description=AMPSCZ forms web UI
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=ampscz-db-webui
+Image=localhost/ampscz-db-webui:current
+Pull=never
+# Only nginx on this machine can reach the app.
+PublishPort=127.0.0.1:3000:3000
+EnvironmentFile=/etc/ampscz-db-webui/env
+# Node ignores the system's CA store, so give it the internal root CA for the OIDC provider.
+Volume=/etc/ampscz-db-webui/root_ca.crt:/etc/ssl/internal-root-ca.crt:ro,Z
+Environment=NODE_EXTRA_CA_CERTS=/etc/ssl/internal-root-ca.crt
+NoNewPrivileges=true
+DropCapability=ALL
+
+[Service]
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

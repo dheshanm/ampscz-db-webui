@@ -6,6 +6,7 @@ import { FormsSkeleton } from "@/components/skeletons";
 import { getDictionaryFormOrder, getFormFields } from "@/lib/dictionary";
 import { humanize } from "@/lib/format";
 import { getFormsSummary } from "@/lib/queries/forms";
+import { requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Forms" };
 
@@ -25,6 +26,7 @@ export default function FormsPage() {
 
 async function FormsContent() {
   await connection();
+  await requireUser();
   const [summary, order] = await Promise.all([getFormsSummary(), getDictionaryFormOrder()]);
   const byForm = new Map(summary.map((s) => [s.form, s]));
   const forms = [...new Set([...order, ...summary.map((s) => s.form)])].filter((f) => f !== "uncategorized");

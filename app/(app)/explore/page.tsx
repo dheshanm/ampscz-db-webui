@@ -14,6 +14,7 @@ import { getDistribution, getTrajectory, SPLITS, type Split } from "@/lib/querie
 import { getFormEventCounts } from "@/lib/queries/forms";
 import { listSubjects } from "@/lib/queries/subjects";
 import { routes } from "@/lib/routes";
+import { requireUser } from "@/lib/session";
 import { DIM_WHILE_PENDING } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Explore" };
@@ -41,6 +42,7 @@ export default function ExplorePage({ searchParams }: PageProps<"/explore">) {
 }
 
 async function ExploreContent({ searchParams }: Pick<PageProps<"/explore">, "searchParams">) {
+  await requireUser();
   const sp = await searchParams;
   const fieldName = one(sp, "field");
   const field = fieldName ? await getField(fieldName) : null;

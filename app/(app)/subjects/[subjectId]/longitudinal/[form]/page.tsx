@@ -11,6 +11,7 @@ import { eventShortLabel, parseEvent } from "@/lib/events";
 import { humanize } from "@/lib/format";
 import { getFormAcrossEvents } from "@/lib/queries/forms";
 import { pickScope, routes } from "@/lib/routes";
+import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 type Props = PageProps<"/subjects/[subjectId]/longitudinal/[form]">;
@@ -24,6 +25,7 @@ export default function LongitudinalPage({ params, searchParams }: Props) {
 }
 
 async function LongitudinalContent({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+  await requireUser();
   const { subjectId, form } = await params;
   const scope = pickScope(await searchParams);
   const hrefFor = (id: string) => routes.longitudinal(id, form, scope);

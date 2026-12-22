@@ -1,12 +1,14 @@
 import { User } from "lucide-react";
+import { SignOutButton } from "@/components/nav/sign-out-button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 /**
- * Who is using the app. A placeholder until there is a sign-in: then read the
- * session in a server component behind <Suspense>, with this guest card as the
- * fallback, so pages still prerender.
+ * Who is using the app. A guest when sign-in is off, and in the static shell
+ * until the session has been read.
  */
-export function UserCard({ name = "Guest", detail = "Not signed in" }: { name?: string; detail?: string }) {
+export function UserCard({ user = null }: { user?: { name: string; email: string | null } | null }) {
+  const name = user?.name ?? "Guest";
+  const detail = user ? (user.email ?? "Signed in") : "Not signed in";
   return (
     <div
       title={`${name} · ${detail}`}
@@ -17,10 +19,11 @@ export function UserCard({ name = "Guest", detail = "Not signed in" }: { name?: 
           <User className="size-4" aria-hidden />
         </AvatarFallback>
       </Avatar>
-      <div className="grid flex-1 text-left text-sm leading-tight">
+      <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
         <span className="truncate font-medium">{name}</span>
         <span className="truncate text-xs text-muted-foreground">{detail}</span>
       </div>
+      {user && <SignOutButton />}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { SubjectHeader, subjectNavBindings } from "@/components/subject/subject-
 import { getDictionaryFormOrder } from "@/lib/dictionary";
 import { getSubjectRecords } from "@/lib/queries/subjects";
 import { pickScope, routes } from "@/lib/routes";
+import { requireUser } from "@/lib/session";
 
 export default function SubjectPage({ params, searchParams }: PageProps<"/subjects/[subjectId]">) {
   return (
@@ -16,6 +17,7 @@ export default function SubjectPage({ params, searchParams }: PageProps<"/subjec
 }
 
 async function SubjectContent({ params, searchParams }: Pick<PageProps<"/subjects/[subjectId]">, "params" | "searchParams">) {
+  await requireUser();
   const { subjectId } = await params;
   const scope = pickScope(await searchParams);
   const hrefFor = (id: string) => routes.subject(id, scope);

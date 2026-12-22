@@ -8,6 +8,7 @@ import { eventLabel, parseEvent } from "@/lib/events";
 import { humanize } from "@/lib/format";
 import { getFormEventCounts } from "@/lib/queries/forms";
 import { routes } from "@/lib/routes";
+import { requireUser } from "@/lib/session";
 
 export default function FormDetailPage({ params }: PageProps<"/forms/[form]">) {
   return (
@@ -18,6 +19,7 @@ export default function FormDetailPage({ params }: PageProps<"/forms/[form]">) {
 }
 
 async function FormDetail({ params }: Pick<PageProps<"/forms/[form]">, "params">) {
+  await requireUser();
   const { form } = await params;
   const [fields, events] = await Promise.all([getFormFields(form), getFormEventCounts(form)]);
   const dataFields = fields.filter((f) => f.type !== "descriptive");

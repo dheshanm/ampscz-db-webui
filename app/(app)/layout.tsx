@@ -1,0 +1,34 @@
+import { Suspense } from "react";
+import { AppSidebar } from "@/components/nav/app-sidebar";
+import { CommandMenu } from "@/components/nav/command-menu";
+import { UserCard } from "@/components/nav/user-card";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { getViewer } from "@/lib/session";
+
+export default function AppLayout({ children }: LayoutProps<"/">) {
+  return (
+    <SidebarProvider>
+      <AppSidebar
+        userCard={
+          <Suspense fallback={<UserCard />}>
+            <CurrentUserCard />
+          </Suspense>
+        }
+      />
+      <SidebarInset className="min-w-0">
+        <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur">
+          <SidebarTrigger />
+          <div className="ml-auto flex min-w-0 flex-1 justify-end">
+            <CommandMenu />
+          </div>
+        </header>
+        <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+
+async function CurrentUserCard() {
+  const { user } = await getViewer();
+  return <UserCard user={user} />;
+}

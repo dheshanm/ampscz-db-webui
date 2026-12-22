@@ -4,6 +4,7 @@ import { Reveal } from "@/components/reveal";
 import { OverviewSkeleton } from "@/components/skeletons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { listSubjects } from "@/lib/queries/subjects";
+import { requireUser } from "@/lib/session";
 
 export default function OverviewPage() {
   return (
@@ -25,6 +26,7 @@ export default function OverviewPage() {
 async function OverviewContent() {
   // Request-time only: never query the DB during `next build`.
   await connection();
+  await requireUser();
   const subjects = await listSubjects();
 
   type Row = { siteId: string; siteName: string; network: string; CHR: number; HC: number; total: number };

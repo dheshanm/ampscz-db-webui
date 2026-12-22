@@ -51,6 +51,8 @@ export function CommandMenu() {
       setLoading(true);
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal });
+        // The session has ended: reloading leads to the sign-in page and back here.
+        if (res.status === 401) window.location.reload();
         if (res.ok) setResults(await res.json());
       } catch {
         /* aborted */

@@ -13,6 +13,7 @@
     "db:types": "kysely-codegen --env-file .env.local --dialect postgres --include-pattern '(forms|forms_derived|public).*' --out-file lib/db-types.ts"
   },
   "dependencies": {
+    "better-auth": "1.7.31",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",

@@ -2,10 +2,9 @@
 
 import { ChartColumn, ClipboardList, Database, LayoutDashboard, Users } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 import Link from "@/components/nav/app-link";
 import { ThemeToggle } from "@/components/nav/theme";
-import { UserCard } from "@/components/nav/user-card";
 import { Kbd } from "@/components/ui/kbd";
 import {
   Sidebar,
@@ -57,7 +56,8 @@ function ActiveNavItems() {
   );
 }
 
-export function AppSidebar() {
+/** `userCard` comes from the layout, because only the server can read the session. */
+export function AppSidebar({ userCard }: { userCard: ReactNode }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -93,9 +93,7 @@ export function AppSidebar() {
         </span>
         <SidebarMenu>
           <ThemeToggle />
-          <SidebarMenuItem>
-            <UserCard />
-          </SidebarMenuItem>
+          <SidebarMenuItem>{userCard}</SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
       <SidebarRail />

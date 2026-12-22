@@ -16,6 +16,7 @@ import { humanize } from "@/lib/format";
 import { getFormRecord, getSubjectValues } from "@/lib/queries/forms";
 import { getSubjectRecords } from "@/lib/queries/subjects";
 import { pickScope, routes } from "@/lib/routes";
+import { requireUser } from "@/lib/session";
 import { statusKey } from "@/lib/status";
 
 type Props = PageProps<"/subjects/[subjectId]/[event]/[form]">;
@@ -29,6 +30,7 @@ export default function FormPage({ params, searchParams }: Props) {
 }
 
 async function FormContent({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+  await requireUser();
   const { subjectId, event, form } = await params;
   const scope = pickScope(await searchParams);
   const hrefFor = (id: string) => routes.form(id, event, form, scope);

@@ -34,11 +34,30 @@ pnpm dev                       # http://localhost:3000
 | `pnpm db:types` | Regenerate `lib/db-types.ts` from the live schema (kysely-codegen) |
 | `pnpm build` | Production build. **Does not need the DB**: all data loads at request time |
 
-Docker: see the header of `Dockerfile`. Bind the port to an internal interface only (the app has no login).
+`pnpm start` counts as production: without sign-in settings it needs `AUTH_DISABLED=true` in `.env.local`.
+
+Docker: see the header of `Dockerfile`. Server setup: [`deploy/README.md`](deploy/README.md).
+
+## Sign-in
+
+Optional, and controlled by environment variables only (see `.env.example`). It works with any OpenID Connect provider; production uses Authentik.
+
+| Environment | Sign-in variables | Result |
+|---|---|---|
+| Development | none | No login |
+| Any | all | Login required |
+| Any | some | The server stops and names the missing ones |
+| Production | none | The server stops, unless `AUTH_DISABLED=true` |
+
+- [better-auth](https://better-auth.com) runs without a database: the session is an encrypted cookie that lasts 12 hours from sign-in (`lib/auth.ts`).
+- `proxy.ts` checks every request except the sign-in page, its API and the static assets. Pages and route handlers check again, so **a new page must call `requireUser()`** (`lib/session.ts`) before it loads data, and a new route handler `readViewer()`.
+- The build doesn't know whether sign-in is on. Read the request (`headers()`, `connection()`) before the settings, or the answer is baked into the static page.
+- Without a session store, single sessions can't be revoked. Someone removed at the provider keeps access until their session ends, and a copied cookie outlives signing out. To end all sessions, change `BETTER_AUTH_SECRET`.
+- Signing out doesn't end the provider's own session.
 
 ## Stack
 
-Next.js 16 (App Router, Cache Components + Partial Prefetching), shadcn/ui (Radix), Tailwind 4, Kysely + `pg`, Recharts, Vitest.
+Next.js 16 (App Router, Cache Components + Partial Prefetching), better-auth, shadcn/ui (Radix), Tailwind 4, Kysely + `pg`, Recharts, Vitest.
 
 Each page renders a static shell, and the data streams in behind `<Reveal>` (`<Suspense>` with a fade). DB queries are `"use cache"` functions with `cacheLife("hours")`. The pipeline refreshes the data daily, so repeat views and prefetched links are instant.
 
@@ -68,7 +87,7 @@ Loading states:
 Subject-level views are registered in `lib/subject-views.ts` (Medications is the reference example):
 
 1. `lib/queries/<module>.ts`: a cached query by `subject_id` (see `lib/queries/medications.ts`).
-2. `app/subjects/[subjectId]/<module>/page.tsx`: follow `app/subjects/[subjectId]/medications/page.tsx` (Suspense + `SubjectHeader` + `KeyboardNav`).
+2. `app/(app)/subjects/[subjectId]/<module>/page.tsx`: follow the `medications` page next to it (`requireUser()` + Suspense + `SubjectHeader` + `KeyboardNav`).
 3. Register it in `SUBJECT_VIEWS` so it appears in the subject tab bar.
 
 Top-level sections go in `NAV` in `components/nav/app-sidebar.tsx`.
@@ -77,4 +96,4 @@ Top-level sections go in `NAV` in `components/nav/app-sidebar.tsx`.
 
 - The app only reads: every DB session sets `default_transaction_read_only=on` and a 30 s `statement_timeout`.
 - Use a dedicated SELECT-only role, not the pipeline's account.
-- There is no login, so expose it only on the internal network. Identifier fields aren't in the DB (REDCap doesn't export them), so the UI shows all values as stored.
+- Without sign-in, keep the app on 127.0.0.1. With it, any account that the provider lets into the application sees all data; there are no roles. Identifier fields aren't in the DB (REDCap doesn't export them), so the UI shows all values as stored.

@@ -15,6 +15,7 @@ import {
 } from "@/lib/queries/medications";
 import { getSubject } from "@/lib/queries/subjects";
 import { pickScope, routes } from "@/lib/routes";
+import { requireUser } from "@/lib/session";
 
 type Props = PageProps<"/subjects/[subjectId]/medications">;
 
@@ -27,6 +28,7 @@ export default function MedicationsPage({ params, searchParams }: Props) {
 }
 
 async function MedicationsContent({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+  await requireUser();
   const { subjectId } = await params;
   const scope = pickScope(await searchParams);
   const hrefFor = (id: string) => routes.medications(id, scope);

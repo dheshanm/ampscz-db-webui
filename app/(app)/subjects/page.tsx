@@ -6,6 +6,7 @@ import { SubjectFilters } from "@/components/subject/subject-filters";
 import { Badge } from "@/components/ui/badge";
 import { listSubjects, scopeSubjects } from "@/lib/queries/subjects";
 import { pickScope, routes } from "@/lib/routes";
+import { requireUser } from "@/lib/session";
 import { cn, DIM_WHILE_PENDING } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Subjects" };
@@ -29,6 +30,7 @@ export default function SubjectsPage({ searchParams }: PageProps<"/subjects">) {
 }
 
 async function SubjectsContent({ searchParams }: Pick<PageProps<"/subjects">, "searchParams">) {
+  await requireUser();
   const sp = await searchParams;
   const scope = pickScope(sp);
   const q = typeof sp.q === "string" ? sp.q : undefined;

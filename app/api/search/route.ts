@@ -1,10 +1,14 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { readViewer } from "@/lib/auth";
 import { searchFields } from "@/lib/dictionary";
 import { getFormsSummary } from "@/lib/queries/forms";
 import { listSubjects } from "@/lib/queries/subjects";
 
 /** Cmd+K backend: subjects, forms and variables matching `q`. */
 export async function GET(request: NextRequest) {
+  const { signInRequired, user } = await readViewer(request.headers);
+  if (signInRequired && !user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+
   const q = (request.nextUrl.searchParams.get("q") ?? "").trim();
   if (q.length < 2) return NextResponse.json({ subjects: [], forms: [], fields: [] });
 

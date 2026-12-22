@@ -1,7 +1,9 @@
 # Production image for the AMPSCZ forms viewer (Next.js standalone output).
 # Build:  docker build -t ampscz-db-webui .
-# Run:    docker run -p 127.0.0.1:3000:3000 -e DATABASE_URL=postgres://webui_ro:...@host:5432/ampscz_db ampscz-db-webui
-# The build never touches the database; DATABASE_URL is only needed at runtime.
+# Run:    docker run -p 127.0.0.1:3000:3000 --env-file <file> ampscz-db-webui
+# The file holds the settings from .env.example, without quotes: DATABASE_URL and either the sign-in settings or
+# AUTH_DISABLED=true. They are only needed at runtime; the build touches neither the database nor the provider.
+# Server setup: deploy/README.md
 
 FROM node:24-alpine AS deps
 WORKDIR /app
