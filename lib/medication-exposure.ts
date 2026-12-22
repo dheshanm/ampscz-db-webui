@@ -12,7 +12,7 @@
  *     part of an exposure that rests on known days only.
  */
 import { AP_EQUIVALENT_DOSE, AP_LEUCHT_FACTOR, BZD_EQUIVALENT_DOSE } from "./medication-equivalents";
-import { cleanMedDate, fromUtcMs, type MedRow, toUtcMs, type Window } from "./medications";
+import { cleanMedDate, cleanNumber, fieldStates, fromUtcMs, type MedRow, toUtcMs, type Window } from "./medications";
 
 const DAY_MS = 86_400_000;
 const DAYS_PER_YEAR = 365.25;
@@ -21,7 +21,6 @@ const INCONCLUSIVE_MED_IDS = new Set([777, 888]);
 /** A record that leaves the medications unknown: it makes the measures of every class NA. */
 export const isInconclusive = (med: MedRow) => INCONCLUSIVE_MED_IDS.has(med.medId);
 const PAST_FORM = "past_pharmaceutical_treatment";
-const MISSING_NUMBERS = new Set([-9, -3, 99999, 999999]);
 
 /** Output prefix -> med_class, in pipeline column order. */
 export const CLASS_PREFIXES = {
@@ -193,7 +192,7 @@ function stateOn(r: Rec, day: number, undatedFrom: number | null): RecordState {
 
   if (r.med.sourceForm === PAST_FORM && end === null) {
     if (undatedFrom !== null && day < undatedFrom) return state({ cause: "undatedEarlier" });
-    const duration = num(r.med.durationDays);
+    const duration = cleanNumber(r.med.durationDays);
     const known = duration !== null && duration >= 0;
     return state({
       started: true,
@@ -220,10 +219,6 @@ export function recordState(med: MedRow, date: string, opts: ExposureOptions): R
 
 /* ------------------------------------------------------------------ doses */
 
-function num(v: number | null): number | null {
-  return v === null || Number.isNaN(v) || MISSING_NUMBERS.has(v) ? null : v;
-}
-
 /** mg of the drug -> equivalent mg (haloperidol for AP, diazepam for BZD). null = not in the table. */
 export function doseFactor(med: MedRow, cls: ExposureClass, table: DoseTable): number | null {
   if (cls === "bzd") {
@@ -245,14 +240,14 @@ interface DailyDose {
 
 /** med_dosage is the daily dose, also for intermittent / PRN use (pipeline decision). */
 function dailyDose(med: MedRow, cls: ExposureClass, table: DoseTable): DailyDose {
-  const dosage = num(med.dosage);
+  const dosage = cleanNumber(med.dosage);
   const factor = doseFactor(med, cls, table);
   if (dosage === null || factor === null) {
     const cause: Cause = dosage === null ? "missingDose" : "noEquivalent";
     return { prescribed: null, taken: null, prescribedCause: cause, takenCause: cause };
   }
   const prescribed = dosage * factor;
-  const compliance = num(med.compliance);
+  const compliance = cleanNumber(med.compliance);
   return {
     prescribed,
     taken: compliance === null ? null : prescribed * (compliance / 100),
@@ -567,7 +562,8 @@ const CAUSE_TEXT: Record<Cause, (m: MedRow) => string> = {
   inconclusive: (m) => `medications not known (code ${m.medId})`,
   missingDose: () => "dose missing",
   noEquivalent: () => "no dose equivalent for this drug",
-  missingCompliance: () => "compliance missing",
+  missingCompliance: (m) =>
+    fieldStates(m).compliance === "notAsked" ? "compliance not asked (intermittent use)" : "compliance missing",
   neverPrescribed: () => "never prescribed",
   ageUnknown: () => "age not available",
 };

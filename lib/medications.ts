@@ -25,6 +25,61 @@ export interface MedRow {
   durationSource: string | null;
 }
 
+/* ------------------------------------------------------------------ missing fields */
+
+const MISSING_NUMBERS = new Set([-9, -3, 99999, 999999]);
+
+/** A number, or null when it is absent or a missing-data code. */
+export function cleanNumber(v: number | null): number | null {
+  return v === null || Number.isNaN(v) || MISSING_NUMBERS.has(v) ? null : v;
+}
+
+/** med_use code: PRN, other non-daily use, depot. */
+const USE_INTERMITTENT = 2;
+
+/**
+ * notAsked: REDCap only asks for compliance with daily use, and for the
+ * frequency with intermittent use. An empty value is then not a data gap.
+ */
+export type FieldState = "known" | "missing" | "notAsked";
+
+export interface FieldStates {
+  dose: FieldState;
+  compliance: FieldState;
+  use: FieldState;
+  frequency: FieldState;
+}
+
+export function fieldStates(med: MedRow): FieldStates {
+  const state = (v: number | null, asked = true): FieldState =>
+    cleanNumber(v) !== null ? "known" : asked ? "missing" : "notAsked";
+  return {
+    dose: state(med.dosage),
+    compliance: state(med.compliance, med.use !== USE_INTERMITTENT),
+    use: state(med.use),
+    frequency: state(med.frequencyPerMonth, med.use === USE_INTERMITTENT),
+  };
+}
+
+/** Classes with derived dose measures: a missing dose or compliance makes those NA. */
+const DOSE_MEASURE_CLASSES = new Set(["ANTIPSYCHOTIC", "BENZODIAZEPINE"]);
+export const affectsDoseMeasures = (med: MedRow) => DOSE_MEASURE_CLASSES.has(med.medClass);
+
+/** What an entry can be incomplete in, in display order. */
+export const GAPS = ["dose", "compliance", "dates", "use"] as const;
+export type Gap = (typeof GAPS)[number];
+
+export function rowGaps(r: TimelineRow): Gap[] {
+  const f = fieldStates(r.med);
+  const missing: Record<Gap, boolean> = {
+    dose: f.dose === "missing",
+    compliance: f.compliance === "missing",
+    dates: r.startUnknown || r.endUnknown,
+    use: f.use === "missing",
+  };
+  return GAPS.filter((g) => missing[g]);
+}
+
 /* ------------------------------------------------------------------ dates */
 
 const DAY_MS = 86_400_000;
@@ -301,7 +356,7 @@ export function timeTicks(w: Window): Tick[] {
 
 /* ------------------------------------------------------------------ table sort */
 
-export type MedSortKey = "name" | "class" | "dose" | "start" | "end" | "duration" | "status";
+export type MedSortKey = "name" | "class" | "dose" | "compliance" | "start" | "end" | "duration" | "status";
 export type SortDir = "asc" | "desc";
 
 export function medStatus(r: TimelineRow): string {
@@ -323,7 +378,9 @@ function sortValue(r: TimelineRow, key: MedSortKey): string | number | null {
       return s === "—" ? null : s;
     }
     case "dose":
-      return r.med.dosage;
+      return cleanNumber(r.med.dosage);
+    case "compliance":
+      return cleanNumber(r.med.compliance);
     case "start":
       return r.start.date;
     case "end":

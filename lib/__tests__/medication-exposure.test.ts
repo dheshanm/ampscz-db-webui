@@ -105,6 +105,9 @@ describe("missing data", () => {
     expect(e.cumulativePrescribed.value).toBe(50);
     expect(e.cumulativeTaken.value).toBeNull();
     expect(causes(e.cumulativeTaken)).toEqual(["missingCompliance"]);
+    expect(reasonTexts(e.cumulativeTaken.reasons)).toEqual(["haloperidol: compliance missing"]);
+    const prn = ap([med({ use: 2, compliance: null })], "2024-01-10");
+    expect(reasonTexts(prn.cumulativeTaken.reasons)).toEqual(["haloperidol: compliance not asked (intermittent use)"]);
   });
 
   it("missing dose or equivalent leaves days known", () => {

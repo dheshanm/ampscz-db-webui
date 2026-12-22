@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  affectsDoseMeasures,
   classFamily,
   cleanMedDate,
+  fieldStates,
   type MedRow,
   positionPct,
+  rowGaps,
   studyDay,
   timeTicks,
   timeWindow,
@@ -40,6 +43,39 @@ describe("cleanMedDate", () => {
     expect(cleanMedDate("1900-03-03").date).toBeNull();
     expect(cleanMedDate("2024-05-01")).toEqual({ date: "2024-05-01" });
     expect(cleanMedDate(null)).toEqual({ date: null });
+  });
+});
+
+describe("missing fields", () => {
+  it("tells known, missing and not-asked fields apart", () => {
+    expect(fieldStates(med({ dosage: 20, compliance: 90 }))).toMatchObject({ dose: "known", compliance: "known", use: "known" });
+    // 0 is an answer
+    expect(fieldStates(med({ dosage: 0, compliance: 0 }))).toMatchObject({ dose: "known", compliance: "known" });
+    expect(fieldStates(med({ dosage: null, compliance: -9 }))).toMatchObject({ dose: "missing", compliance: "missing" });
+  });
+
+  it("asks for compliance with daily use and for the frequency with intermittent use", () => {
+    expect(fieldStates(med({ use: 1 }))).toMatchObject({ compliance: "missing", frequency: "notAsked" });
+    expect(fieldStates(med({ use: 2 }))).toMatchObject({ compliance: "notAsked", frequency: "missing" });
+    // a value is shown even where it shouldn't have been asked
+    expect(fieldStates(med({ use: 2, compliance: 80 })).compliance).toBe("known");
+    // use unknown: can't be excused as "not asked"
+    expect(fieldStates(med({ use: null }))).toMatchObject({ use: "missing", compliance: "missing" });
+  });
+
+  it("lists the gaps of an entry", () => {
+    const gaps = (over: Partial<MedRow>) => rowGaps(toTimelineRows([med(over)], null, "2025-06-01").rows[0]);
+    expect(gaps({ dosage: 20, compliance: 100 })).toEqual([]);
+    expect(gaps({ dosage: 1, use: 2 })).toEqual([]);
+    expect(gaps({ dosage: 20, compliance: 100, end: "1903-03-03" })).toEqual(["dates"]);
+    expect(gaps({ use: null, start: null })).toEqual(["dose", "compliance", "dates", "use"]);
+  });
+
+  it("matters for the classes with dose measures only", () => {
+    expect(affectsDoseMeasures(med({ medClass: "ANTIPSYCHOTIC" }))).toBe(true);
+    expect(affectsDoseMeasures(med({ medClass: "BENZODIAZEPINE" }))).toBe(true);
+    expect(affectsDoseMeasures(med({ medClass: "NONBENZO ANXIOLYTIC" }))).toBe(false);
+    expect(affectsDoseMeasures(med({}))).toBe(false);
   });
 });
 
@@ -186,6 +222,16 @@ describe("sortMedRows", () => {
 
   it("sorts doses numerically", () => {
     expect(ids(sortMedRows(rows, "dose", "asc"))).toEqual([2, 3, 1, 4]);
+  });
+
+  it("sorts by compliance, missing last", () => {
+    const { rows: rs } = toTimelineRows(
+      [med({ medIdx: 1, compliance: 90 }), med({ medIdx: 2 }), med({ medIdx: 3, compliance: 0 })],
+      "2024-01-10",
+      "2025-06-01",
+    );
+    expect(ids(sortMedRows(rs, "compliance", "asc"))).toEqual([3, 1, 2]);
+    expect(ids(sortMedRows(rs, "compliance", "desc"))).toEqual([1, 3, 2]);
   });
 
   it("sorts names case-insensitively and keeps ties in input order", () => {
