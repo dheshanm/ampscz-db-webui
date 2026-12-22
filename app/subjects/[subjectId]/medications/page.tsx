@@ -5,8 +5,9 @@ import { KeyboardNav } from "@/components/nav/keyboard-nav";
 import { SubjectHeader, subjectNavBindings } from "@/components/subject/subject-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getField } from "@/lib/dictionary";
-import { toTimelineRows } from "@/lib/medications";
+import { lastUpdates, toTimelineRows } from "@/lib/medications";
 import {
+  getMedicationFormUpdates,
   getSubjectAgeReference,
   getSubjectConsentDate,
   getSubjectMedications,
@@ -38,8 +39,9 @@ async function MedicationsContent({ params, searchParams }: Pick<Props, "params"
   const hrefFor = (id: string) => routes.medications(id, scope);
 
   const consentDate = getSubjectConsentDate(subjectId);
-  const [meds, consent, age, visits, subject, useField, bindings] = await Promise.all([
+  const [meds, formUpdates, consent, age, visits, subject, useField, bindings] = await Promise.all([
     getSubjectMedications(subjectId),
+    getMedicationFormUpdates(subjectId),
     consentDate,
     consentDate.then((d) => getSubjectAgeReference(subjectId, d)),
     getSubjectVisitDates(subjectId),
@@ -48,7 +50,7 @@ async function MedicationsContent({ params, searchParams }: Pick<Props, "params"
     subjectNavBindings(subjectId, scope, hrefFor),
   ]);
 
-  // "End date in the future" needs today's date: read it at request time only.
+  // "End date in the future" and the age of the last update need today's date: read it at request time only.
   await connection();
   const today = new Date().toISOString().slice(0, 10);
   const data = toTimelineRows(meds, consent, today);
@@ -68,7 +70,16 @@ async function MedicationsContent({ params, searchParams }: Pick<Props, "params"
     <>
       <SubjectHeader subjectId={subjectId} scope={scope} hrefFor={hrefFor} activeView="medications" />
       <KeyboardNav bindings={{ ...bindings, g: routes.subject(subjectId, scope) }} />
-      <MedicationTimeline data={data} consent={consent} visits={visits} age={age} useLabels={useLabels} hrefs={hrefs} />
+      <MedicationTimeline
+        data={data}
+        updates={lastUpdates(formUpdates, today)}
+        today={today}
+        consent={consent}
+        visits={visits}
+        age={age}
+        useLabels={useLabels}
+        hrefs={hrefs}
+      />
     </>
   );
 }

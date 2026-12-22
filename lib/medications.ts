@@ -137,6 +137,60 @@ export function formatStudyDay(day: number): string {
   return day > 0 ? `day ${day}` : `day −${Math.abs(day)}`;
 }
 
+/** Whole days from one date to a later one. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((toUtcMs(to) - toUtcMs(from)) / DAY_MS);
+}
+
+/** "today", "12 days ago", "5 months ago", "2.3 years ago" */
+export function ageText(days: number): string {
+  if (days <= 0) return "today";
+  if (days < 60) return `${days} ${days === 1 ? "day" : "days"} ago`;
+  if (days < 730) return `${Math.round(days / 30.44)} months ago`;
+  return `${(days / 365.25).toFixed(1)} years ago`;
+}
+
+/* ------------------------------------------------------------------ last update */
+
+export interface FormUpdate {
+  sourceForm: string;
+  /** Date of last data entry. null = missing or unusable. */
+  date: string | null;
+}
+
+export interface LastUpdates {
+  /** Latest update of the current-medication forms: ongoing medications are known up to it. */
+  current: string | null;
+  past: string | null;
+  forms: FormUpdate[];
+}
+
+/** The RPMS import writes this when a form has no usable contact date (PHARM_NO_CONTACT_DATE). */
+const NO_CONTACT_DATE = "2030-01-01";
+
+export function lastUpdates(raw: FormUpdate[], today: string): LastUpdates {
+  const forms = raw
+    .map(({ sourceForm, date }) => {
+      const d = cleanMedDate(date).date;
+      return { sourceForm, date: d === NO_CONTACT_DATE || (d && d > today) ? null : d };
+    })
+    .sort((a, b) => a.sourceForm.localeCompare(b.sourceForm));
+  const latest = (past: boolean) =>
+    forms.reduce<string | null>(
+      (max, f) => (f.sourceForm.startsWith("past") === past && f.date && (!max || f.date > max) ? f.date : max),
+      null,
+    );
+  return { current: latest(false), past: latest(true), forms };
+}
+
+/** Visit dates are estimates and data entry can lag, so a visit only counts after this many days. */
+const VISIT_GRACE_DAYS = 30;
+
+/** Number of visits that took place well after the update. */
+export function visitsSince(visits: string[], updated: string, today: string): number {
+  return visits.filter((v) => v <= today && daysBetween(updated, v) > VISIT_GRACE_DAYS).length;
+}
+
 /* ------------------------------------------------------------------ classes */
 
 export interface ClassFamily {

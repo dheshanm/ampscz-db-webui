@@ -5,7 +5,7 @@ import { cacheLife } from "next/cache";
 import { db } from "../db";
 import { sortEvents } from "../events";
 import type { AgeReference } from "../medication-exposure";
-import { cleanMedDate, type MedRow } from "../medications";
+import { cleanMedDate, type FormUpdate, type MedRow } from "../medications";
 
 /**
  * A subject's rows from forms_derived.medication_data.
@@ -58,6 +58,35 @@ export async function getSubjectMedications(subjectId: string): Promise<MedRow[]
     durationDays: num(r.duration_days),
     durationSource: r.duration_source,
   }));
+}
+
+/**
+ * Date of last data entry per medication form, as recorded (placeholders
+ * included, see lastUpdates). REDCap: entered by the site. RPMS: the import
+ * fills chrpharm_date_mod(_2) from LastModifiedDate, but not the past form.
+ * Not forms.source_mdate: that is the date of the export file.
+ */
+export async function getMedicationFormUpdates(subjectId: string): Promise<FormUpdate[]> {
+  "use cache";
+  cacheLife("hours");
+
+  return db
+    .selectFrom("forms.forms")
+    .select([
+      "form_name as sourceForm",
+      sql<string | null>`left(case form_name
+        when 'current_pharmaceutical_treatment_floating_med_125' then form_data ->> 'chrpharm_date_mod'
+        when 'current_pharmaceutical_treatment_floating_med_2650' then form_data ->> 'chrpharm_date_mod_2'
+        else coalesce(form_data ->> 'chrpharm_entry_date', form_data ->> 'LastModifiedDate')
+      end, 10)`.as("date"),
+    ])
+    .where("subject_id", "=", subjectId)
+    .where("form_name", "in", [
+      "past_pharmaceutical_treatment",
+      "current_pharmaceutical_treatment_floating_med_125",
+      "current_pharmaceutical_treatment_floating_med_2650",
+    ])
+    .execute();
 }
 
 /** Consent date (chric_consent_date), the same source as data.get_subject_consent_dates. */

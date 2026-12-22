@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, History } from "lucide-react";
 import Link from "next/link";
 import { type CSSProperties, useMemo, useState } from "react";
 import { Switch } from "@/components/ui/switch";
@@ -18,6 +18,7 @@ import {
   fieldStates,
   formatStudyDay,
   type Gap,
+  type LastUpdates,
   type MedSortKey,
   medStatus,
   type SortDir,
@@ -37,6 +38,7 @@ import { DateSlider } from "./date-slider";
 import { ExposureCurve } from "./exposure-curve";
 import { ExposurePanel, type Jump } from "./exposure-panel";
 import { barFill, countGaps, FieldCell, type Fill, FILLS, GapSummary, isUnknownMed, MissingChip } from "./gaps";
+import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
 
 const LABEL_W = "24rem";
 /** Name, dose and compliance inside the label column. */
@@ -49,6 +51,8 @@ const rowName = (r: TimelineRow) => (isUnknownMed(r) ? `${r.med.medId}: ${r.med.
 
 interface Props {
   data: SubjectMedications;
+  updates: LastUpdates;
+  today: string;
   consent: string | null;
   visits: VisitDate[];
   age: AgeReference | null;
@@ -58,7 +62,8 @@ interface Props {
   hrefs: Record<string, string>;
 }
 
-export function MedicationTimeline({ data, consent, visits, age, useLabels, hrefs }: Props) {
+export function MedicationTimeline({ data, updates, today, consent, visits, age, useLabels, hrefs }: Props) {
+  const updated = updates.current;
   const [full, setFull] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [table, setTable] = useState<DoseTable>("standard");
@@ -70,10 +75,10 @@ export function MedicationTimeline({ data, consent, visits, age, useLabels, href
       timeWindow(
         data.rows,
         consent,
-        visits.map((v) => v.date),
+        [...visits.map((v) => v.date), ...(updated ? [updated] : [])],
         full,
       ),
-    [data.rows, consent, visits, full],
+    [data.rows, consent, visits, updated, full],
   );
   const ticks = useMemo(() => timeTicks(w), [w]);
   const families = FAMILY_ORDER.filter((f) => data.rows.some((r) => r.family.key === f.key));
@@ -138,6 +143,7 @@ export function MedicationTimeline({ data, consent, visits, age, useLabels, href
           {undated.length > 0 && ` · ${undated.length} undated`}
           {consent ? ` · consent ${consent} (day 1)` : " · no consent date"}
         </span>
+        <LastUpdated updates={updates} consent={consent} visits={visits.map((v) => v.date)} today={today} />
         {data.rows.length > 0 && <GapSummary counts={gapCounts} toCheck={toCheck} selected={highlight} onSelect={setGap} />}
       </div>
 
@@ -169,6 +175,12 @@ export function MedicationTimeline({ data, consent, visits, age, useLabels, href
             <span className="h-2.5 w-5 rounded-sm" style={{ background: "linear-gradient(to right, transparent, var(--viz-other))" }} />
             unknown start / end
           </span>
+          {updated && placed.length > 0 && (
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <span className={cn("h-2.5 w-5 border-l border-foreground/60", NO_DATA_SHADE)} />
+              after the last update: nothing recorded yet
+            </span>
+          )}
           <GapLegend rows={data.rows} />
         </div>
       )}
@@ -176,13 +188,16 @@ export function MedicationTimeline({ data, consent, visits, age, useLabels, href
       {placed.length > 0 && (
         <div className="relative overflow-x-auto rounded-lg border" style={{ "--label-w": LABEL_W } as CSSProperties}>
           <div className="min-w-[900px]">
-            <Axis w={w} ticks={ticks} consent={consent} visits={shownVisits}>
+            <Axis w={w} ticks={ticks} consent={consent} visits={shownVisits} updated={updated}>
               <DateSlider date={date} w={w} consent={consent} onChange={setPicked} />
             </Axis>
             {groups.map((g) => (
               <section key={g.key}>
                 <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">
-                  {g.label} <span className="font-normal text-muted-foreground">({g.rows.length})</span>
+                  {g.label}{" "}
+                  <span className="font-normal text-muted-foreground">
+                    ({g.rows.length}){g.key === "past" && updates.past && ` · last updated ${updates.past}`}
+                  </span>
                 </div>
                 {g.rows.map((r) => (
                   <Row key={r.key} row={r} w={w} consent={consent} useLabels={useLabels} href={hrefs[r.key]} dimmed={isDimmed(r)} />
@@ -212,6 +227,12 @@ export function MedicationTimeline({ data, consent, visits, age, useLabels, href
               style={{ left: "calc(var(--label-w) + 0.5rem)" }}
               aria-hidden
             >
+              {updated && (
+                <div
+                  className={cn("absolute inset-y-0 right-0 border-l border-foreground/60", NO_DATA_SHADE)}
+                  style={{ left: `${positionPct(updated, w)}%` }}
+                />
+              )}
               {consent && inWindow(consent) && (
                 <div className="absolute inset-y-0 border-l-2 border-foreground/60" style={{ left: `${positionPct(consent, w)}%` }} />
               )}
@@ -300,16 +321,21 @@ function Axis({
   ticks,
   consent,
   visits,
+  updated,
   children,
 }: {
   w: Window;
   ticks: ReturnType<typeof timeTicks>;
   consent: string | null;
   visits: VisitDate[];
+  /** Last update of the current-medication forms. */
+  updated: string | null;
   children: React.ReactNode;
 }) {
   const consentPct = consent ? positionPct(consent, w) : -1;
   const consentVisible = consentPct >= 0 && consentPct <= 100;
+  // Always inside: the window is stretched to include it.
+  const updatedPct = updated ? positionPct(updated, w) : 0;
   return (
     <div className="sticky top-0 z-10 bg-background text-[11px]">
       <AxisRow label="Date">
@@ -352,6 +378,20 @@ function Axis({
           </span>
         ))}
       </AxisRow>
+      {updated && (
+        <AxisRow label="Last update" muted>
+          <div className={cn("absolute -top-1 right-0 bottom-0 border-l border-foreground/60", NO_DATA_SHADE)} style={{ left: `${updatedPct}%` }} />
+          <span
+            className="absolute -top-0.5 flex items-center gap-1 rounded border border-foreground/60 bg-background px-1 font-medium whitespace-nowrap text-foreground tabular-nums"
+            // Slides from left- to right-aligned with the date, so it never leaves the track.
+            style={{ left: `${updatedPct}%`, transform: `translateX(-${updatedPct}%)` }}
+            title={`Current medications last updated ${updated}${consent ? ` (${formatStudyDay(studyDay(updated, consent))})` : ""}. Nothing is recorded after this date.`}
+          >
+            <History className="size-3" aria-hidden />
+            {updated}
+          </span>
+        </AxisRow>
+      )}
       <div className="grid" style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}>
         <div className="grid items-center gap-x-2 px-3 py-1.5 font-medium text-muted-foreground" style={{ gridTemplateColumns: LABEL_COLS }}>
           <span>As of (drag)</span>

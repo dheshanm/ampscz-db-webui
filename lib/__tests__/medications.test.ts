@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   affectsDoseMeasures,
+  ageText,
   classFamily,
   cleanMedDate,
   fieldStates,
+  lastUpdates,
   type MedRow,
   positionPct,
   rowGaps,
@@ -13,6 +15,7 @@ import {
   toTimelineRows,
   sortMedRows,
   medStatus,
+  visitsSince,
 } from "../medications";
 
 const med = (over: Partial<MedRow>): MedRow => ({
@@ -76,6 +79,41 @@ describe("missing fields", () => {
     expect(affectsDoseMeasures(med({ medClass: "BENZODIAZEPINE" }))).toBe(true);
     expect(affectsDoseMeasures(med({ medClass: "NONBENZO ANXIOLYTIC" }))).toBe(false);
     expect(affectsDoseMeasures(med({}))).toBe(false);
+  });
+});
+
+describe("last update", () => {
+  const A = "current_pharmaceutical_treatment_floating_med_125";
+  const B = "current_pharmaceutical_treatment_floating_med_2650";
+  const PAST = "past_pharmaceutical_treatment";
+  const today = "2025-06-01";
+
+  it("takes the latest current form and keeps the past form apart", () => {
+    const u = lastUpdates(
+      [{ sourceForm: PAST, date: "2025-05-30" }, { sourceForm: B, date: "2024-03-01" }, { sourceForm: A, date: "2025-01-10" }],
+      today,
+    );
+    expect(u).toMatchObject({ current: "2025-01-10", past: "2025-05-30" });
+    expect(u.forms.map((f) => f.sourceForm)).toEqual([A, B, PAST]);
+  });
+
+  it("drops missing codes, the no-contact placeholder and future dates", () => {
+    for (const date of [null, "-3", "-9", "1903-03-03", "2025-06-02"])
+      expect(lastUpdates([{ sourceForm: A, date }], today).current).toBeNull();
+    // still a placeholder once 2030 has passed
+    expect(lastUpdates([{ sourceForm: A, date: "2030-01-01" }], "2031-01-01").current).toBeNull();
+    expect(lastUpdates([], today)).toEqual({ current: null, past: null, forms: [] });
+  });
+
+  it("counts visits well after the update only", () => {
+    const visits = ["2024-12-01", "2025-01-31", "2025-02-15", "2025-05-01", "2025-07-01"];
+    expect(visitsSince(visits, "2025-01-10", today)).toBe(2);
+  });
+
+  it("words the age", () => {
+    expect([0, 1, 45, 90, 449, 1111].map(ageText)).toEqual([
+      "today", "1 day ago", "45 days ago", "3 months ago", "15 months ago", "3.0 years ago",
+    ]);
   });
 });
 
