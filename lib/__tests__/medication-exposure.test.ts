@@ -1,16 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   type Contribution,
+  dosePeriods,
   exposureCurve,
   firstUses,
   groupByDrug,
   isInconclusive,
+  isReplaced,
   measuresAt,
   prepareMeds,
   reasonTexts,
   recordState,
 } from "../medication-exposure";
-import { addDays, clampDate, dateAtPct, type MedRow, positionPct } from "../medications";
+import { addDays, clampDate, dateAtPct, daysBetween, formatPeriod, type MedRow, positionPct } from "../medications";
 
 const PAST = "past_pharmaceutical_treatment";
 /** Haloperidol: factor 1 in both tables, so mg = haloperidol-equivalent mg. */
@@ -263,6 +265,13 @@ describe("contributions", () => {
           }
           const groups = groupByDrug(cs, kind);
           expect(groups.reduce((a, g) => a + (g.amount ?? 0), 0)).toBeCloseTo(total ?? 0, 6);
+          for (const g of groups) {
+            const rows = dosePeriods(g.records, kind);
+            expect(rows.reduce((a, r) => a + r.days, 0)).toBe(g.days);
+            expect(rows.reduce((a, r) => a + (r.amount ?? 0), 0)).toBeCloseTo(g.amount ?? 0, 6);
+            const dated = rows.flatMap((r) => (r.period ? [r.period] : []));
+            for (let i = 1; i < dated.length; i++) expect(dated[i].start > dated[i - 1].end).toBe(true);
+          }
         }
       }
     }
@@ -275,14 +284,51 @@ describe("contributions", () => {
     const groups = groupByDrug(e.contributions.cumulative, "prescribed");
     expect(groups).toMatchObject([{ medId: 122, days: 10, amount: 120 }]);
     expect(groups[0].records).toMatchObject([
-      { span: 10, days: 8, prescribed: 80, taken: 40, period: { start: "2024-01-01", end: "2024-01-10" } },
-      { span: 2, days: 2, prescribed: 40, taken: 20, period: { start: "2024-01-04", end: "2024-01-05" } },
+      { days: 8, prescribed: 80, taken: 40 },
+      { days: 2, prescribed: 40, taken: 20 },
+    ]);
+    // The first record resumes after the second one.
+    expect(dosePeriods(groups[0].records, "prescribed").map((r) => [r.period, r.days, r.amount])).toEqual([
+      [{ start: "2024-01-01", end: "2024-01-03" }, 3, 30],
+      [{ start: "2024-01-04", end: "2024-01-05" }, 2, 40],
+      [{ start: "2024-01-06", end: "2024-01-10" }, 5, 50],
+    ]);
+  });
+
+  it("turns overlapping records into a dose history", () => {
+    const quetiapine = (medIdx: number, dosage: number, start: string, end: string) =>
+      med({ medIdx, medId: 235, medName: "quetiapine/Seroquel", dosage, start, end });
+    const meds = [
+      quetiapine(1, 50, "2024-05-21", "2024-12-31"),
+      quetiapine(2, 200, "2024-05-25", "2024-10-24"),
+      quetiapine(3, 500, "2024-05-27", "2024-12-31"),
+      quetiapine(4, 100, "2024-10-28", "2024-12-31"),
+    ];
+    const e = ap(meds, "2024-11-20");
+    const rows = dosePeriods(e.contributions.cumulative, "prescribed");
+    expect(rows.map((r) => [formatPeriod(r.period!), r.contribution.mgPerDay, r.days])).toEqual([
+      ["May 21 – May 24, 2024", 50, 4],
+      ["May 25 – May 26, 2024", 200, 2],
+      ["May 27 – Oct 27, 2024", 500, 154],
+      ["Oct 28 – Nov 20, 2024", 100, 24],
+    ]);
+    expect(e.cumulativePrescribed.value).toBeCloseTo(2133.33, 2);
+    expect(e.days.value).toBe(daysBetween("2024-05-21", "2024-11-20") + 1);
+  });
+
+  it("gives undated use one row without dates, before the dated ones", () => {
+    const e = ap([med(), med({ medIdx: 2, sourceForm: PAST, start: null, end: null, durationDays: 30 })], "2024-01-10");
+    expect(dosePeriods(e.contributions.cumulative, "prescribed").map((r) => [r.period?.start, r.days])).toEqual([
+      [undefined, 30],
+      ["2024-01-01", 10],
     ]);
   });
 
   it("lists a fully replaced record with 0 days, without making an unknown amount 0", () => {
     const e = ap([med(), med({ medIdx: 2, dosage: null })], "2024-01-10");
     expect(e.contributions.cumulative.map((c) => c.days)).toEqual([0, 10]);
+    expect(e.contributions.cumulative.map(isReplaced)).toEqual([true, false]);
+    expect(dosePeriods(e.contributions.cumulative, "prescribed")).toHaveLength(1);
     expect(e.documented.prescribed).toBeNull();
     expect(groupByDrug(e.contributions.cumulative, "prescribed")[0].amount).toBeNull();
   });
@@ -375,6 +421,14 @@ describe("exposureCurve", () => {
     expect(nas).toBeGreaterThan(0);
     expect(points.length).toBeLessThan(25);
   });
+});
+
+describe("formatPeriod", () => {
+  it.each([
+    ["2024-05-21", "2024-05-24", "May 21 – May 24, 2024"],
+    ["2023-12-30", "2024-01-02", "Dec 30, 2023 – Jan 2, 2024"],
+    ["2024-02-29", "2024-02-29", "Feb 29, 2024"],
+  ])("%s to %s", (start, end, text) => expect(formatPeriod({ start, end })).toBe(text));
 });
 
 describe("slider positions", () => {

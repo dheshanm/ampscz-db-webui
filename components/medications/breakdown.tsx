@@ -6,32 +6,43 @@ import { fmtNum } from "@/lib/format";
 import {
   causeText,
   type Contribution,
+  dosePeriods,
   drugName,
   type ExposureMeasures,
   firstUses,
   groupByDrug,
+  isReplaced,
   type Measure,
   type Reason,
   reasonTexts,
   type Use,
 } from "@/lib/medication-exposure";
-import { cleanMedDate, isIntermittent } from "@/lib/medications";
+import { cleanMedDate, formatDay, formatPeriod, isIntermittent } from "@/lib/medications";
 import { cn } from "@/lib/utils";
-import { TOOLTIP_WARN } from "./gaps";
+import { MissingChip, NotAsked } from "./gaps";
 
-const KNOWN_NOTE = "Only days with a known state, dose and (for taken) compliance. Not the derived measure, which is NA.";
+type Kind = "prescribed" | "taken";
 
-/** Equivalent mg. A small contribution must not show as 0. */
+/** Equivalent mg, with one decimal so that a column lines up. A small amount must not show as 0. */
 const fmtAmount = (n: number) =>
-  n.toLocaleString("en-US", n !== 0 && Math.abs(n) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 1 });
+  n.toLocaleString(
+    "en-US",
+    n !== 0 && Math.abs(n) < 1 ? { maximumSignificantDigits: 3 } : { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+  );
 const fmtFactor = (n: number) => n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
 const fmtDays = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "day" : "days"}`;
+const recordKey = (med: Use["med"]) => `${med.sourceForm}:${med.medIdx}`;
+
+const WARN = "text-amber-700 dark:text-amber-400";
+
+/* ------------------------------------------------------------------ card */
 
 /** Makes a value the trigger of a tooltip that explains it. Adds no height: the panel must not move. */
 export function BreakdownTooltip({
   title,
   when,
   unit,
+  color,
   reasons,
   className,
   trigger,
@@ -40,6 +51,8 @@ export function BreakdownTooltip({
   title: string;
   when: string;
   unit?: string;
+  /** Color of the medication class, if it is about one. */
+  color?: string;
   /** Why the value is NA, if it is. */
   reasons: Reason[];
   className?: string;
@@ -59,18 +72,25 @@ export function BreakdownTooltip({
           {trigger}
         </button>
       </TooltipTrigger>
-      <TooltipContent className="max-w-[min(28rem,calc(100vw-1rem))] text-xs" collisionPadding={8}>
-        {/* Single block child: TooltipContent is inline-flex. It scrolls instead of the content, which would clip the arrow. */}
-        <div className="max-h-[calc(var(--radix-tooltip-content-available-height)-1rem)] min-w-52 space-y-1.5 overflow-y-auto">
+      {/* A light card, unlike the other tooltips: a table is hard to read on black. */}
+      <TooltipContent
+        className="max-w-[min(32rem,calc(100vw-1rem))] rounded-lg border bg-popover p-0 text-xs text-popover-foreground shadow-lg"
+        sideOffset={6}
+        collisionPadding={8}
+        showArrow={false}
+      >
+        {/* Single block child: TooltipContent is inline-flex. */}
+        <div className="max-h-(--radix-tooltip-content-available-height) min-w-56 space-y-2.5 overflow-auto p-3">
           <div>
-            <div>
-              <span className="font-medium">{title}</span> <span className="opacity-70">· {when}</span>
+            <div className="flex items-center gap-1.5 text-sm font-medium">
+              {color && <span className="size-2.5 shrink-0 rounded-sm" style={{ background: color }} />}
+              {title}
             </div>
-            {unit && <div className="opacity-70">{unit}</div>}
+            <div className="text-muted-foreground">{[when, unit].filter(Boolean).join(" · ")}</div>
           </div>
           {reasons.length > 0 && (
-            <div>
-              <div className={TOOLTIP_WARN}>Not available</div>
+            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5">
+              <div className={cn("font-medium", WARN)}>Not available (NA)</div>
               <ul className="list-disc pl-4">
                 {reasonTexts(reasons).map((t) => (
                   <li key={t}>{t}</li>
@@ -85,186 +105,297 @@ export function BreakdownTooltip({
   );
 }
 
-const GRID = "grid items-baseline gap-x-3 gap-y-0.5 border-t border-background/25 pt-1.5";
-const NUM = "text-right whitespace-nowrap tabular-nums";
+/* ------------------------------------------------------------------ tables */
 
-const isReplaced = (c: Contribution) => c.days !== c.span;
+// Dates and headings wrap in a narrow window, so that the amounts stay in view.
+const HEAD = "pb-1 align-bottom text-[11px] font-normal whitespace-normal text-muted-foreground sm:whitespace-nowrap";
+const NUM = "pl-2 sm:pl-4 text-right whitespace-nowrap tabular-nums";
+const GROUP = "border-t [&>tr>*]:py-0.5 [&>tr:first-child>*]:pt-1.5 [&:not(:last-child)>tr:last-child>*]:pb-1.5";
+const DATES = "pl-3 text-left sm:whitespace-nowrap";
 
-/** The dates of a record, and how many of them count if a later record of the drug takes over. */
-function Period({ c }: { c: Contribution }) {
-  const dates =
-    c.period === null ? "undated" : c.period.start === c.period.end ? c.period.start : `${c.period.start} – ${c.period.end}`;
-  return (
-    <div className="tabular-nums">
-      {dates}
-      {isReplaced(c) && ` · ${c.days} of ${fmtDays(c.span)}*`}
-    </div>
+const Muted = ({ children }: { children: React.ReactNode }) => <div className="text-muted-foreground">{children}</div>;
+
+/** Average for intermittent use, see IntakeNote. */
+function DailyDose({ c }: { c: Contribution }) {
+  return c.mgPerDay === null ? (
+    <MissingChip label={c.prescribedCause === "missingFrequency" ? "Frequency" : "Dose"} strong />
+  ) : (
+    fmtFactor(c.mgPerDay)
   );
+}
+
+function Compliance({ c }: { c: Contribution }) {
+  if (isIntermittent(c.med)) return <NotAsked label="Compliance" />;
+  return c.compliance === null ? <MissingChip label="Compliance" strong /> : `${fmtNum(c.compliance)}%`;
+}
+
+const Amount = ({ value }: { value: number | null }) => (value === null ? <span className={WARN}>NA</span> : fmtAmount(value));
+
+/** Where the average daily dose of intermittent use comes from. */
+function IntakeNote({ c }: { c: Contribution }) {
+  if (!isIntermittent(c.med) || c.med.dosage === null) return null;
+  const dose = `${fmtNum(c.med.dosage)} mg`;
+  return (
+    <Muted>{c.mgPerDay === null ? `${dose} per intake, frequency missing` : `average of ${dose} × ${fmtNum(c.med.frequencyPerMonth!)}/month`}</Muted>
+  );
+}
+
+const factorText = (c: Contribution) =>
+  c.factor === null ? <span className={WARN}>no dose equivalent</span> : <>× {fmtFactor(c.factor)}</>;
+
+function KnownNote({ show }: { show: boolean }) {
+  return show ? <Muted>The known part leaves out whatever is missing. It is not the derived measure, which stays NA.</Muted> : null;
 }
 
 function ReplacedNote({ contributions }: { contributions: Contribution[] }) {
-  if (!contributions.some(isReplaced)) return null;
-  return <div className="opacity-70">* A later record of the same drug replaces the other days.</div>;
-}
-
-/** "100 mg/day × 0.02667 × 80% × 30 days", "?" for what is missing. `cumulative`: over the days, not for one day. */
-function Working({ c, kind, cumulative }: { c: Contribution; kind: "prescribed" | "taken"; cumulative: boolean }) {
-  const cause = c[`${kind}Cause`];
-  const prn = isIntermittent(c.med);
+  const n = contributions.filter(isReplaced).length;
+  if (n === 0) return null;
   return (
-    <div className="pl-2 opacity-80">
-      {cumulative && <Period c={c} />}
-      {c.mgPerDay !== null && prn && (
-        <div className="tabular-nums">
-          {fmtNum(c.med.dosage!)} mg × {fmtNum(c.med.frequencyPerMonth!)}/mo ÷ 30.44 = {fmtFactor(c.mgPerDay)} mg/day
-        </div>
-      )}
-      {c.days > 0 && (
-        <div className="tabular-nums">
-          {[
-            c.mgPerDay === null ? "? mg/day" : `${fmtFactor(c.mgPerDay)} mg/day`,
-            c.mgPerDay !== null && (c.factor === null ? "?" : fmtFactor(c.factor)),
-            kind === "taken" && !prn && (c.compliance === null ? "?%" : `${fmtNum(c.compliance)}%`),
-            cumulative && fmtDays(c.days),
-          ]
-            .filter(Boolean)
-            .join(" × ")}
-        </div>
-      )}
-      {cause && <div className={TOOLTIP_WARN}>{causeText(cause, c.med)}</div>}
-    </div>
+    <Muted>
+      {n} {n === 1 ? "record" : "records"} not counted: replaced by later ones of the same drug.
+    </Muted>
   );
 }
 
-/** What each drug adds to a dose measure, with the calculation per record. */
+/** What each drug adds to a cumulative dose, as a dose history. */
 export function DoseBreakdown({
   contributions,
   kind,
-  cumulative,
   measure,
   known,
 }: {
   contributions: Contribution[];
-  kind: "prescribed" | "taken";
-  cumulative: boolean;
+  kind: Kind;
   measure: Measure;
   /** The documented part, for an NA. */
   known: number | null;
 }) {
-  if (contributions.length === 0) return null;
   const groups = groupByDrug(contributions, kind);
   const isNa = measure.value === null;
   const total = measure.value ?? known;
-  // A share says nothing when only one amount is known.
-  const shares = groups.filter((g) => g.amount !== null).length > 1 && total !== null && total > 0;
+  const share = shareOf(groups, total);
+  const taken = kind === "taken";
+  const span = taken ? 4 : 3;
   return (
     <>
-      <div className={cn(GRID, "grid-cols-[1fr_auto_auto]")}>
-        {groups.map((g, i) => (
-          <Fragment key={g.medId}>
-            <span className={cn("font-medium", i > 0 && "mt-1.5")}>{drugName(g.records[0].med)}</span>
-            <span className={cn(NUM, "font-medium")}>{g.amount === null ? "?" : `${fmtAmount(g.amount)} mg`}</span>
-            <span className={cn(NUM, "opacity-70")}>{shares && g.amount !== null && `${Math.round((g.amount / total) * 100)}%`}</span>
-            {g.records.map((c) => (
-              <Fragment key={`${c.med.sourceForm}:${c.med.medIdx}`}>
-                <Working c={c} kind={kind} cumulative={cumulative} />
-                <span className={cn(NUM, "self-end opacity-70")}>
-                  {g.records.length > 1 && c.days > 0 && (c[kind] === null ? "?" : fmtAmount(c[kind]))}
-                </span>
-                <span />
-              </Fragment>
+      <table className="w-full">
+        <thead>
+          <tr>
+            <th className={cn(HEAD, "text-left")}>Dates</th>
+            <th className={cn(NUM, HEAD)}>mg/day</th>
+            {taken && <th className={cn(NUM, HEAD)}>Compliance</th>}
+            <th className={cn(NUM, HEAD)}>Days</th>
+            <th className={cn(NUM, HEAD)}>Equivalent mg</th>
+            {share && <th className={cn(NUM, HEAD)}>Share</th>}
+          </tr>
+        </thead>
+        {groups.map((g) => (
+          <tbody key={g.medId} className={GROUP}>
+            <tr>
+              <th colSpan={span} scope="rowgroup" className="text-left font-medium">
+                {drugName(g.records[0].med)}{" "}
+                <span className="font-normal whitespace-nowrap text-muted-foreground tabular-nums">{factorText(g.records[0])}</span>
+              </th>
+              <td className={cn(NUM, "font-medium")}>
+                <Amount value={g.amount} />
+              </td>
+              {share && <td className={cn(NUM, "text-muted-foreground")}>{share(g.amount)}</td>}
+            </tr>
+            {dosePeriods(g.records, kind).map(({ contribution: c, period, days, amount }) => (
+              <tr key={`${recordKey(c.med)}:${period?.start}`} className="align-baseline">
+                <td className={DATES}>
+                  {period ? formatPeriod(period) : "undated"}
+                  <IntakeNote c={c} />
+                </td>
+                <td className={NUM}>
+                  <DailyDose c={c} />
+                </td>
+                {taken && (
+                  <td className={NUM}>
+                    <Compliance c={c} />
+                  </td>
+                )}
+                <td className={NUM}>{days.toLocaleString("en-US")}</td>
+                <td className={NUM}>
+                  <Amount value={amount} />
+                </td>
+                {share && <td />}
+              </tr>
             ))}
-          </Fragment>
+          </tbody>
         ))}
-      </div>
-      {(isNa || groups.length > 1) && (
-        <div className={cn(GRID, "grid-cols-[1fr_auto]")}>
-          <span className="font-medium">{isNa ? "Known part" : "Total"}</span>
-          <span className={cn(NUM, "font-medium")}>{total === null ? "none" : `${fmtAmount(total)} mg`}</span>
-        </div>
-      )}
-      {cumulative && <ReplacedNote contributions={contributions} />}
-      {isNa && total !== null && (
-        <div className="opacity-70">
-          {KNOWN_NOTE}
-          {shares && " The percentages are shares of it."}
-        </div>
-      )}
+        {(isNa || groups.length > 1) && <TotalRow isNa={isNa} span={span} total={total === null ? "none" : fmtAmount(total)} extra={!!share} />}
+      </table>
+      <ReplacedNote contributions={contributions} />
+      <KnownNote show={isNa && total !== null} />
     </>
+  );
+}
+
+/** What each drug adds to the dose of one day: a single record per drug, so one row each. */
+export function DayDoseBreakdown({
+  contributions,
+  kind,
+  measure,
+  known,
+}: {
+  contributions: Contribution[];
+  kind: Kind;
+  measure: Measure;
+  known: number | null;
+}) {
+  const groups = groupByDrug(contributions, kind);
+  const isNa = measure.value === null;
+  const total = measure.value ?? known;
+  const share = shareOf(groups, total);
+  const taken = kind === "taken";
+  return (
+    <>
+      <table className="w-full">
+        <thead>
+          <tr>
+            <th className={cn(HEAD, "text-left")}>Medication</th>
+            <th className={cn(NUM, HEAD)}>mg/day</th>
+            <th className={cn(NUM, HEAD)}>Factor</th>
+            {taken && <th className={cn(NUM, HEAD)}>Compliance</th>}
+            <th className={cn(NUM, HEAD)}>Equivalent mg</th>
+            {share && <th className={cn(NUM, HEAD)}>Share</th>}
+          </tr>
+        </thead>
+        <tbody className={GROUP}>
+          {groups.map(({ records: [c], amount }) => (
+            <tr key={c.med.medId} className="align-baseline">
+              <th className="text-left font-medium">
+                {drugName(c.med)}
+                <div className="font-normal">
+                  <IntakeNote c={c} />
+                </div>
+              </th>
+              <td className={NUM}>
+                <DailyDose c={c} />
+              </td>
+              <td className={NUM}>{factorText(c)}</td>
+              {taken && (
+                <td className={NUM}>
+                  <Compliance c={c} />
+                </td>
+              )}
+              <td className={NUM}>
+                <Amount value={amount} />
+              </td>
+              {share && <td className={cn(NUM, "text-muted-foreground")}>{share(amount)}</td>}
+            </tr>
+          ))}
+        </tbody>
+        {(isNa || groups.length > 1) && (
+          <TotalRow isNa={isNa} span={taken ? 4 : 3} total={total === null ? "none" : fmtAmount(total)} extra={!!share} />
+        )}
+      </table>
+      <KnownNote show={isNa && total !== null} />
+    </>
+  );
+}
+
+/** Formats the share of the total. null when shares say nothing: fewer than two known amounts. */
+function shareOf(groups: { amount: number | null }[], total: number | null) {
+  if (!total || groups.filter((g) => g.amount !== null).length < 2) return null;
+  return (amount: number | null) => (amount === null ? "" : `${Math.round((amount / total) * 100)}%`);
+}
+
+function TotalRow({ isNa, span, total, extra }: { isNa: boolean; span: number; total: string; extra?: boolean }) {
+  return (
+    <tfoot className="border-t font-medium">
+      <tr>
+        <th colSpan={span} className="pt-1.5 text-left font-medium">
+          {isNa ? "Known part" : "Total"}
+        </th>
+        <td className={cn(NUM, "pt-1.5")}>{total}</td>
+        {extra && <td />}
+      </tr>
+    </tfoot>
   );
 }
 
 /** Days per drug. Unlike doses, days of different drugs don't add up: each day counts once. */
 export function DaysBreakdown({ contributions, measure, known }: { contributions: Contribution[]; measure: Measure; known: number }) {
-  if (contributions.length === 0) return null;
   const groups = groupByDrug(contributions, "days");
   const isNa = measure.value === null;
   const total = measure.value ?? known;
   const overlap = groups.reduce((sum, g) => sum + g.days, 0) - total;
   return (
     <>
-      <div className={cn(GRID, "grid-cols-[1fr_auto]")}>
-        {groups.map((g, i) => (
-          <Fragment key={g.medId}>
-            <span className={cn("font-medium", i > 0 && "mt-1.5")}>{drugName(g.records[0].med)}</span>
-            <span className={cn(NUM, "font-medium")}>{fmtDays(g.days)}</span>
-            {g.records.map((c) => (
-              <Fragment key={`${c.med.sourceForm}:${c.med.medIdx}`}>
-                <div className="pl-2 opacity-80">
-                  <Period c={c} />
-                </div>
-                <span className={cn(NUM, "opacity-70")}>{g.records.length > 1 && c.days}</span>
-              </Fragment>
+      <table className="w-full">
+        <thead>
+          <tr>
+            <th className={cn(HEAD, "text-left")}>Dates</th>
+            <th className={cn(NUM, HEAD)}>Days</th>
+          </tr>
+        </thead>
+        {groups.map((g) => (
+          <tbody key={g.medId} className={GROUP}>
+            <tr>
+              <th scope="rowgroup" className="text-left font-medium">
+                {drugName(g.records[0].med)}
+              </th>
+              <td className={cn(NUM, "font-medium")}>{g.days.toLocaleString("en-US")}</td>
+            </tr>
+            {dosePeriods(g.records, "prescribed").map(({ contribution: c, period, days }) => (
+              <tr key={`${recordKey(c.med)}:${period?.start}`}>
+                <td className={DATES}>{period ? formatPeriod(period) : "undated"}</td>
+                <td className={NUM}>{days.toLocaleString("en-US")}</td>
+              </tr>
             ))}
-          </Fragment>
+          </tbody>
         ))}
-      </div>
-      {(isNa || groups.length > 1) && (
-        <div className={cn(GRID, "grid-cols-[1fr_auto]")}>
-          {overlap > 0 && (
-            <>
-              <span className="opacity-80">Overlap between drugs, counted once</span>
-              <span className={cn(NUM, "opacity-80")}>−{fmtDays(overlap)}</span>
-            </>
-          )}
-          <span className="font-medium">{isNa ? "Known part" : "Total"}</span>
-          <span className={cn(NUM, "font-medium")}>{fmtDays(total)}</span>
-        </div>
-      )}
+        {overlap > 0 && (
+          <tbody className={cn(GROUP, "text-muted-foreground")}>
+            <tr>
+              <td>Overlap between drugs, counted once</td>
+              <td className={NUM}>−{overlap.toLocaleString("en-US")}</td>
+            </tr>
+          </tbody>
+        )}
+        {(isNa || groups.length > 1) && <TotalRow isNa={isNa} span={1} total={total.toLocaleString("en-US")} />}
+      </table>
       <ReplacedNote contributions={contributions} />
       {contributions.some((c) => isIntermittent(c.med)) && (
-        <div className="opacity-70">Intermittent use counts the whole period, not the days with an intake.</div>
+        <Muted>Intermittent use counts the whole period, not the days with an intake.</Muted>
       )}
     </>
   );
 }
 
+/* ------------------------------------------------------------------ lists */
+
 function periodOfUse({ med, state }: Use): string {
   const start = cleanMedDate(med.start).date;
   const end = cleanMedDate(med.end).date;
-  if (start && state.active) return `since ${start}`;
-  if (state.cause) return `${causeText(state.cause, med)}${state.cause === "startUnknown" && end ? `, ended ${end}` : ""}`;
-  return start ? `${start} – ${end}` : `undated, ${fmtDays(state.days ?? 0)}`;
+  if (start && state.active) return `since ${formatDay(start)}`;
+  if (state.cause) return `${causeText(state.cause, med)}${state.cause === "startUnknown" && end ? `, ended ${formatDay(end)}` : ""}`;
+  return start && end ? formatPeriod({ start, end }) : `undated, ${fmtDays(state.days ?? 0)}`;
 }
 
-function doseText(med: Use["med"]): string | null {
-  if (med.dosage === null) return null;
+function doseText(med: Use["med"]): string {
+  if (med.dosage === null) return "dose missing";
   if (!isIntermittent(med)) return `${fmtNum(med.dosage)} mg/day`;
-  return `${fmtNum(med.dosage)} mg${med.frequencyPerMonth === null ? ", intermittent" : ` × ${fmtNum(med.frequencyPerMonth)}/mo`}`;
+  return `${fmtNum(med.dosage)} mg${med.frequencyPerMonth === null ? ", intermittent" : ` × ${fmtNum(med.frequencyPerMonth)}/month`}`;
 }
 
 /** Records with their dates. */
 export function UseList({ label, uses, dose }: { label?: string; uses: Use[]; dose?: boolean }) {
   if (uses.length === 0) return null;
   return (
-    <div className={cn(GRID, "grid-cols-[auto_1fr]")}>
-      {label && <div className="col-span-2 opacity-70">{label}</div>}
-      {uses.map((u) => (
-        <Fragment key={`${u.med.sourceForm}:${u.med.medIdx}`}>
-          <span className="font-medium">{drugName(u.med)}</span>
-          <span className="tabular-nums opacity-80">{[dose && doseText(u.med), periodOfUse(u)].filter(Boolean).join(" · ")}</span>
-        </Fragment>
-      ))}
+    <div className="border-t pt-1.5">
+      {label && <div className="mb-0.5 text-[11px] text-muted-foreground">{label}</div>}
+      <div className={cn("grid gap-x-4 gap-y-0.5", dose ? "grid-cols-[auto_auto_1fr]" : "grid-cols-[auto_1fr]")}>
+        {uses.map((u) => (
+          <Fragment key={recordKey(u.med)}>
+            <span className="font-medium">{drugName(u.med)}</span>
+            {dose && <span className="text-right whitespace-nowrap tabular-nums">{doseText(u.med)}</span>}
+            <span className="text-muted-foreground">{periodOfUse(u)}</span>
+          </Fragment>
+        ))}
+      </div>
     </div>
   );
 }

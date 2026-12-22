@@ -15,9 +15,9 @@ import {
   reasonTexts,
   type Use,
 } from "@/lib/medication-exposure";
-import { classFamily, formatStudyDay, studyDay, type Window } from "@/lib/medications";
+import { classFamily, formatDay, formatStudyDay, studyDay, type Window } from "@/lib/medications";
 import { cn } from "@/lib/utils";
-import { BreakdownTooltip, DaysBreakdown, DoseBreakdown, FirstUse, UseList } from "./breakdown";
+import { BreakdownTooltip, DayDoseBreakdown, DaysBreakdown, DoseBreakdown, FirstUse, UseList } from "./breakdown";
 
 export interface Jump {
   key: string;
@@ -48,7 +48,7 @@ export function ExposurePanel({
   onDate: (date: string) => void;
   onTable: (table: DoseTable) => void;
 }) {
-  const on = consent ? `${date} (${formatStudyDay(studyDay(date, consent))})` : date;
+  const on = `${formatDay(date)}${consent ? ` (${formatStudyDay(studyDay(date, consent))})` : ""}`;
   return (
     <section className="rounded-lg border text-sm" aria-label="Derived measures on the selected date">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-muted/50 px-3 py-2">
@@ -111,14 +111,21 @@ export function ExposurePanel({
           <span key={k} className="flex items-center gap-1.5">
             <span className="size-2 rounded-sm" style={{ background: classFamily(CLASS_PREFIXES[k]).color }} />
             <span className="text-muted-foreground">{CLASS_LABELS[k]}</span>
-            <Value title={CLASS_LABELS[k]} when={on} measure={m.current[k]} format={(v) => (v ? "yes" : "no")} className="min-w-5">
+            <Value
+              title={CLASS_LABELS[k]}
+              when={on}
+              color={classFamily(CLASS_PREFIXES[k]).color}
+              measure={m.current[k]}
+              format={(v) => (v ? "yes" : "no")}
+              className="min-w-5"
+            >
               {m.current[k].value === 1 && <UseList dose uses={m.uses[k].filter((u) => u.state.active)} />}
             </Value>
           </span>
         ))}
         <span className="flex items-center gap-1.5">
           <span className="text-muted-foreground">Any psychotropic so far</span>
-          <Value title="Any psychotropic" when={`up to ${on}`} measure={m.everPsychotropic} format={(v) => (v ? "yes" : "no")} className="min-w-5">
+          <Value title="Any psychotropic" when={`Up to ${on}`} measure={m.everPsychotropic} format={(v) => (v ? "yes" : "no")} className="min-w-5">
             {m.everPsychotropic.value === 1 && <FirstUse uses={m.uses} />}
           </Value>
         </span>
@@ -129,7 +136,7 @@ export function ExposurePanel({
           ) : (
             <Value
               title="Age at first psychotropic"
-              when={`up to ${on}`}
+              when={`Up to ${on}`}
               measure={m.ageFirstPsychotropic}
               format={(v) => `${v.toFixed(1)} y`}
               className="min-w-10"
@@ -170,6 +177,7 @@ function Value<T>({
   title,
   when,
   unit,
+  color,
   measure,
   format,
   className,
@@ -180,6 +188,8 @@ function Value<T>({
   title: string;
   when: string;
   unit?: string;
+  /** Color of the medication class, if it is about one. */
+  color?: string;
   measure: Measure<T>;
   format: (v: T) => string;
   className?: string;
@@ -196,6 +206,7 @@ function Value<T>({
       title={title}
       when={when}
       unit={unit}
+      color={color}
       reasons={isNa ? measure.reasons : []}
       className={className}
       trigger={
@@ -253,15 +264,19 @@ function ClassCard({
     <Stat key={s.label} label={s.label}>
       <Value
         title={s.label}
-        when={s.from === cumulative ? `up to ${on}` : on}
+        when={s.from === cumulative ? `Up to ${on}` : on}
         unit={tableNote ? `${unit}, ${tableNote}` : unit}
+        color={color}
         measure={s.measure}
         format={fmt}
         known={s.known === null ? "none known" : `${fmt(s.known)} known`}
       >
-        {s.from.length > 0 && (
-          <DoseBreakdown contributions={s.from} kind={s.kind} cumulative={s.from === cumulative} measure={s.measure} known={s.known} />
-        )}
+        {s.from.length > 0 &&
+          (s.from === cumulative ? (
+            <DoseBreakdown contributions={cumulative} kind={s.kind} measure={s.measure} known={s.known} />
+          ) : (
+            <DayDoseBreakdown contributions={onDay} kind={s.kind} measure={s.measure} known={s.known} />
+          ))}
       </Value>
     </Stat>
   );
@@ -278,13 +293,27 @@ function ClassCard({
       <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 @md:grid-cols-3">
         {doses.slice(0, 2).map(dose)}
         <Stat label="Days taken">
-          <Value title="Days taken" when={`up to ${on}`} measure={e.days} format={fmt} known={d.days ? `${fmt(d.days)} known` : "none known"}>
+          <Value
+            title="Days taken"
+            when={`Up to ${on}`}
+            color={color}
+            measure={e.days}
+            format={fmt}
+            known={d.days ? `${fmt(d.days)} known` : "none known"}
+          >
             {cumulative.length > 0 && <DaysBreakdown contributions={cumulative} measure={e.days} known={d.days} />}
           </Value>
         </Stat>
         {doses.slice(2).map(dose)}
         <Stat label="History">
-          <Value title="History" when={on} measure={e.history} format={(v) => v} known={d.used ? "prior use known" : "none known"}>
+          <Value
+            title="History"
+            when={on}
+            color={color}
+            measure={e.history}
+            format={(v) => v}
+            known={d.used ? "prior use known" : "none known"}
+          >
             {listed.length > 0 && <UseList uses={listed} />}
           </Value>
         </Stat>

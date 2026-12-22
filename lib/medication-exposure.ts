@@ -135,11 +135,13 @@ export interface DocumentedPart {
  */
 export interface Contribution {
   med: MedRow;
-  /** Dates counted, inclusive. null = undated, only the duration is known. */
-  period: Window | null;
-  /** Days taken in that period. */
-  span: number;
-  /** Days of the span on which the record supplies the dose; a later record of the same drug supplies the others. */
+  /**
+   * When the record supplies the dose, in date order. Not its recorded dates: a
+   * later record of the same drug takes over while it runs, and one that is
+   * fully replaced has no period. null = undated, only the duration is known.
+   */
+  periods: Window[] | null;
+  /** Days in those periods. */
   days: number;
   /** Average mg of the drug per day. */
   mgPerDay: number | null;
@@ -313,22 +315,31 @@ function unionDays(intervals: [number, number][]): number {
 }
 
 /**
- * Days each record supplies the dose of its drug (med_id). Records of one drug
+ * When each record supplies the dose of its drug (med_id). Records of one drug
  * supersede each other: where they overlap, the latest-started one counts.
  * `dated` must be in start order. Records that supply no day are left out.
  */
-function suppliedDays(dated: DatedRec[]): Map<Rec, number> {
-  const out = new Map<Rec, number>();
+function suppliedPeriods(dated: DatedRec[]): Map<Rec, [number, number][]> {
+  const out = new Map<Rec, [number, number][]>();
   for (const medId of new Set(dated.map((d) => d.rec.med.medId))) {
     const recs = dated.filter((d) => d.rec.med.medId === medId);
     const edges = [...new Set(recs.flatMap(({ interval: [s, e] }) => [s, e + 1]))].sort((a, b) => a - b);
     for (let i = 0; i + 1 < edges.length; i++) {
       const supplier = recs.findLast(({ interval: [s, e] }) => s <= edges[i] && edges[i] <= e);
-      if (supplier) out.set(supplier.rec, (out.get(supplier.rec) ?? 0) + edges[i + 1] - edges[i]);
+      if (!supplier) continue;
+      const periods = out.get(supplier.rec) ?? [];
+      out.set(supplier.rec, periods);
+      const last = periods.at(-1);
+      if (last && last[1] + 1 === edges[i]) last[1] = edges[i + 1] - 1;
+      else periods.push([edges[i], edges[i + 1] - 1]);
     }
   }
   return out;
 }
+
+const periodDays = (periods: [number, number][]) => periods.reduce((sum, [s, e]) => sum + e - s + 1, 0);
+const suppliedDays = (dated: DatedRec[]) =>
+  [...suppliedPeriods(dated)].map(([rec, periods]): [Rec, number] => [rec, periodDays(periods)]);
 
 /* ------------------------------------------------------------------ measures */
 
@@ -369,8 +380,7 @@ function classHistory(states: StatedRec[], current: Measure<0 | 1>, before: Rec[
 
 function contribution(
   { med }: Rec,
-  interval: [number, number] | null,
-  span: number,
+  periods: [number, number][] | null,
   days: number,
   cls: ExposureClass,
   table: DoseTable,
@@ -379,8 +389,7 @@ function contribution(
   const dose = dailyDose(med, cls, table);
   return {
     med,
-    period: interval && { start: dayToDate(interval[0]), end: dayToDate(interval[1]) },
-    span,
+    periods: periods && periods.map(([s, e]) => ({ start: dayToDate(s), end: dayToDate(e) })),
     days,
     mgPerDay: mg,
     factor: doseFactor(med, cls, table),
@@ -411,22 +420,26 @@ function knownUse(
       dated.push({ rec, interval: [rec.start, end] });
     }
   }
-  const supplied = suppliedDays(dated);
+  const supplied = suppliedPeriods(dated);
   return {
     days: unionDays(dated.map((d) => d.interval)) + undated.reduce((sum, u) => sum + u.days, 0),
     contributions: [
-      ...dated.map(({ rec, interval }) =>
-        contribution(rec, interval, interval[1] - interval[0] + 1, supplied.get(rec) ?? 0, cls, table),
-      ),
-      ...undated.map(({ rec, days }) => contribution(rec, null, days, days, cls, table)),
+      ...dated.map(({ rec }) => {
+        const periods = supplied.get(rec) ?? [];
+        return contribution(rec, periods, periodDays(periods), cls, table);
+      }),
+      ...undated.map(({ rec, days }) => contribution(rec, null, days, cls, table)),
     ],
   };
 }
 
+/** Later records of the same drug supply the dose on every day of this one. */
+export const isReplaced = (c: Contribution) => c.periods?.length === 0;
+
 /** Sum of the known doses. null: there is none. */
 function knownSum(contributions: Contribution[], kind: "prescribed" | "taken"): number | null {
-  // A dated record that supplies no day is fully replaced: it must not turn "none known" into 0.
-  const values = contributions.flatMap((c) => (c[kind] === null || (c.days === 0 && c.span > 0) ? [] : [c[kind]]));
+  // A fully replaced record must not turn "none known" into 0.
+  const values = contributions.flatMap((c) => (c[kind] === null || isReplaced(c) ? [] : [c[kind]]));
   return values.length > 0 ? values.reduce((a, b) => a + b, 0) : null;
 }
 
@@ -482,7 +495,7 @@ function classExposure(
   const knownPart = knownUse(states, cls, day, table);
   const contributions = {
     cumulative: knownPart.contributions,
-    onDay: onDay.map(([rec, n]) => contribution(rec, [day, day], n, n, cls, table)),
+    onDay: onDay.map(([rec, n]) => contribution(rec, [[day, day]], n, cls, table)),
   };
   return {
     cumulativePrescribed: total(supplies, "prescribed", dayReasons),
@@ -583,6 +596,29 @@ export function groupByDrug(contributions: Contribution[], kind: "prescribed" | 
       return { medId, records, days, amount: kind === "days" ? days : knownSum(records, kind) };
     })
     .sort((a, b) => (b.amount ?? -1) - (a.amount ?? -1));
+}
+
+export interface DosePeriod {
+  contribution: Contribution;
+  /** null = undated. */
+  period: Window | null;
+  days: number;
+  /** Equivalent mg in this period. null = unknown. */
+  amount: number | null;
+}
+
+/** The dose history of one drug: the periods of its records in date order, undated ones first. They never overlap. */
+export function dosePeriods(records: Contribution[], kind: "prescribed" | "taken"): DosePeriod[] {
+  return records
+    .flatMap((c): DosePeriod[] =>
+      c.periods === null
+        ? [{ contribution: c, period: null, days: c.days, amount: c[kind] }]
+        : c.periods.map((period) => {
+            const days = dayNumber(period.end) - dayNumber(period.start) + 1;
+            return { contribution: c, period, days, amount: c[kind] === null ? null : (c[kind] / c.days) * days };
+          }),
+    )
+    .sort((a, b) => (a.period?.start ?? "").localeCompare(b.period?.start ?? ""));
 }
 
 /** The dated records with the earliest start, of any class. */

@@ -168,6 +168,18 @@ export function formatStudyDay(day: number): string {
   return day > 0 ? `day ${day}` : `day −${Math.abs(day)}`;
 }
 
+const dayFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+
+/** "2024-05-21" -> "May 21, 2024" */
+export const formatDay = (date: string) => dayFormat.format(toUtcMs(date));
+
+/** "May 21 – May 24, 2024". Both years when they differ, one date for a single day. */
+export function formatPeriod({ start, end }: Window): string {
+  if (start === end) return formatDay(start);
+  const from = formatDay(start);
+  return `${start.slice(0, 4) === end.slice(0, 4) ? from.replace(/, \d+$/, "") : from} – ${formatDay(end)}`;
+}
+
 /** Whole days from one date to a later one. */
 export function daysBetween(from: string, to: string): number {
   return Math.round((toUtcMs(to) - toUtcMs(from)) / DAY_MS);
