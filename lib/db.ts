@@ -13,17 +13,20 @@ import type { DB } from "./db-types";
  * SELECT-only role anyway.
  */
 function createDb() {
+  return new Kysely<DB>({ dialect: new PostgresDialect({ pool: createPool }) });
+}
+
+/** Called by Kysely on the first query, not on import: `next build` loads this module without a DATABASE_URL. */
+async function createPool() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is not set (see .env.example)");
 
-  const pool = new Pool({
+  return new Pool({
     connectionString,
     max: Number(process.env.DATABASE_POOL_MAX ?? 10),
     options: "-c default_transaction_read_only=on -c statement_timeout=30000",
     application_name: "ampscz-db-webui",
   });
-
-  return new Kysely<DB>({ dialect: new PostgresDialect({ pool }) });
 }
 
 // Reuse one pool across dev hot-reloads.
