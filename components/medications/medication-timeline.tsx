@@ -50,6 +50,10 @@ const LABEL_W = "24rem";
 const LABEL_COLS = "minmax(0,1fr) 4.25rem 3rem";
 /** Width (in % of the track) of the fade used for an unknown start or end. */
 const FADE_PCT = 4;
+/** Room for the consent chip on the axis, in percent of the track. */
+const CONSENT_CHIP_PCT = 10;
+/** Text at the left edge of a track: above the guide lines, as the consent line would cross it. */
+const EDGE_LABEL = "z-1 bg-background pr-1 text-[10px] whitespace-nowrap text-muted-foreground";
 
 /** Code first: the names of the special codes are long and get truncated. */
 const rowName = (r: TimelineRow) => (isUnknownMed(r) ? `${r.med.medId}: ${r.med.medName}` : r.med.medName);
@@ -241,7 +245,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
               {updated && (
                 <div
                   className={cn("absolute inset-y-0 right-0 border-l border-foreground/60", NO_DATA_SHADE)}
-                  style={{ left: `${positionPct(updated, w)}%` }}
+                  style={{ left: `${Math.max(0, positionPct(updated, w))}%` }}
                 />
               )}
               {consent && inWindow(consent) && (
@@ -374,8 +378,10 @@ function Axis({
 }) {
   const consentPct = consent ? positionPct(consent, w) : -1;
   const consentVisible = consentPct >= 0 && consentPct <= 100;
-  // Always inside: the window is stretched to include it.
-  const updatedPct = updated ? positionPct(updated, w) : 0;
+  // The chip slides from left- to right-aligned with consent, so it never leaves the track.
+  const chipLeft = consentPct - (CONSENT_CHIP_PCT * consentPct) / 100;
+  // The window always reaches the last update, but may start after it.
+  const updatedPct = updated ? Math.max(0, positionPct(updated, w)) : 0;
   return (
     <div className="sticky top-0 z-10 bg-background text-[11px]">
       <AxisRow label="Date">
@@ -389,7 +395,10 @@ function Axis({
         {consent &&
           ticks
             // keep tick labels clear of the consent chip
-            .filter((t) => !consentVisible || Math.abs(positionPct(t.date, w) - consentPct) > 6)
+            .filter((t) => {
+              const pct = positionPct(t.date, w);
+              return !consentVisible || pct < chipLeft - 2 || pct > chipLeft + CONSENT_CHIP_PCT;
+            })
             .map((t) => (
               <span key={t.date} className="absolute -translate-x-1/2 whitespace-nowrap tabular-nums" style={{ left: `${positionPct(t.date, w)}%` }}>
                 {studyDay(t.date, consent)}
@@ -397,8 +406,8 @@ function Axis({
             ))}
         {consent && consentVisible && (
           <span
-            className="absolute -top-0.5 -translate-x-1/2 rounded bg-foreground px-1 font-medium whitespace-nowrap text-background"
-            style={{ left: `${consentPct}%` }}
+            className="absolute -top-0.5 rounded bg-foreground px-1 font-medium whitespace-nowrap text-background"
+            style={{ left: `${consentPct}%`, transform: `translateX(-${consentPct}%)` }}
             title={`Consent ${consent}`}
           >
             Consent · day 1
@@ -634,12 +643,12 @@ function Row({
       </div>
       <div className="relative mx-2 h-10">
         {clippedLeft && !outside && s && (
-          <span className="absolute top-0 left-0 text-[10px] whitespace-nowrap text-muted-foreground">
+          <span className={cn("absolute top-0 left-0", EDGE_LABEL)}>
             ← since {s}
           </span>
         )}
         {outside ? (
-          <span className={cn("absolute top-3.5 text-[10px] whitespace-nowrap text-muted-foreground", left > 100 ? "right-0" : "left-0")}>
+          <span className={cn("absolute top-3.5", EDGE_LABEL, left > 100 ? "right-0" : "left-0")}>
             {left > 100 ? `after window: ${s ?? e} →` : `← ${s ?? "?"} – ${e ?? "?"} (outside window)`}
           </span>
         ) : (

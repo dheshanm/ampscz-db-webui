@@ -365,10 +365,14 @@ export interface Window {
   end: string;
 }
 
+/** Days shown before consent in the study window. */
+const LEAD_IN_DAYS = 14;
+
 /**
- * Visible time range. Default ("study window"): a year before consent (or the
- * earliest start within 3 years of consent) through the last visit / latest end.
- * Full history: everything placed on the timeline.
+ * Visible time range. Default ("study window"): exactly LEAD_IN_DAYS before
+ * consent, so every subject starts at the same study day, through the last
+ * visit / latest end. Full history (and subjects without a consent date):
+ * everything placed on the timeline.
  */
 export function timeWindow(rows: TimelineRow[], consent: string | null, visits: string[], full: boolean): Window {
   const placed = rows.filter((r) => r.kind !== "undated");
@@ -384,21 +388,18 @@ export function timeWindow(rows: TimelineRow[], consent: string | null, visits: 
   const min = (xs: string[]) => xs.reduce((a, b) => (b < a ? b : a));
   const max = (xs: string[]) => xs.reduce((a, b) => (b > a ? b : a));
 
-  let start: string;
-  let end: string;
+  // 2% padding so markers at the edges stay visible.
+  const pad = (start: string, end: string) => Math.max(7, Math.round((toUtcMs(end) - toUtcMs(start)) / DAY_MS / 50));
+
   if (full || !consent) {
-    start = min(all);
-    end = max(all);
-  } else {
-    const nearStarts = placed
-      .map((r) => r.start.date)
-      .filter((d): d is string => !!d && d >= addDays(consent, -3 * 365));
-    start = min([addDays(consent, -365), ...nearStarts]);
-    end = max([addDays(consent, 30), ...visits, ...placed.map((r) => r.end.date).filter((d): d is string => !!d)]);
+    const start = min(all);
+    const end = max(all);
+    return { start: addDays(start, -pad(start, end)), end: addDays(end, pad(start, end)) };
   }
-  // 2% padding on each side so markers at the edges stay visible.
-  const pad = Math.max(7, Math.round((toUtcMs(end) - toUtcMs(start)) / DAY_MS / 50));
-  return { start: addDays(start, -pad), end: addDays(end, pad) };
+  // No padding at the start: it grows with the span, so the lead-in would differ between subjects.
+  const start = addDays(consent, -LEAD_IN_DAYS);
+  const end = max([addDays(consent, 30), ...visits, ...placed.map((r) => r.end.date).filter((d): d is string => !!d)]);
+  return { start, end: addDays(end, pad(start, end)) };
 }
 
 /** Position of a date in the window, in percent (unclamped). */

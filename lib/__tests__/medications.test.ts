@@ -248,11 +248,23 @@ describe("timeWindow / ticks", () => {
 
   it("clips old starts in the study window but keeps them in full history", () => {
     const study = timeWindow(rows, "2024-01-10", ["2024-01-10", "2025-01-15"], false);
-    expect(study.start > "2022-12-01" && study.start < "2023-01-10").toBe(true);
+    expect(study.start).toBe("2023-12-27");
     expect(study.end >= "2025-01-15").toBe(true);
     const full = timeWindow(rows, "2024-01-10", [], true);
     expect(full.start < "1995-01-01").toBe(true);
     expect(positionPct("1995-01-01", study)).toBeLessThan(0);
+  });
+
+  it("starts the study window 14 days before consent for every subject", () => {
+    const yearBefore = toTimelineRows([med({ start: "2023-01-15", end: "2024-09-01" })], "2024-01-10", "2025-06-01").rows;
+    expect(timeWindow(yearBefore, "2024-01-10", [], false).start).toBe("2023-12-27");
+    // a long follow-up must not widen the lead-in
+    expect(timeWindow(rows, "2024-01-10", ["2028-01-15"], false).start).toBe("2023-12-27");
+  });
+
+  it("shows everything without a consent date", () => {
+    expect(timeWindow(rows, null, [], false)).toEqual(timeWindow(rows, null, [], true));
+    expect(timeWindow(rows, null, [], false).start < "1995-01-01").toBe(true);
   });
 
   it("scales tick spacing with the span", () => {
