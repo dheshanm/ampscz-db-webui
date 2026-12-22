@@ -25,6 +25,9 @@ export interface Jump {
 
 const CLASS_LABELS = { ap: "Antipsychotic", ad: "Antidepressant", bzd: "Benzodiazepine", ms: "Mood stabilizer", stim: "Stimulant" };
 
+const KNOWN_NOTE =
+  "Known: only days with a known state, dose and (for taken) compliance. Not the derived measure, which is NA.";
+
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 
 export function ExposurePanel({
@@ -103,9 +106,9 @@ export function ExposurePanel({
         <span className="flex items-center gap-1.5">
           <span className="text-muted-foreground">Age at first</span>
           {m.everPsychotropic.value === 0 ? (
-            <span title="Never prescribed">—</span>
+            <span className="min-w-10" title="Never prescribed">—</span>
           ) : (
-            <Value measure={m.ageFirstPsychotropic} format={(v) => `${v.toFixed(1)} y`} />
+            <Value measure={m.ageFirstPsychotropic} format={(v) => `${v.toFixed(1)} y`} className="min-w-10" />
           )}
         </span>
       </div>
@@ -133,14 +136,34 @@ function DateInput({ date, w, onDate }: { date: string; w: Window; onDate: (date
   );
 }
 
-function Value<T>({ measure, format, className }: { measure: Measure<T>; format: (v: T) => string; className?: string }) {
+function Value<T>({
+  measure,
+  format,
+  className,
+  known,
+}: {
+  measure: Measure<T>;
+  format: (v: T) => string;
+  className?: string;
+  /** What is known despite the NA, shown beside it. */
+  known?: string;
+}) {
   if (measure.value !== null) return <span className={cn("font-medium tabular-nums", className)}>{format(measure.value)}</span>;
-  return (
+  const na = (
     <span
       className={cn("cursor-help font-medium text-amber-700 underline decoration-dotted underline-offset-2 dark:text-amber-400", className)}
       title={`Not available:\n${reasonTexts(measure.reasons).join("\n")}`}
     >
       NA
+    </span>
+  );
+  if (known === undefined) return na;
+  return (
+    <span className="inline-flex items-baseline gap-x-1.5">
+      {na}
+      <span className="cursor-help text-xs whitespace-nowrap text-muted-foreground tabular-nums" title={KNOWN_NOTE}>
+        {known}
+      </span>
     </span>
   );
 }
@@ -158,57 +181,48 @@ function ClassCard({
   e: ClassExposure;
   children?: React.ReactNode;
 }) {
-  const stats: { label: string; measure: Measure }[] = [
-    { label: "Cumulative prescribed", measure: e.cumulativePrescribed },
-    { label: "Cumulative taken", measure: e.cumulativeTaken },
-    { label: "Days taken", measure: e.days },
-    { label: "Prescribed that day", measure: e.prescribedOnDay },
-    { label: "Taken that day", measure: e.takenOnDay },
-  ];
-  const cumulative = [e.cumulativePrescribed, e.cumulativeTaken, e.days];
-  const partial = cumulative.some((x) => x.value === null);
-  const reasons: Reason[] = [...cumulative, e.prescribedOnDay, e.takenOnDay, e.history].flatMap((x) => x.reasons);
-  const texts = reasonTexts(reasons);
   const d = e.documented;
+  const stats: { label: string; measure: Measure; known: number | null }[] = [
+    { label: "Cumulative prescribed", measure: e.cumulativePrescribed, known: d.prescribed },
+    { label: "Cumulative taken", measure: e.cumulativeTaken, known: d.taken },
+    { label: "Days taken", measure: e.days, known: d.days || null },
+    { label: "Prescribed that day", measure: e.prescribedOnDay, known: d.prescribedOnDay },
+    { label: "Taken that day", measure: e.takenOnDay, known: d.takenOnDay },
+  ];
+  const reasons: Reason[] = [...stats.map((s) => s.measure), e.history].flatMap((x) => x.reasons);
+  const texts = reasonTexts(reasons);
 
   return (
-    <div className="px-3 py-2">
+    <div className="@container px-3 py-2">
       <div className="flex min-h-7 flex-wrap items-center gap-x-2">
         <span className="size-2.5 rounded-sm" style={{ background: color }} />
         <h3 className="font-medium">{title}</h3>
         <span className="text-xs text-muted-foreground">{unit}</span>
         <div className="ml-auto">{children}</div>
       </div>
-      <dl className="mt-1.5 grid grid-cols-3 gap-x-4 gap-y-1.5">
+      {/* 2 columns in a narrow card, so a known value never wraps (and changes the height). */}
+      <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 @md:grid-cols-3">
         {stats.map((s) => (
           <div key={s.label}>
             <dt className="text-[11px] text-muted-foreground">{s.label}</dt>
             <dd className="text-base leading-tight">
-              <Value measure={s.measure} format={fmt} />
+              <Value measure={s.measure} format={fmt} known={s.known === null ? "none known" : `${fmt(s.known)} known`} />
             </dd>
           </div>
         ))}
         <div>
           <dt className="text-[11px] text-muted-foreground">History</dt>
           <dd className="text-base leading-tight">
-            <Value measure={e.history} format={(v) => v} />
+            <Value measure={e.history} format={(v) => v} known={d.used ? "prior use known" : "none known"} />
           </dd>
         </div>
       </dl>
       {/* Fixed height: the page must not jump while the slider is dragged. */}
-      <div className="mt-2 h-8 text-[11px] leading-4 text-muted-foreground">
+      <div className="mt-2 h-4 text-[11px] leading-4 text-muted-foreground">
         {texts.length > 0 && (
           <div className="truncate" title={texts.join("\n")}>
             <span className="font-medium text-amber-700 dark:text-amber-400">NA</span> {texts[0]}
             {texts.length > 1 && ` (+${texts.length - 1} more)`}
-          </div>
-        )}
-        {partial && (
-          <div className="truncate" title="Total over the days with a known state, dose and (for taken) compliance. Not the derived measure.">
-            <span className="font-medium text-foreground">Documented part</span>{" "}
-            {d.days === 0
-              ? "none"
-              : `${fmt(d.prescribed)} mg prescribed · ${fmt(d.taken)} mg taken · ${fmt(d.days)} ${d.days === 1 ? "day" : "days"}`}
           </div>
         )}
       </div>

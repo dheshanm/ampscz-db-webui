@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exposureCurve, measuresAt, prepareMeds, reasonTexts, recordState } from "../medication-exposure";
+import { exposureCurve, isInconclusive, measuresAt, prepareMeds, reasonTexts, recordState } from "../medication-exposure";
 import { addDays, clampDate, dateAtPct, type MedRow, positionPct } from "../medications";
 
 const PAST = "past_pharmaceutical_treatment";
@@ -89,14 +89,14 @@ describe("missing data", () => {
     expect(e.cumulativePrescribed.value).toBeNull();
     expect(e.history.value).toBeNull();
     expect(causes(e.cumulativePrescribed)).toEqual(["ongoingPastContact"]);
-    expect(e.documented).toEqual({ days: 10, prescribed: 100, taken: 50 });
+    expect(e.documented).toEqual({ days: 10, prescribed: 100, taken: 50, prescribedOnDay: null, takenOnDay: null, used: true });
     expect(reasonTexts(e.cumulativePrescribed.reasons)).toEqual([
       "haloperidol: ongoing at last contact (2024-01-10), unknown after",
     ]);
   });
 
   it("documents only the first dose when the end is unusable", () => {
-    expect(ap([med({ end: null })], "2024-03-01").documented).toEqual({ days: 1, prescribed: 10, taken: 5 });
+    expect(ap([med({ end: null })], "2024-03-01").documented).toMatchObject({ days: 1, prescribed: 10, taken: 5 });
     expect(ap([med({ end: "2023-01-01" })], "2024-03-01").documented.days).toBe(1);
   });
 
@@ -128,6 +128,33 @@ describe("missing data", () => {
     expect(after.inconclusive).toBe(false);
     expect(after.current.ad.value).toBe(0);
     expect(causes(after.ap.standard.cumulativePrescribed)).toEqual(["inconclusive"]);
+  });
+
+  it("keeps the known part, that day included, while an 888 record covers the date", () => {
+    const special = med({ medIdx: 2, medId: 888, medClass: "SPECIAL CODE", start: "2024-01-03", end: null });
+    const m = at([med(), special], "2024-01-05");
+    const e = m.ap.standard;
+    expect([e.cumulativePrescribed.value, e.prescribedOnDay.value, e.takenOnDay.value]).toEqual([null, null, null]);
+    expect(e.documented).toEqual({ days: 5, prescribed: 50, taken: 25, prescribedOnDay: 10, takenOnDay: 5, used: true });
+    expect(m.bzd.documented).toEqual({ days: 0, prescribed: null, taken: null, prescribedOnDay: null, takenOnDay: null, used: false });
+  });
+
+  it("takes the known dose of the day from the latest record of each drug", () => {
+    const newer = med({ medIdx: 2, dosage: 20, start: "2024-01-04" });
+    const noDose = med({ medIdx: 3, medId: 300, medName: "risperidone", dosage: null });
+    const e = ap([med(), newer, noDose], "2024-01-05");
+    expect(e.prescribedOnDay.value).toBeNull();
+    expect(e.documented.prescribedOnDay).toBe(20);
+  });
+
+  it("separates an unknown known part (null) from a known 0", () => {
+    expect(ap([med({ dosage: null })], "2024-01-05").documented).toMatchObject({ days: 5, prescribed: null, taken: null });
+    expect(ap([med({ compliance: null })], "2024-01-05").documented).toMatchObject({ prescribed: 50, taken: null, takenOnDay: null });
+    expect(ap([med({ compliance: 0 })], "2024-01-05").documented).toMatchObject({ taken: 0, takenOnDay: 0 });
+  });
+
+  it("only 777 / 888 are inconclusive", () => {
+    expect([111, 777, 888, 999].filter((medId) => isInconclusive(med({ medId })))).toEqual([777, 888]);
   });
 
   it("undated past use is NA before undatedFrom and counted in full from then on", () => {

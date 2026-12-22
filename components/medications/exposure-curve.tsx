@@ -77,7 +77,7 @@ export function ExposureCurve({
         <div className="mt-1.5 space-y-0.5">
           <LegendLine color={color} label="prescribed" />
           <LegendLine color={color} dash="4 3" label="taken" />
-          {gaps.length > 0 && <LegendLine color="var(--viz-other)" label="NA: documented part" shaded />}
+          {gaps.length > 0 && <LegendLine color="var(--viz-other)" label="NA: known part" shaded />}
         </div>
         {[max, max / 2, 0].map((v) => (
           <span key={v} className="absolute right-0 -translate-y-1/2 tabular-nums" style={{ top: `calc(0.75rem + ${y(v) / 100} * 5.5rem)` }}>

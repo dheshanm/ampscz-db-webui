@@ -80,8 +80,8 @@ describe("classFamily", () => {
 
 describe("toTimelineRows", () => {
   const today = "2025-06-01";
-  it("classifies row kinds and separates non-medication rows", () => {
-    const { rows, noMeds, specialCodes } = toTimelineRows(
+  it("classifies row kinds and separates \"no meds\" answers", () => {
+    const { rows, noMeds } = toTimelineRows(
       [
         med({ medIdx: 1 }),
         med({ medIdx: 2, stopped: false, end: "2025-01-01" }),
@@ -89,7 +89,8 @@ describe("toTimelineRows", () => {
         med({ medIdx: 4, end: null, stopped: null }),
         med({ medIdx: 5, start: "1901-01-01", end: "1903-03-03", durationDays: 90, durationSource: "lifetime_ap_exposure_screen" }),
         med({ medIdx: 6, medClass: "NO_MEDS", medName: "NO MEDS" }),
-        med({ medIdx: 7, medClass: "SPECIAL CODE", medName: "NO INFORMATION" }),
+        med({ medIdx: 7, medClass: "SPECIAL CODE", medName: "NO INFORMATION", medId: 888, end: null, stopped: null }),
+        med({ medIdx: 8, medClass: "SPECIAL CODE", medName: "NO INFORMATION", medId: 888, start: null, end: "1903-03-03" }),
       ],
       "2024-01-10",
       today,
@@ -100,9 +101,11 @@ describe("toTimelineRows", () => {
       3: "openStart",
       4: "openEnd",
       5: "undated",
+      7: "openEnd",
+      8: "undated",
     });
     expect(noMeds).toHaveLength(1);
-    expect(specialCodes).toHaveLength(1);
+    expect(rows.filter((r) => r.family.key === "unknown").map((r) => r.med.medIdx).sort()).toEqual([7, 8]);
     expect(rows.find((r) => r.med.medIdx === 5)?.start.reason).toBe("placeholder date (1901)");
     expect(rows.find((r) => r.med.medIdx === 1)?.startDay).toBe(-10);
   });

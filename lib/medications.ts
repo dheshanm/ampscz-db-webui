@@ -100,6 +100,8 @@ const FAMILIES: Record<string, ClassFamily> = {
   miscPsychotropic: { key: "miscPsychotropic", label: "Misc. psychotropic", color: "var(--viz-6)" },
   supplement: { key: "supplement", label: "Vitamin / supplement", color: "var(--viz-7)" },
   other: { key: "other", label: "Other (somatic)", color: "var(--viz-other)" },
+  /** Special codes 111 / 777 / 888. Drawn hatched, which sets it apart from "other". */
+  unknown: { key: "unknown", label: "Unknown / not coded medication", color: "var(--viz-other)" },
 };
 
 /** Fixed legend order (slot order). */
@@ -114,10 +116,8 @@ const CLASS_TO_FAMILY: Record<string, string> = {
   STIMULANT: "stimulant",
   "MISC. PSYCHOTROPIC": "miscPsychotropic",
   "VITAMIN/SUPPLEMENT": "supplement",
+  "SPECIAL CODE": "unknown",
 };
-
-/** Rows that are not medications: "no meds" answers and special codes. */
-export const NON_MEDICATION_CLASSES = new Set(["NO_MEDS", "SPECIAL CODE"]);
 
 export function classFamily(medClass: string | null | undefined): ClassFamily {
   return FAMILIES[CLASS_TO_FAMILY[(medClass ?? "").toUpperCase()] ?? "other"];
@@ -146,25 +146,20 @@ export interface TimelineRow {
 export interface SubjectMedications {
   rows: TimelineRow[];
   noMeds: MedRow[];
-  specialCodes: MedRow[];
 }
 
 /**
- * Split a subject's medication rows into timeline rows, "no meds" answers and
- * special codes. `today` is passed in so this stays pure.
+ * Split a subject's medication rows into timeline rows and "no meds" answers.
+ * Special codes (medication unknown or not coded) are timeline rows too.
+ * `today` is passed in so this stays pure.
  */
 export function toTimelineRows(meds: MedRow[], consent: string | null, today: string): SubjectMedications {
   const rows: TimelineRow[] = [];
   const noMeds: MedRow[] = [];
-  const specialCodes: MedRow[] = [];
 
   for (const med of meds) {
     if (med.medClass === "NO_MEDS") {
       noMeds.push(med);
-      continue;
-    }
-    if (med.medClass === "SPECIAL CODE") {
-      specialCodes.push(med);
       continue;
     }
     const start = cleanMedDate(med.start);
@@ -208,7 +203,7 @@ export function toTimelineRows(meds: MedRow[], consent: string | null, today: st
       sortDate(a).localeCompare(sortDate(b)) ||
       a.med.medName.localeCompare(b.med.medName),
   );
-  return { rows, noMeds, specialCodes };
+  return { rows, noMeds };
 }
 
 /* ------------------------------------------------------------------ axis */

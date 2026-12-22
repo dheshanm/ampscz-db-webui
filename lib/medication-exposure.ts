@@ -18,6 +18,8 @@ const DAY_MS = 86_400_000;
 const DAYS_PER_YEAR = 365.25;
 /** 777: MEDICATION BUT NAME UNKNOWN, 888: NO INFORMATION */
 const INCONCLUSIVE_MED_IDS = new Set([777, 888]);
+/** A record that leaves the medications unknown: it makes the measures of every class NA. */
+export const isInconclusive = (med: MedRow) => INCONCLUSIVE_MED_IDS.has(med.medId);
 const PAST_FORM = "past_pharmaceutical_treatment";
 const MISSING_NUMBERS = new Set([-9, -3, 99999, 999999]);
 
@@ -112,11 +114,19 @@ export interface DoseMeasures {
   takenOnDay: Measure;
 }
 
-/** Exposure from known days only (known dose / compliance for the mg values). */
+/**
+ * The part of an exposure that is known: days with a known state only, and for
+ * the mg values a known dose (and compliance). mg = null: no record contributes
+ * a known dose, which is not the same as a known 0.
+ */
 export interface DocumentedPart {
   days: number;
-  prescribed: number;
-  taken: number;
+  prescribed: number | null;
+  taken: number | null;
+  prescribedOnDay: number | null;
+  takenOnDay: number | null;
+  /** A record of the class is known to have started. */
+  used: boolean;
 }
 
 export interface ClassExposure extends DoseMeasures {
@@ -154,7 +164,7 @@ export function prepareMeds(meds: MedRow[]): PreparedMeds {
   const ofClass = (k: ClassPrefix) => recs.filter((r) => r.med.medClass === CLASS_PREFIXES[k]);
   return {
     byClass: { ap: ofClass("ap"), ad: ofClass("ad"), bzd: ofClass("bzd"), ms: ofClass("ms"), stim: ofClass("stim") },
-    inconclusive: recs.filter((r) => INCONCLUSIVE_MED_IDS.has(r.med.medId)),
+    inconclusive: recs.filter((r) => isInconclusive(r.med)),
   };
 }
 
@@ -327,8 +337,17 @@ function classHistory(states: StatedRec[], current: Measure<0 | 1>, before: Rec[
   return reasons.length > 0 ? na(reasons) : known("never");
 }
 
-/** Exposure of one class on known days only: see DocumentedPart. */
-function documentedPart(states: StatedRec[], cls: ExposureClass, day: number, table: DoseTable): DocumentedPart {
+/**
+ * Exposure of one class on known days only: see DocumentedPart.
+ * `onDay`: the records that supply the dose on the day itself.
+ */
+function documentedPart(
+  states: StatedRec[],
+  onDay: Rec[],
+  cls: ExposureClass,
+  day: number,
+  table: DoseTable,
+): DocumentedPart {
   const dated: DatedRec[] = [];
   const undated: { rec: Rec; days: number }[] = [];
   for (const { rec, state } of states) {
@@ -341,16 +360,30 @@ function documentedPart(states: StatedRec[], cls: ExposureClass, day: number, ta
       dated.push({ rec, interval: [rec.start, end] });
     }
   }
-  const out: DocumentedPart = { days: unionDays(dated.map((d) => d.interval)), prescribed: 0, taken: 0 };
+  const out: DocumentedPart = {
+    days: unionDays(dated.map((d) => d.interval)),
+    prescribed: null,
+    taken: null,
+    prescribedOnDay: null,
+    takenOnDay: null,
+    used: states.some((s) => s.state.started === true),
+  };
+  const plus = (sum: number | null, daily: number | null, days: number) =>
+    daily === null ? sum : (sum ?? 0) + daily * days;
   const add = (rec: Rec, days: number) => {
     const dose = dailyDose(rec.med, cls, table);
-    out.prescribed += (dose.prescribed ?? 0) * days;
-    out.taken += (dose.taken ?? 0) * days;
+    out.prescribed = plus(out.prescribed, dose.prescribed, days);
+    out.taken = plus(out.taken, dose.taken, days);
   };
   for (const [rec, days] of suppliedDays(dated)) add(rec, days);
   for (const { rec, days } of undated) {
     out.days += days;
     add(rec, days);
+  }
+  for (const rec of onDay) {
+    const dose = dailyDose(rec.med, cls, table);
+    out.prescribedOnDay = plus(out.prescribedOnDay, dose.prescribed, 1);
+    out.takenOnDay = plus(out.takenOnDay, dose.taken, 1);
   }
   return out;
 }
@@ -411,7 +444,7 @@ function classExposure(
     takenOnDay: current.value === 0 ? known(0) : total(onDay, "taken", onDayReasons),
     days,
     history: classHistory(states, current, before),
-    documented: documentedPart(states, cls, day, table),
+    documented: documentedPart(states, [...activeByDrug.values()], cls, day, table),
   };
 }
 
@@ -517,7 +550,7 @@ export function exposureCurve(
         date: dayToDate(day),
         prescribed: e.cumulativePrescribed.value,
         taken: e.cumulativeTaken.value,
-        documented: e.documented.prescribed,
+        documented: e.documented.prescribed ?? 0,
       };
     });
 }

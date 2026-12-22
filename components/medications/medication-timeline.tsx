@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventShortLabel } from "@/lib/events";
 import { humanize } from "@/lib/format";
-import { type AgeReference, type DoseTable, exposureCurve, measuresAt, prepareMeds } from "@/lib/medication-exposure";
+import { type AgeReference, type DoseTable, exposureCurve, isInconclusive, measuresAt, prepareMeds } from "@/lib/medication-exposure";
 import {
   clampDate,
   classFamily,
@@ -35,6 +35,12 @@ import { ExposurePanel, type Jump } from "./exposure-panel";
 const LABEL_W = "17rem";
 /** Width (in % of the track) of the fade used for an unknown start or end. */
 const FADE_PCT = 4;
+
+/** Special code (111 / 777 / 888): medication unknown or not coded. */
+const isUnknownMed = (r: TimelineRow) => r.family.key === "unknown";
+const hatch = (color: string) => `repeating-linear-gradient(135deg, ${color} 0 3px, color-mix(in srgb, ${color} 25%, transparent) 3px 6px)`;
+/** Code first: the names of the special codes are long and get truncated. */
+const rowName = (r: TimelineRow) => (isUnknownMed(r) ? `${r.med.medId}: ${r.med.medName}` : r.med.medName);
 
 interface Props {
   data: SubjectMedications;
@@ -70,7 +76,7 @@ export function MedicationTimeline({ data, consent, visits, age, useLabels, href
   // Derived measures on the selected date (consent, study day 1, until one is picked).
   // Clamped on read, so a date outside the study window comes back with "Full history".
   const date = clampDate(picked ?? consent ?? w.end, w);
-  const prepared = useMemo(() => prepareMeds([...data.rows.map((r) => r.med), ...data.specialCodes]), [data]);
+  const prepared = useMemo(() => prepareMeds(data.rows.map((r) => r.med)), [data.rows]);
   // Undated past medications count from consent on: before it, they may not have started yet.
   const exposureOpts = useMemo(() => ({ undatedFrom: consent }), [consent]);
   const measures = measuresAt(prepared, date, age, exposureOpts);
@@ -82,7 +88,7 @@ export function MedicationTimeline({ data, consent, visits, age, useLabels, href
     [prepared, w, table, exposureOpts],
   );
 
-  if (data.rows.length === 0 && data.noMeds.length === 0 && data.specialCodes.length === 0) {
+  if (data.rows.length === 0 && data.noMeds.length === 0) {
     return (
       <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
         No medication data for this subject in <code>forms_derived.medication_data</code>.
@@ -123,7 +129,7 @@ export function MedicationTimeline({ data, consent, visits, age, useLabels, href
         </span>
       </div>
 
-      {(data.rows.length > 0 || data.specialCodes.length > 0) && (
+      {data.rows.length > 0 && (
         <ExposurePanel
           date={date}
           w={w}
@@ -140,7 +146,7 @@ export function MedicationTimeline({ data, consent, visits, age, useLabels, href
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
           {families.map((f) => (
             <span key={f.key} className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm" style={{ background: f.color }} />
+              <span className="size-2.5 rounded-sm" style={{ background: f.key === "unknown" ? hatch(f.color) : f.color }} />
               {f.label}
             </span>
           ))}
@@ -221,18 +227,6 @@ export function MedicationTimeline({ data, consent, visits, age, useLabels, href
             {[...new Set(data.noMeds.map((m) => m.sourceForm))].map((f) => (
               <li key={f}>
                 “No meds” recorded on <code className="text-xs">{f}</code>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      {data.specialCodes.length > 0 && (
-        <Section title={`Special codes (${data.specialCodes.length})`}>
-          <ul className="space-y-1 text-sm">
-            {data.specialCodes.map((m) => (
-              <li key={`${m.sourceForm}:${m.medIdx}`}>
-                {m.medName} <span className="text-xs text-muted-foreground">· {m.sourceForm} · med {m.medIdx}</span>
               </li>
             ))}
           </ul>
@@ -360,6 +354,7 @@ function details(r: TimelineRow, consent: string | null, useLabels: Record<strin
       "Duration",
       `${m.durationDays} days${m.durationSource && m.durationSource !== "dates" ? ` (from ${m.durationSource})` : ""}`,
     ]);
+  if (isInconclusive(m)) out.push(["Effect", "Makes the cumulative totals NA from its start on"]);
   out.push(["Source", `${m.sourceForm} · med ${m.medIdx}`]);
   return out;
 }
@@ -387,7 +382,8 @@ function Row({
     right = positionPct(s < e ? e : s, w);
   } else if (s) {
     left = positionPct(s, w);
-    right = left + FADE_PCT;
+    // The measures treat a 777 / 888 record without an end as covering every later day: so does its bar.
+    right = isInconclusive(r.med) ? Math.max(100, left + FADE_PCT) : left + FADE_PCT;
   } else {
     right = positionPct(e!, w);
     left = right - FADE_PCT;
@@ -398,24 +394,27 @@ function Row({
   const l = Math.max(0, left);
   const width = Math.max(0.6, Math.min(100, right) - l);
   const color = r.family.color;
-  const background = r.startUnknown
-    ? `linear-gradient(to right, transparent, ${color} 70%)`
+  // The fade is a mask, so it works on solid and hatched bars alike.
+  const maskImage = r.startUnknown
+    ? "linear-gradient(to right, transparent, black 70%)"
     : r.endUnknown
-      ? `linear-gradient(to right, ${color} 30%, transparent)`
-      : color;
+      ? "linear-gradient(to right, black 30%, transparent)"
+      : undefined;
+  const background = isUnknownMed(r) ? hatch(color) : color;
   const info = details(r, consent, useLabels);
-  const ariaLabel = `${r.med.medName}: ${info.map(([k, v]) => `${k} ${v}`).join("; ")}`;
-  const sub = [humanize(r.med.medClass.toLowerCase()), r.med.dosage !== null ? `${fmtNum(r.med.dosage)} mg` : null, medUseLabel(r, useLabels)]
+  const name = rowName(r);
+  const ariaLabel = `${name}: ${info.map(([k, v]) => `${k} ${v}`).join("; ")}`;
+  const sub = [isUnknownMed(r) ? "Unknown medication" : humanize(r.med.medClass.toLowerCase()), r.med.dosage !== null ? `${fmtNum(r.med.dosage)} mg` : null, medUseLabel(r, useLabels)]
     .filter(Boolean)
     .join(" · ");
 
   return (
     <div className="grid border-t hover:bg-muted/40" style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}>
       <div className="flex min-w-0 items-center gap-1.5 px-3 py-1">
-        <span className="size-2 shrink-0 rounded-sm" style={{ background: color }} />
+        <span className="size-2 shrink-0 rounded-sm" style={{ background }} />
         <div className="min-w-0 leading-tight">
-          <div className="truncate text-sm" title={r.med.medName}>
-            {r.med.medName}
+          <div className="truncate text-sm" title={name}>
+            {name}
           </div>
           <div className="truncate text-[11px] text-muted-foreground">{sub}</div>
         </div>
@@ -447,13 +446,16 @@ function Row({
                   clippedRight && "rounded-r-none",
                   r.flags.length > 0 && "outline-2 outline-offset-1 outline-amber-500 outline-dashed",
                 )}
-                style={{ left: `${l}%`, width: `${width}%`, background }}
-              />
+                style={{ left: `${l}%`, width: `${width}%` }}
+              >
+                {/* The fill is a child: a mask on the link would also clip its ring and outline. */}
+                <span className="size-full rounded-[inherit]" style={{ background, maskImage }} />
+              </Link>
             </TooltipTrigger>
             <TooltipContent className="max-w-sm text-xs">
               {/* single block child: TooltipContent is inline-flex */}
               <div className="min-w-0">
-              <div className="mb-1 font-medium">{r.med.medName}</div>
+              <div className="mb-1 font-medium">{name}</div>
               <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
                 {info.map(([k, v]) => (
                   <div key={k} className="contents">
@@ -572,8 +574,8 @@ function MedTable({
             <tr key={r.key} className={cn(r.flags.length > 0 && "bg-amber-500/5")}>
               <td className="py-1 pr-3">
                 {/* td ignores max-width in auto table layout: truncate an inner block */}
-                <a href={hrefs[r.key]} className="block max-w-72 truncate hover:underline" title={r.med.medName}>
-                  {r.med.medName}
+                <a href={hrefs[r.key]} className="block max-w-72 truncate hover:underline" title={rowName(r)}>
+                  {rowName(r)}
                 </a>
               </td>
               <td className="py-1 pr-3">
