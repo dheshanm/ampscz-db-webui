@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/nav/app-link";
 import { StatusDot } from "@/components/subject/record-grid";
 import { eventLabel, parseEvent } from "@/lib/events";
 import { type StatusKey } from "@/lib/status";

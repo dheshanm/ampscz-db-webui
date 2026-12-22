@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import Link from "@/components/nav/app-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -78,6 +78,7 @@ export async function SubjectHeader({
             <Link
               key={v.key}
               href={v.href(subject.id, scope)}
+              prefetch={v.key === activeView ? "auto" : true}
               className={cn(
                 "-mb-px border-b-2 px-3 py-1.5 text-sm",
                 v.key === activeView

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { DistributionView } from "@/components/charts/distribution-view";
 import { TrajectoryChart } from "@/components/charts/trajectory-chart";
 import { ExploreControls } from "@/components/explore/explore-controls";
+import Link from "@/components/nav/app-link";
+import { Reveal } from "@/components/reveal";
+import { ChartSkeleton, ExploreSkeleton } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { getField } from "@/lib/dictionary";
 import { eventLabel, parseEvent } from "@/lib/events";
 import { humanize } from "@/lib/format";
@@ -13,6 +14,7 @@ import { getDistribution, getTrajectory, SPLITS, type Split } from "@/lib/querie
 import { getFormEventCounts } from "@/lib/queries/forms";
 import { listSubjects } from "@/lib/queries/subjects";
 import { routes } from "@/lib/routes";
+import { DIM_WHILE_PENDING } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Explore" };
 
@@ -31,9 +33,9 @@ export default function ExplorePage({ searchParams }: PageProps<"/explore">) {
           Distribution of one variable across subjects, or its trajectory across timepoints.
         </p>
       </div>
-      <Suspense fallback={<Skeleton className="h-[60vh] w-full" />}>
+      <Reveal fallback={<ExploreSkeleton />}>
         <ExploreContent searchParams={searchParams} />
-      </Suspense>
+      </Reveal>
     </div>
   );
 }
@@ -101,7 +103,7 @@ async function ExploreContent({ searchParams }: Pick<PageProps<"/explore">, "sea
   const mode = one(sp, "mode") === "trajectory" && supportsTrajectory ? "trajectory" : "distribution";
 
   return (
-    <div className="space-y-4">
+    <div className="group space-y-4">
       {controls}
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -116,21 +118,23 @@ async function ExploreContent({ searchParams }: Pick<PageProps<"/explore">, "sea
         </div>
         {field.label && <p className="max-w-3xl text-sm text-muted-foreground">{field.label}</p>}
       </div>
-      <Suspense key={JSON.stringify({ filter, split, mode })} fallback={<Skeleton className="h-96 w-full" />}>
-        {mode === "trajectory" ? (
-          <TrajectoryResult
-            filter={{
-              field: filter.field,
-              cohort: filter.cohort,
-              network: filter.network,
-              site: filter.site,
-              keepSentinels: filter.keepSentinels,
-            }}
-            highlight={one(sp, "highlight")} byCohort={!!one(sp, "byCohort")} />
-        ) : (
-          <DistributionResult filter={{ ...filter, split }} />
-        )}
-      </Suspense>
+      <div className={DIM_WHILE_PENDING}>
+        <Suspense key={JSON.stringify({ filter, split, mode })} fallback={<ChartSkeleton />}>
+          {mode === "trajectory" ? (
+            <TrajectoryResult
+              filter={{
+                field: filter.field,
+                cohort: filter.cohort,
+                network: filter.network,
+                site: filter.site,
+                keepSentinels: filter.keepSentinels,
+              }}
+              highlight={one(sp, "highlight")} byCohort={!!one(sp, "byCohort")} />
+          ) : (
+            <DistributionResult filter={{ ...filter, split }} />
+          )}
+        </Suspense>
+      </div>
     </div>
   );
 }

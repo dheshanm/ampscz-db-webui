@@ -1,8 +1,8 @@
 "use client";
 
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, History } from "lucide-react";
-import Link from "next/link";
 import { type CSSProperties, useMemo, useState } from "react";
+import Link from "@/components/nav/app-link";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -797,9 +797,9 @@ function MedTable({
             <tr key={r.key} className={cn("transition-opacity", r.flags.length > 0 && "bg-amber-500/5", isDimmed(r) && "opacity-30")}>
               <td className="py-1 pr-3">
                 {/* td ignores max-width in auto table layout: truncate an inner block */}
-                <a href={hrefs[r.key]} className="block max-w-72 truncate hover:underline" title={rowName(r)}>
+                <Link href={hrefs[r.key]} className="block max-w-72 truncate hover:underline" title={rowName(r)}>
                   {rowName(r)}
-                </a>
+                </Link>
               </td>
               <td className="py-1 pr-3">
                 <span className="mr-1.5 inline-block size-2 rounded-sm" style={{ background: r.family.color }} />

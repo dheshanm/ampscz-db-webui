@@ -1,10 +1,10 @@
 import { Grid3x3 } from "lucide-react";
-import Link from "next/link";
-import { Suspense } from "react";
+import Link from "@/components/nav/app-link";
 import { KeyboardNav } from "@/components/nav/keyboard-nav";
+import { Reveal } from "@/components/reveal";
+import { LongitudinalSkeleton } from "@/components/skeletons";
 import { SubjectHeader, subjectNavBindings } from "@/components/subject/subject-header";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { getFormFields } from "@/lib/dictionary";
 import { displayValue, fieldHasValue, type FieldDef } from "@/lib/display";
 import { eventShortLabel, parseEvent } from "@/lib/events";
@@ -17,9 +17,9 @@ type Props = PageProps<"/subjects/[subjectId]/longitudinal/[form]">;
 
 export default function LongitudinalPage({ params, searchParams }: Props) {
   return (
-    <Suspense fallback={<Skeleton className="h-[70vh] w-full" />}>
+    <Reveal fallback={<LongitudinalSkeleton />}>
       <LongitudinalContent params={params} searchParams={searchParams} />
-    </Suspense>
+    </Reveal>
   );
 }
 

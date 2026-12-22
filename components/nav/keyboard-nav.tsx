@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useTransition } from "react";
+import { NavProgress } from "./nav-progress";
 
 export interface KeyboardNavProps {
   /** key -> href; null entries are ignored. */
@@ -17,6 +18,7 @@ export interface KeyboardNavProps {
  */
 export function KeyboardNav({ bindings }: KeyboardNavProps) {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -27,17 +29,17 @@ export function KeyboardNav({ bindings }: KeyboardNavProps) {
       const href = bindings[e.key];
       if (href) {
         e.preventDefault();
-        router.push(href);
+        startTransition(() => router.push(href));
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [bindings, router]);
 
-  // Prefetch targets so the keypress navigation is instant.
+  // Prefetch targets so the keypress navigation is instant ("full": the default is only the empty shell).
   useEffect(() => {
-    for (const href of Object.values(bindings)) if (href) router.prefetch(href);
+    for (const href of Object.values(bindings)) if (href) router.prefetch(href, { kind: "full" });
   }, [bindings, router]);
 
-  return null;
+  return <NavProgress pending={pending} />;
 }

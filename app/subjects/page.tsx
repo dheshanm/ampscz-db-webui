@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Suspense } from "react";
+import Link from "@/components/nav/app-link";
+import { Reveal } from "@/components/reveal";
+import { SubjectsSkeleton } from "@/components/skeletons";
 import { SubjectFilters } from "@/components/subject/subject-filters";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { listSubjects, scopeSubjects } from "@/lib/queries/subjects";
 import { pickScope, routes } from "@/lib/routes";
+import { cn, DIM_WHILE_PENDING } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Subjects" };
 
@@ -20,9 +21,9 @@ export default function SubjectsPage({ searchParams }: PageProps<"/subjects">) {
           Filters carry over to subject pages: <kbd>j</kbd>/<kbd>k</kbd> step through this filtered list.
         </p>
       </div>
-      <Suspense fallback={<Skeleton className="h-[60vh] w-full" />}>
+      <Reveal fallback={<SubjectsSkeleton />}>
         <SubjectsContent searchParams={searchParams} />
-      </Suspense>
+      </Reveal>
     </div>
   );
 }
@@ -45,12 +46,12 @@ async function SubjectsContent({ searchParams }: Pick<PageProps<"/subjects">, "s
   );
 
   return (
-    <div className="space-y-3">
+    <div className="group space-y-3">
       <SubjectFilters networks={networks} sites={sites} />
       <p className="text-sm text-muted-foreground">
         {subjects.length.toLocaleString()} of {all.length.toLocaleString()} subjects
       </p>
-      <div className="overflow-x-auto rounded-lg border">
+      <div className={cn("overflow-x-auto rounded-lg border", DIM_WHILE_PENDING)}>
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
             <tr>

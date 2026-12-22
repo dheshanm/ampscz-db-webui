@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/nav/app-link";
 import { eventShortLabel, parseEvent } from "@/lib/events";
 import { humanize } from "@/lib/format";
 import type { SubjectRecords } from "@/lib/queries/subjects";

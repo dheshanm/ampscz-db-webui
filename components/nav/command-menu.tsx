@@ -2,7 +2,7 @@
 
 import { ChartColumn, ClipboardList, Search, User } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/command";
 import { Kbd } from "@/components/ui/kbd";
 import { subjectFormPathMatch } from "@/lib/routes";
+import { NavProgress } from "./nav-progress";
 
 interface Results {
   subjects: { id: string; site: string; cohort: string | null }[];
@@ -26,6 +27,7 @@ const EMPTY: Results = { subjects: [], forms: [], fields: [] };
 
 export function CommandMenu() {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Results>(EMPTY);
@@ -68,7 +70,7 @@ export function CommandMenu() {
   const go = (href: string) => {
     setOpen(false);
     setQuery("");
-    router.push(href);
+    startTransition(() => router.push(href));
   };
 
   /** Jumping to another subject keeps the current event/form if you're on a form page. */
@@ -79,6 +81,7 @@ export function CommandMenu() {
 
   return (
     <>
+      <NavProgress pending={pending} />
       <Button
         variant="outline"
         size="sm"

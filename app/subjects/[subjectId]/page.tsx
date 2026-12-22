@@ -1,17 +1,17 @@
-import { Suspense } from "react";
 import { KeyboardNav } from "@/components/nav/keyboard-nav";
+import { Reveal } from "@/components/reveal";
+import { RecordGridSkeleton } from "@/components/skeletons";
 import { RecordGrid } from "@/components/subject/record-grid";
 import { SubjectHeader, subjectNavBindings } from "@/components/subject/subject-header";
-import { Skeleton } from "@/components/ui/skeleton";
 import { getDictionaryFormOrder } from "@/lib/dictionary";
 import { getSubjectRecords } from "@/lib/queries/subjects";
 import { pickScope, routes } from "@/lib/routes";
 
 export default function SubjectPage({ params, searchParams }: PageProps<"/subjects/[subjectId]">) {
   return (
-    <Suspense fallback={<GridSkeleton />}>
+    <Reveal fallback={<RecordGridSkeleton />}>
       <SubjectContent params={params} searchParams={searchParams} />
-    </Suspense>
+    </Reveal>
   );
 }
 
@@ -32,14 +32,5 @@ async function SubjectContent({ params, searchParams }: Pick<PageProps<"/subject
       <KeyboardNav bindings={bindings} />
       <RecordGrid subjectId={subjectId} records={records} formOrder={formOrder} scope={scope} />
     </>
-  );
-}
-
-function GridSkeleton() {
-  return (
-    <div className="space-y-3">
-      <Skeleton className="h-8 w-64" />
-      <Skeleton className="h-[60vh] w-full" />
-    </div>
   );
 }

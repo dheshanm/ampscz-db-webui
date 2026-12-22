@@ -53,7 +53,7 @@ export function ExploreControls({
 
   const network = sp.get("network") ?? "";
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2" data-pending={pending || undefined}>
       <FieldPicker value={sp.get("field") ?? ""} onChange={(f) => update({ field: f, event: null })} />
       {sp.get("field") && (
         <>

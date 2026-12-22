@@ -8,6 +8,17 @@ import type { AgeReference } from "../medication-exposure";
 import { cleanMedDate, type FormUpdate, type MedRow } from "../medications";
 
 /**
+ * Today (UTC, "YYYY-MM-DD"). Cached, because a page that reads the clock at
+ * request time (`connection()`) can't be prefetched beyond its skeleton.
+ * May lag by up to an hour after midnight.
+ */
+export async function getToday(): Promise<string> {
+  "use cache";
+  cacheLife("minutes");
+  return new Date().toISOString().slice(0, 10);
+}
+
+/**
  * A subject's rows from forms_derived.medication_data.
  * Dates are formatted in SQL ("YYYY-MM-DD") because `pg` parses
  * `timestamp without time zone` as local time, which would shift days.

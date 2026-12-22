@@ -1,8 +1,8 @@
 import { ChartColumn } from "lucide-react";
-import Link from "next/link";
-import { Suspense } from "react";
+import Link from "@/components/nav/app-link";
+import { Reveal } from "@/components/reveal";
+import { FormDetailSkeleton } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { getFormFields } from "@/lib/dictionary";
 import { eventLabel, parseEvent } from "@/lib/events";
 import { humanize } from "@/lib/format";
@@ -11,9 +11,9 @@ import { routes } from "@/lib/routes";
 
 export default function FormDetailPage({ params }: PageProps<"/forms/[form]">) {
   return (
-    <Suspense fallback={<Skeleton className="h-[60vh] w-full" />}>
+    <Reveal fallback={<FormDetailSkeleton />}>
       <FormDetail params={params} />
-    </Suspense>
+    </Reveal>
   );
 }
 

@@ -40,7 +40,13 @@ Docker: see the header of `Dockerfile`. Bind the port to an internal interface o
 
 Next.js 16 (App Router, Cache Components + Partial Prefetching), shadcn/ui (Radix), Tailwind 4, Kysely + `pg`, Recharts, Vitest.
 
-Each page renders a static shell, and the data streams in behind `<Suspense>`. DB queries are `"use cache"` functions with `cacheLife("hours")`. The pipeline refreshes the data daily, so repeat views and prefetched links are instant.
+Each page renders a static shell, and the data streams in behind `<Reveal>` (`<Suspense>` with a fade). DB queries are `"use cache"` functions with `cacheLife("hours")`. The pipeline refreshes the data daily, so repeat views and prefetched links are instant.
+
+Loading states:
+
+- Skeletons mirror their page (`components/skeletons.tsx`). A new page or subject view needs its own.
+- Prefetched pages skip the skeleton, but a prefetch stops at the first request-time read. On subject pages, don't call `connection()`; for today's date use the cached `getToday()`. Once a skeleton shows, it stays for about 300 ms even if the data is ready sooner.
+- Link with `components/nav/app-link`, not `next/link`: it shows a progress bar when a navigation isn't instant.
 
 ## Data model notes (things the UI handles)
 

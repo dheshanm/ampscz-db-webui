@@ -1,9 +1,8 @@
-import { connection } from "next/server";
-import { Suspense } from "react";
 import { MedicationTimeline } from "@/components/medications/medication-timeline";
 import { KeyboardNav } from "@/components/nav/keyboard-nav";
+import { Reveal } from "@/components/reveal";
+import { MedicationsSkeleton } from "@/components/skeletons";
 import { SubjectHeader, subjectNavBindings } from "@/components/subject/subject-header";
-import { Skeleton } from "@/components/ui/skeleton";
 import { getField } from "@/lib/dictionary";
 import { lastUpdates, toTimelineRows } from "@/lib/medications";
 import {
@@ -12,6 +11,7 @@ import {
   getSubjectConsentDate,
   getSubjectMedications,
   getSubjectVisitDates,
+  getToday,
 } from "@/lib/queries/medications";
 import { getSubject } from "@/lib/queries/subjects";
 import { pickScope, routes } from "@/lib/routes";
@@ -20,16 +20,9 @@ type Props = PageProps<"/subjects/[subjectId]/medications">;
 
 export default function MedicationsPage({ params, searchParams }: Props) {
   return (
-    <Suspense
-      fallback={
-        <div className="space-y-3">
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-[60vh] w-full" />
-        </div>
-      }
-    >
+    <Reveal fallback={<MedicationsSkeleton />}>
       <MedicationsContent params={params} searchParams={searchParams} />
-    </Suspense>
+    </Reveal>
   );
 }
 
@@ -39,7 +32,7 @@ async function MedicationsContent({ params, searchParams }: Pick<Props, "params"
   const hrefFor = (id: string) => routes.medications(id, scope);
 
   const consentDate = getSubjectConsentDate(subjectId);
-  const [meds, formUpdates, consent, age, visits, subject, useField, bindings] = await Promise.all([
+  const [meds, formUpdates, consent, age, visits, subject, useField, today, bindings] = await Promise.all([
     getSubjectMedications(subjectId),
     getMedicationFormUpdates(subjectId),
     consentDate,
@@ -47,12 +40,10 @@ async function MedicationsContent({ params, searchParams }: Pick<Props, "params"
     getSubjectVisitDates(subjectId),
     getSubject(subjectId),
     getField("chrpharm_med1_use"),
+    getToday(),
     subjectNavBindings(subjectId, scope, hrefFor),
   ]);
 
-  // "End date in the future" and the age of the last update need today's date: read it at request time only.
-  await connection();
-  const today = new Date().toISOString().slice(0, 10);
   const data = toTimelineRows(meds, consent, today);
 
   // Each entry links to its source record: past history is a screening form,

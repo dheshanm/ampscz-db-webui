@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import Link from "@/components/nav/app-link";
+import { Reveal } from "@/components/reveal";
+import { OverviewSkeleton } from "@/components/skeletons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { listSubjects } from "@/lib/queries/subjects";
 
 export default function OverviewPage() {
@@ -15,9 +15,9 @@ export default function OverviewPage() {
           <kbd className="rounded border px-1 font-mono text-xs">⌘K</kbd> to jump to a subject, form or variable.
         </p>
       </div>
-      <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+      <Reveal fallback={<OverviewSkeleton />}>
         <OverviewContent />
-      </Suspense>
+      </Reveal>
     </div>
   );
 }

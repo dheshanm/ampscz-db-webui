@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
-import { Suspense } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import Link from "@/components/nav/app-link";
+import { Reveal } from "@/components/reveal";
+import { FormsSkeleton } from "@/components/skeletons";
 import { getDictionaryFormOrder, getFormFields } from "@/lib/dictionary";
 import { humanize } from "@/lib/format";
 import { getFormsSummary } from "@/lib/queries/forms";
@@ -16,9 +16,9 @@ export default function FormsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Forms</h1>
         <p className="text-sm text-muted-foreground">Instruments in the data dictionary and how many records each has.</p>
       </div>
-      <Suspense fallback={<Skeleton className="h-[60vh] w-full" />}>
+      <Reveal fallback={<FormsSkeleton />}>
         <FormsContent />
-      </Suspense>
+      </Reveal>
     </div>
   );
 }

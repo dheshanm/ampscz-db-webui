@@ -1,9 +1,9 @@
 "use client";
 
 import { ChartColumn, ClipboardList, Database, LayoutDashboard, Users } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
+import Link from "@/components/nav/app-link";
 import { Kbd } from "@/components/ui/kbd";
 import {
   Sidebar,

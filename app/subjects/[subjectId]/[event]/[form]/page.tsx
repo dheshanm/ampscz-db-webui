@@ -1,14 +1,14 @@
 import { ArrowLeftRight, Grid3x3 } from "lucide-react";
-import Link from "next/link";
-import { Suspense } from "react";
 import { FormRenderer } from "@/components/form-view/form-renderer";
 import { type FormItem, FormSidebar } from "@/components/form-view/form-sidebar";
 import { type TimepointItem, TimepointBar } from "@/components/form-view/timepoint-bar";
+import Link from "@/components/nav/app-link";
 import { KeyboardNav } from "@/components/nav/keyboard-nav";
+import { Reveal } from "@/components/reveal";
+import { FormSkeleton } from "@/components/skeletons";
 import { SubjectHeader, subjectNavBindings } from "@/components/subject/subject-header";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
-import { Skeleton } from "@/components/ui/skeleton";
 import { type BranchResult, evaluateBranching } from "@/lib/branching";
 import { getDictionaryFormOrder, getFormFields } from "@/lib/dictionary";
 import { eventLabel, parseEvent } from "@/lib/events";
@@ -22,9 +22,9 @@ type Props = PageProps<"/subjects/[subjectId]/[event]/[form]">;
 
 export default function FormPage({ params, searchParams }: Props) {
   return (
-    <Suspense fallback={<FormSkeleton />}>
+    <Reveal fallback={<FormSkeleton />}>
       <FormContent params={params} searchParams={searchParams} />
-    </Suspense>
+    </Reveal>
   );
 }
 
@@ -139,18 +139,5 @@ async function FormContent({ params, searchParams }: Pick<Props, "params" | "sea
         </section>
       </div>
     </>
-  );
-}
-
-function FormSkeleton() {
-  return (
-    <div className="space-y-4">
-      <Skeleton className="h-8 w-72" />
-      <Skeleton className="h-7 w-full" />
-      <div className="grid gap-6 lg:grid-cols-[15rem_1fr]">
-        <Skeleton className="h-96" />
-        <Skeleton className="h-[70vh]" />
-      </div>
-    </div>
   );
 }
