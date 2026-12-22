@@ -4,6 +4,8 @@ import { ChartColumn, ClipboardList, Database, LayoutDashboard, Users } from "lu
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import Link from "@/components/nav/app-link";
+import { ThemeToggle } from "@/components/nav/theme";
+import { UserCard } from "@/components/nav/user-card";
 import { Kbd } from "@/components/ui/kbd";
 import {
   Sidebar,
@@ -63,12 +65,12 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href="/">
-                <div className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <Database className="size-4" />
                 </div>
-                <div className="grid leading-tight">
-                  <span className="font-semibold">AMPSCZ Forms</span>
-                  <span className="text-xs text-muted-foreground">Read-only viewer</span>
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-semibold">AMPSCZ Forms</span>
+                  <span className="truncate text-xs text-muted-foreground">Read-only viewer</span>
                 </div>
               </Link>
             </SidebarMenuButton>
@@ -85,10 +87,16 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="px-3 pb-3 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-        <span>
+      <SidebarFooter>
+        <span className="px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
           Press <Kbd>⌘K</Kbd> to jump
         </span>
+        <SidebarMenu>
+          <ThemeToggle />
+          <SidebarMenuItem>
+            <UserCard />
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

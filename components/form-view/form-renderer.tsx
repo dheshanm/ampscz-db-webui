@@ -458,7 +458,7 @@ function MatrixBlock({
                     </span>
                   )}
                   {(unknown || extras.length > 0) && (
-                    <div className="mt-0.5 text-xs text-amber-600">
+                    <div className="mt-0.5 text-xs text-amber-600 dark:text-amber-400">
                       value: {unknown ? String(raw) : extras.map((o) => o.code).join(", ")}
                     </div>
                   )}

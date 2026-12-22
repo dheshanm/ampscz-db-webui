@@ -28,7 +28,7 @@ export const STATUS_META: Record<StatusKey, { label: string; dot: string; cell: 
   data: {
     label: "Data, no status",
     dot: "bg-sky-400",
-    cell: "bg-sky-400/70 text-sky-950 hover:bg-sky-500/80",
+    cell: "bg-sky-400/70 text-sky-950 hover:bg-sky-500/80 dark:bg-sky-400/90 dark:hover:bg-sky-500",
   },
   none: { label: "No record", dot: "bg-muted", cell: "bg-transparent" },
 };

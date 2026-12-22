@@ -620,7 +620,7 @@ function Row({
             <div className="truncate text-[11px] text-muted-foreground">{sub}</div>
           </div>
           {r.flags.length > 0 && (
-            <span title={r.flags.join("\n")} className="ml-auto shrink-0 text-amber-600">
+            <span title={r.flags.join("\n")} className="ml-auto shrink-0 text-amber-600 dark:text-amber-400">
               <AlertTriangle className="size-3.5" />
             </span>
           )}
@@ -827,7 +827,7 @@ function MedTable({
               </td>
               <td className="py-1">
                 {medStatus(r)}
-                {r.flags.length > 0 && <span className="ml-1 text-amber-700"> ⚠ {r.flags.join("; ")}</span>}
+                {r.flags.length > 0 && <span className="ml-1 text-amber-700 dark:text-amber-400"> ⚠ {r.flags.join("; ")}</span>}
               </td>
             </tr>
           ))}
