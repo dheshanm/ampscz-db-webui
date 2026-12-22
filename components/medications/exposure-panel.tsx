@@ -13,9 +13,11 @@ import {
   type Measure,
   type Reason,
   reasonTexts,
+  type Use,
 } from "@/lib/medication-exposure";
 import { classFamily, formatStudyDay, studyDay, type Window } from "@/lib/medications";
 import { cn } from "@/lib/utils";
+import { BreakdownTooltip, DaysBreakdown, DoseBreakdown, FirstUse, UseList } from "./breakdown";
 
 export interface Jump {
   key: string;
@@ -24,9 +26,6 @@ export interface Jump {
 }
 
 const CLASS_LABELS = { ap: "Antipsychotic", ad: "Antidepressant", bzd: "Benzodiazepine", ms: "Mood stabilizer", stim: "Stimulant" };
-
-const KNOWN_NOTE =
-  "Known: only days with a known state, dose and (for taken) compliance. Not the derived measure, which is NA.";
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 
@@ -49,6 +48,7 @@ export function ExposurePanel({
   onDate: (date: string) => void;
   onTable: (table: DoseTable) => void;
 }) {
+  const on = consent ? `${date} (${formatStudyDay(studyDay(date, consent))})` : date;
   return (
     <section className="rounded-lg border text-sm" aria-label="Derived measures on the selected date">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-muted/50 px-3 py-2">
@@ -73,7 +73,15 @@ export function ExposurePanel({
       </div>
 
       <div className="grid divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-        <ClassCard title="Antipsychotic exposure" unit="haloperidol-equivalent mg" color={classFamily("ANTIPSYCHOTIC").color} e={m.ap[table]}>
+        <ClassCard
+          title="Antipsychotic exposure"
+          unit="haloperidol-equivalent mg"
+          tableNote={table === "leucht" ? "Leucht table" : "standard table"}
+          color={classFamily("ANTIPSYCHOTIC").color}
+          e={m.ap[table]}
+          uses={m.uses.ap}
+          on={on}
+        >
           <ToggleGroup
             type="single"
             size="sm"
@@ -87,7 +95,14 @@ export function ExposurePanel({
             <ToggleGroupItem value="leucht">Leucht</ToggleGroupItem>
           </ToggleGroup>
         </ClassCard>
-        <ClassCard title="Benzodiazepine exposure" unit="diazepam-equivalent mg" color={classFamily("BENZODIAZEPINE").color} e={m.bzd} />
+        <ClassCard
+          title="Benzodiazepine exposure"
+          unit="diazepam-equivalent mg"
+          color={classFamily("BENZODIAZEPINE").color}
+          e={m.bzd}
+          uses={m.uses.bzd}
+          on={on}
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t px-3 py-2 text-xs">
@@ -96,19 +111,31 @@ export function ExposurePanel({
           <span key={k} className="flex items-center gap-1.5">
             <span className="size-2 rounded-sm" style={{ background: classFamily(CLASS_PREFIXES[k]).color }} />
             <span className="text-muted-foreground">{CLASS_LABELS[k]}</span>
-            <Value measure={m.current[k]} format={(v) => (v ? "yes" : "no")} className="min-w-5" />
+            <Value title={CLASS_LABELS[k]} when={on} measure={m.current[k]} format={(v) => (v ? "yes" : "no")} className="min-w-5">
+              {m.current[k].value === 1 && <UseList dose uses={m.uses[k].filter((u) => u.state.active)} />}
+            </Value>
           </span>
         ))}
         <span className="flex items-center gap-1.5">
           <span className="text-muted-foreground">Any psychotropic so far</span>
-          <Value measure={m.everPsychotropic} format={(v) => (v ? "yes" : "no")} className="min-w-5" />
+          <Value title="Any psychotropic" when={`up to ${on}`} measure={m.everPsychotropic} format={(v) => (v ? "yes" : "no")} className="min-w-5">
+            {m.everPsychotropic.value === 1 && <FirstUse uses={m.uses} />}
+          </Value>
         </span>
         <span className="flex items-center gap-1.5">
           <span className="text-muted-foreground">Age at first</span>
           {m.everPsychotropic.value === 0 ? (
             <span className="min-w-10" title="Never prescribed">—</span>
           ) : (
-            <Value measure={m.ageFirstPsychotropic} format={(v) => `${v.toFixed(1)} y`} className="min-w-10" />
+            <Value
+              title="Age at first psychotropic"
+              when={`up to ${on}`}
+              measure={m.ageFirstPsychotropic}
+              format={(v) => `${v.toFixed(1)} y`}
+              className="min-w-10"
+            >
+              {m.everPsychotropic.value === 1 && <FirstUse uses={m.uses} />}
+            </Value>
           )}
         </span>
       </div>
@@ -136,61 +163,108 @@ function DateInput({ date, w, onDate }: { date: string; w: Window; onDate: (date
   );
 }
 
+/** Subtle for a value, amber for an NA: both open a tooltip. */
+const UNDERLINE = "underline decoration-dotted underline-offset-2";
+
 function Value<T>({
+  title,
+  when,
+  unit,
   measure,
   format,
   className,
   known,
+  children,
 }: {
+  /** Heading of the tooltip: which measure, and for which date. */
+  title: string;
+  when: string;
+  unit?: string;
   measure: Measure<T>;
   format: (v: T) => string;
   className?: string;
   /** What is known despite the NA, shown beside it. */
   known?: string;
+  /** Breakdown of the value. A value without one has no tooltip; an NA always has its reasons. */
+  children?: React.ReactNode;
 }) {
-  if (measure.value !== null) return <span className={cn("font-medium tabular-nums", className)}>{format(measure.value)}</span>;
-  const na = (
-    <span
-      className={cn("cursor-help font-medium text-amber-700 underline decoration-dotted underline-offset-2 dark:text-amber-400", className)}
-      title={`Not available:\n${reasonTexts(measure.reasons).join("\n")}`}
-    >
-      NA
-    </span>
-  );
-  if (known === undefined) return na;
+  const isNa = measure.value === null;
+  if (measure.value !== null && !children)
+    return <span className={cn("font-medium tabular-nums", className)}>{format(measure.value)}</span>;
   return (
-    <span className="inline-flex items-baseline gap-x-1.5">
-      {na}
-      <span className="cursor-help text-xs whitespace-nowrap text-muted-foreground tabular-nums" title={KNOWN_NOTE}>
-        {known}
-      </span>
-    </span>
+    <BreakdownTooltip
+      title={title}
+      when={when}
+      unit={unit}
+      reasons={isNa ? measure.reasons : []}
+      className={className}
+      trigger={
+        measure.value !== null ? (
+          <span className={cn("font-medium tabular-nums decoration-muted-foreground/60", UNDERLINE)}>{format(measure.value)}</span>
+        ) : (
+          <>
+            <span className={cn("font-medium text-amber-700 dark:text-amber-400", UNDERLINE)}>NA</span>
+            {known !== undefined && <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{known}</span>}
+          </>
+        )
+      }
+    >
+      {children}
+    </BreakdownTooltip>
   );
 }
 
 function ClassCard({
   title,
   unit,
+  tableNote,
   color,
   e,
+  uses,
+  on,
   children,
 }: {
   title: string;
   unit: string;
+  /** Equivalence table in use, if there is a choice. */
+  tableNote?: string;
   color: string;
   e: ClassExposure;
+  uses: Use[];
+  /** The selected date, as text. */
+  on: string;
   children?: React.ReactNode;
 }) {
   const d = e.documented;
-  const stats: { label: string; measure: Measure; known: number | null }[] = [
-    { label: "Cumulative prescribed", measure: e.cumulativePrescribed, known: d.prescribed },
-    { label: "Cumulative taken", measure: e.cumulativeTaken, known: d.taken },
-    { label: "Days taken", measure: e.days, known: d.days || null },
-    { label: "Prescribed that day", measure: e.prescribedOnDay, known: d.prescribedOnDay },
-    { label: "Taken that day", measure: e.takenOnDay, known: d.takenOnDay },
-  ];
-  const reasons: Reason[] = [...stats.map((s) => s.measure), e.history].flatMap((x) => x.reasons);
+  const { cumulative, onDay } = e.contributions;
+  const doses = [
+    { label: "Cumulative prescribed", measure: e.cumulativePrescribed, known: d.prescribed, kind: "prescribed", from: cumulative },
+    { label: "Cumulative taken", measure: e.cumulativeTaken, known: d.taken, kind: "taken", from: cumulative },
+    { label: "Prescribed that day", measure: e.prescribedOnDay, known: d.prescribedOnDay, kind: "prescribed", from: onDay },
+    { label: "Taken that day", measure: e.takenOnDay, known: d.takenOnDay, kind: "taken", from: onDay },
+  ] as const;
+  const reasons = [...doses.map((s) => s.measure), e.days, e.history].flatMap((x): Reason[] => x.reasons);
   const texts = reasonTexts(reasons);
+  // The reasons of an NA already name these records.
+  const blocking = new Set(e.history.reasons.map((r) => r.med));
+  const listed = uses.filter((u) => !blocking.has(u.med));
+
+  const dose = (s: (typeof doses)[number]) => (
+    <Stat key={s.label} label={s.label}>
+      <Value
+        title={s.label}
+        when={s.from === cumulative ? `up to ${on}` : on}
+        unit={tableNote ? `${unit}, ${tableNote}` : unit}
+        measure={s.measure}
+        format={fmt}
+        known={s.known === null ? "none known" : `${fmt(s.known)} known`}
+      >
+        {s.from.length > 0 && (
+          <DoseBreakdown contributions={s.from} kind={s.kind} cumulative={s.from === cumulative} measure={s.measure} known={s.known} />
+        )}
+      </Value>
+    </Stat>
+  );
 
   return (
     <div className="@container px-3 py-2">
@@ -202,20 +276,18 @@ function ClassCard({
       </div>
       {/* 2 columns in a narrow card, so a known value never wraps (and changes the height). */}
       <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 @md:grid-cols-3">
-        {stats.map((s) => (
-          <div key={s.label}>
-            <dt className="text-[11px] text-muted-foreground">{s.label}</dt>
-            <dd className="text-base leading-tight">
-              <Value measure={s.measure} format={fmt} known={s.known === null ? "none known" : `${fmt(s.known)} known`} />
-            </dd>
-          </div>
-        ))}
-        <div>
-          <dt className="text-[11px] text-muted-foreground">History</dt>
-          <dd className="text-base leading-tight">
-            <Value measure={e.history} format={(v) => v} known={d.used ? "prior use known" : "none known"} />
-          </dd>
-        </div>
+        {doses.slice(0, 2).map(dose)}
+        <Stat label="Days taken">
+          <Value title="Days taken" when={`up to ${on}`} measure={e.days} format={fmt} known={d.days ? `${fmt(d.days)} known` : "none known"}>
+            {cumulative.length > 0 && <DaysBreakdown contributions={cumulative} measure={e.days} known={d.days} />}
+          </Value>
+        </Stat>
+        {doses.slice(2).map(dose)}
+        <Stat label="History">
+          <Value title="History" when={on} measure={e.history} format={(v) => v} known={d.used ? "prior use known" : "none known"}>
+            {listed.length > 0 && <UseList uses={listed} />}
+          </Value>
+        </Stat>
       </dl>
       {/* Fixed height: the page must not jump while the slider is dragged. */}
       <div className="mt-2 h-4 text-[11px] leading-4 text-muted-foreground">
@@ -226,6 +298,15 @@ function ClassCard({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function Stat({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-[11px] text-muted-foreground">{label}</dt>
+      <dd className="text-base leading-tight">{children}</dd>
     </div>
   );
 }

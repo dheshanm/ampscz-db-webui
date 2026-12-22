@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventShortLabel } from "@/lib/events";
-import { humanize } from "@/lib/format";
+import { fmtNum, humanize } from "@/lib/format";
 import { type AgeReference, type DoseTable, exposureCurve, isInconclusive, measuresAt, prepareMeds } from "@/lib/medication-exposure";
 import {
   affectsDoseMeasures,
@@ -42,7 +42,7 @@ import { cn } from "@/lib/utils";
 import { DateSlider } from "./date-slider";
 import { ExposureCurve } from "./exposure-curve";
 import { ExposurePanel, type Jump } from "./exposure-panel";
-import { barFill, countGaps, FieldCell, type Fill, FILLS, GapSummary, isUnknownMed, MissingChip } from "./gaps";
+import { barFill, countGaps, FieldCell, type Fill, FILLS, GapSummary, isUnknownMed, MissingChip, TOOLTIP_WARN } from "./gaps";
 import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
 
 const LABEL_W = "24rem";
@@ -459,9 +459,6 @@ function AxisRow({ label, children, muted, tall }: { label: string; children: Re
 
 /* ------------------------------------------------------------------ rows */
 
-/** Unit doses can be small (0.125 mg): don't round them to 2 decimals. */
-const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(4).replace(/\.?0+$/, ""));
-
 function medUseLabel(r: TimelineRow, useLabels: Record<string, string>): string | null {
   if (fieldStates(r.med).use === "missing") return null;
   return r.med.use === 1 ? "daily" : r.med.use === 2 ? "intermittent" : (useLabels[String(r.med.use)] ?? String(r.med.use));
@@ -553,8 +550,6 @@ function details(r: TimelineRow, consent: string | null, useLabels: Record<strin
 
 /** Fields the dose measures are computed from. */
 const MEASURE_FIELDS = new Set(["Dose", "Dose per intake", "Frequency", "Compliance", "Start", "End", "Ongoing as of"]);
-/** The tooltip is dark in light mode and light in dark mode. */
-const TOOLTIP_WARN = "font-medium text-amber-300 dark:text-amber-700";
 
 function Row({
   row: r,

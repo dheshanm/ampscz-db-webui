@@ -129,10 +129,42 @@ export interface DocumentedPart {
   used: boolean;
 }
 
+/**
+ * What one record adds to a dose measure. The contributions add up to the
+ * measure, or to its documented part when it is NA.
+ */
+export interface Contribution {
+  med: MedRow;
+  /** Dates counted, inclusive. null = undated, only the duration is known. */
+  period: Window | null;
+  /** Days taken in that period. */
+  span: number;
+  /** Days of the span on which the record supplies the dose; a later record of the same drug supplies the others. */
+  days: number;
+  /** Average mg of the drug per day. */
+  mgPerDay: number | null;
+  /** mg of the drug -> equivalent mg. */
+  factor: number | null;
+  /** Percent. Always 100 for intermittent use, see effectiveDailyDose. */
+  compliance: number | null;
+  /** Equivalent mg over the days supplied. null = unknown, see the causes. */
+  prescribed: number | null;
+  taken: number | null;
+  prescribedCause: Cause | null;
+  takenCause: Cause | null;
+}
+
 export interface ClassExposure extends DoseMeasures {
   days: Measure;
   history: Measure<History>;
   documented: DocumentedPart;
+  contributions: { cumulative: Contribution[]; onDay: Contribution[] };
+}
+
+/** A record known to have started. */
+export interface Use {
+  med: MedRow;
+  state: RecordState;
 }
 
 export interface AgeReference {
@@ -144,6 +176,8 @@ export interface ExposureMeasures {
   /** A 777 / 888 record covers the date. */
   inconclusive: boolean;
   current: Record<ClassPrefix, Measure<0 | 1>>;
+  /** Records started on or before the date, in start order (unknown starts first). */
+  uses: Record<ClassPrefix, Use[]>;
   ap: Record<DoseTable, ClassExposure>;
   bzd: ClassExposure;
   everPsychotropic: Measure<0 | 1>;
@@ -333,17 +367,38 @@ function classHistory(states: StatedRec[], current: Measure<0 | 1>, before: Rec[
   return reasons.length > 0 ? na(reasons) : known("never");
 }
 
-/**
- * Exposure of one class on known days only: see DocumentedPart.
- * `onDay`: the records that supply the dose on the day itself.
- */
-function documentedPart(
+function contribution(
+  { med }: Rec,
+  interval: [number, number] | null,
+  span: number,
+  days: number,
+  cls: ExposureClass,
+  table: DoseTable,
+): Contribution {
+  const { mg, compliance } = effectiveDailyDose(med);
+  const dose = dailyDose(med, cls, table);
+  return {
+    med,
+    period: interval && { start: dayToDate(interval[0]), end: dayToDate(interval[1]) },
+    span,
+    days,
+    mgPerDay: mg,
+    factor: doseFactor(med, cls, table),
+    compliance,
+    prescribed: dose.prescribed === null ? null : dose.prescribed * days,
+    taken: dose.taken === null ? null : dose.taken * days,
+    prescribedCause: dose.prescribedCause,
+    takenCause: dose.takenCause,
+  };
+}
+
+/** Exposure of one class on known days only, per record: see DocumentedPart. */
+function knownUse(
   states: StatedRec[],
-  onDay: Rec[],
   cls: ExposureClass,
   day: number,
   table: DoseTable,
-): DocumentedPart {
+): { days: number; contributions: Contribution[] } {
   const dated: DatedRec[] = [];
   const undated: { rec: Rec; days: number }[] = [];
   for (const { rec, state } of states) {
@@ -356,32 +411,23 @@ function documentedPart(
       dated.push({ rec, interval: [rec.start, end] });
     }
   }
-  const out: DocumentedPart = {
-    days: unionDays(dated.map((d) => d.interval)),
-    prescribed: null,
-    taken: null,
-    prescribedOnDay: null,
-    takenOnDay: null,
-    used: states.some((s) => s.state.started === true),
+  const supplied = suppliedDays(dated);
+  return {
+    days: unionDays(dated.map((d) => d.interval)) + undated.reduce((sum, u) => sum + u.days, 0),
+    contributions: [
+      ...dated.map(({ rec, interval }) =>
+        contribution(rec, interval, interval[1] - interval[0] + 1, supplied.get(rec) ?? 0, cls, table),
+      ),
+      ...undated.map(({ rec, days }) => contribution(rec, null, days, days, cls, table)),
+    ],
   };
-  const plus = (sum: number | null, daily: number | null, days: number) =>
-    daily === null ? sum : (sum ?? 0) + daily * days;
-  const add = (rec: Rec, days: number) => {
-    const dose = dailyDose(rec.med, cls, table);
-    out.prescribed = plus(out.prescribed, dose.prescribed, days);
-    out.taken = plus(out.taken, dose.taken, days);
-  };
-  for (const [rec, days] of suppliedDays(dated)) add(rec, days);
-  for (const { rec, days } of undated) {
-    out.days += days;
-    add(rec, days);
-  }
-  for (const rec of onDay) {
-    const dose = dailyDose(rec.med, cls, table);
-    out.prescribedOnDay = plus(out.prescribedOnDay, dose.prescribed, 1);
-    out.takenOnDay = plus(out.takenOnDay, dose.taken, 1);
-  }
-  return out;
+}
+
+/** Sum of the known doses. null: there is none. */
+function knownSum(contributions: Contribution[], kind: "prescribed" | "taken"): number | null {
+  // A dated record that supplies no day is fully replaced: it must not turn "none known" into 0.
+  const values = contributions.flatMap((c) => (c[kind] === null || (c.days === 0 && c.span > 0) ? [] : [c[kind]]));
+  return values.length > 0 ? values.reduce((a, b) => a + b, 0) : null;
 }
 
 function classExposure(
@@ -433,6 +479,11 @@ function classExposure(
     return reasons.length > 0 ? na(reasons) : known(sum);
   };
 
+  const knownPart = knownUse(states, cls, day, table);
+  const contributions = {
+    cumulative: knownPart.contributions,
+    onDay: onDay.map(([rec, n]) => contribution(rec, [day, day], n, n, cls, table)),
+  };
   return {
     cumulativePrescribed: total(supplies, "prescribed", dayReasons),
     cumulativeTaken: total(supplies, "taken", dayReasons),
@@ -440,7 +491,15 @@ function classExposure(
     takenOnDay: current.value === 0 ? known(0) : total(onDay, "taken", onDayReasons),
     days,
     history: classHistory(states, current, before),
-    documented: documentedPart(states, [...activeByDrug.values()], cls, day, table),
+    documented: {
+      days: knownPart.days,
+      prescribed: knownSum(contributions.cumulative, "prescribed"),
+      taken: knownSum(contributions.cumulative, "taken"),
+      prescribedOnDay: knownSum(contributions.onDay, "prescribed"),
+      takenOnDay: knownSum(contributions.onDay, "taken"),
+      used: started.length > 0,
+    },
+    contributions,
   };
 }
 
@@ -494,11 +553,46 @@ export function measuresAt(
   return {
     inconclusive: covering.length > 0,
     current,
+    uses: perClass((k) =>
+      states[k].filter((s) => s.state.started === true).map(({ rec, state }): Use => ({ med: rec.med, state })),
+    ),
     ap: { standard: exposure("ap", "standard"), leucht: exposure("ap", "leucht") },
     bzd: exposure("bzd", "standard"),
     everPsychotropic: ever,
     ageFirstPsychotropic: ageFirst,
   };
+}
+
+/* ------------------------------------------------------------------ breakdown */
+
+export interface DrugGroup {
+  medId: number;
+  /** In start order. */
+  records: Contribution[];
+  days: number;
+  /** Known equivalent mg, or days. null = no record has a known dose. */
+  amount: number | null;
+}
+
+/** Contributions per drug (med_id, like the superseding rule): largest first, unknown amounts last. */
+export function groupByDrug(contributions: Contribution[], kind: "prescribed" | "taken" | "days"): DrugGroup[] {
+  return [...new Set(contributions.map((c) => c.med.medId))]
+    .map((medId) => {
+      const records = contributions.filter((c) => c.med.medId === medId);
+      const days = records.reduce((sum, c) => sum + c.days, 0);
+      return { medId, records, days, amount: kind === "days" ? days : knownSum(records, kind) };
+    })
+    .sort((a, b) => (b.amount ?? -1) - (a.amount ?? -1));
+}
+
+/** The dated records with the earliest start, of any class. */
+export function firstUses(uses: ExposureMeasures["uses"]): Use[] {
+  const dated = CLASS_KEYS.flatMap((k) => uses[k]).flatMap((use) => {
+    const start = cleanMedDate(use.med.start).date;
+    return start ? [{ use, start }] : [];
+  });
+  const first = dated.reduce<string | null>((min, d) => (min === null || d.start < min ? d.start : min), null);
+  return dated.filter((d) => d.start === first).map((d) => d.use);
 }
 
 /* ------------------------------------------------------------------ curve */
@@ -569,11 +663,16 @@ const CAUSE_TEXT: Record<Cause, (m: MedRow) => string> = {
   ageUnknown: () => "age not available",
 };
 
+export const causeText = (cause: Cause, med: MedRow | null) => CAUSE_TEXT[cause](med ?? ({} as MedRow));
+
+/** First of the names in "quetiapine/Seroquel". */
+export const drugName = (med: MedRow) => med.medName.split("/")[0].trim();
+
 /** "quetiapine: compliance missing", without repeats. */
 export function reasonTexts(reasons: Reason[]): string[] {
   const texts = reasons.map(({ cause, med }) => {
-    const text = CAUSE_TEXT[cause](med ?? ({} as MedRow));
-    return med && cause !== "inconclusive" ? `${med.medName.split("/")[0].trim()}: ${text}` : text;
+    const text = causeText(cause, med);
+    return med && cause !== "inconclusive" ? `${drugName(med)}: ${text}` : text;
   });
   return [...new Set(texts)];
 }

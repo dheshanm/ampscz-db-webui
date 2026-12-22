@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { exposureCurve, isInconclusive, measuresAt, prepareMeds, reasonTexts, recordState } from "../medication-exposure";
+import {
+  type Contribution,
+  exposureCurve,
+  firstUses,
+  groupByDrug,
+  isInconclusive,
+  measuresAt,
+  prepareMeds,
+  reasonTexts,
+  recordState,
+} from "../medication-exposure";
 import { addDays, clampDate, dateAtPct, type MedRow, positionPct } from "../medications";
 
 const PAST = "past_pharmaceutical_treatment";
@@ -210,6 +220,111 @@ describe("missing data", () => {
     expect(ap([undated], "2023-12-31", "2024-01-01").documented.days).toBe(0);
     expect(ap([undated], "2024-01-01", "2024-01-01").cumulativePrescribed.value).toBe(300);
     expect(ap([undated], "2023-12-31", null).cumulativePrescribed.value).toBe(300);
+  });
+});
+
+describe("contributions", () => {
+  const risperidone = { medId: 300, medName: "risperidone/Risperdal", dosage: 2 };
+  /** null = no known amount. */
+  const sum = (cs: Contribution[], kind: "prescribed" | "taken") => {
+    const known = cs.flatMap((c) => (c[kind] === null ? [] : [c[kind]]));
+    return known.length > 0 ? known.reduce((a, b) => a + b, 0) : null;
+  };
+
+  it("adds up to the value shown, or to its known part when it is NA, on every day", () => {
+    const meds = [
+      med({ start: "2023-12-01", end: "2024-01-20" }),
+      med({ medIdx: 2, dosage: 25, start: "2024-01-05", end: "2024-01-08" }),
+      med({ medIdx: 3, ...risperidone, start: "2024-01-07", end: "2024-02-02", compliance: null }),
+      med({ medIdx: 4, sourceForm: PAST, start: null, end: null, durationDays: 12 }),
+      med({ medIdx: 5, medId: 201, medName: "olanzapine", use: 2, frequencyPerMonth: 7, start: "2024-01-10", end: "2024-02-15", stopped: false }),
+      med({ medIdx: 6, medId: 235, medName: "quetiapine", dosage: null, start: "2024-01-25", end: "2024-01-30" }),
+    ];
+    const seen = { value: 0, na: 0 };
+    for (let d = "2023-11-28"; d <= "2024-03-01"; d = addDays(d, 1)) {
+      const m = at(meds, d, "2023-12-28");
+      for (const e of [m.ap.standard, m.ap.leucht]) {
+        const { cumulative, onDay } = e.contributions;
+        const doc = e.documented;
+        for (const [measure, known, cs, kind] of [
+          [e.cumulativePrescribed, doc.prescribed, cumulative, "prescribed"],
+          [e.cumulativeTaken, doc.taken, cumulative, "taken"],
+          [e.prescribedOnDay, doc.prescribedOnDay, onDay, "prescribed"],
+          [e.takenOnDay, doc.takenOnDay, onDay, "taken"],
+        ] as const) {
+          const total = sum(cs, kind);
+          if (measure.value !== null) {
+            seen.value++;
+            expect(total ?? 0).toBeCloseTo(measure.value, 6);
+          } else {
+            seen.na++;
+            if (known === null) expect(total).toBeNull();
+            else expect(total).toBeCloseTo(known, 6);
+          }
+          const groups = groupByDrug(cs, kind);
+          expect(groups.reduce((a, g) => a + (g.amount ?? 0), 0)).toBeCloseTo(total ?? 0, 6);
+        }
+      }
+    }
+    expect(seen.value).toBeGreaterThan(50);
+    expect(seen.na).toBeGreaterThan(50);
+  });
+
+  it("splits a dose change of one drug into its records", () => {
+    const e = ap([med(), med({ medIdx: 2, dosage: 20, start: "2024-01-04", end: "2024-01-05" })], "2024-01-10");
+    const groups = groupByDrug(e.contributions.cumulative, "prescribed");
+    expect(groups).toMatchObject([{ medId: 122, days: 10, amount: 120 }]);
+    expect(groups[0].records).toMatchObject([
+      { span: 10, days: 8, prescribed: 80, taken: 40, period: { start: "2024-01-01", end: "2024-01-10" } },
+      { span: 2, days: 2, prescribed: 40, taken: 20, period: { start: "2024-01-04", end: "2024-01-05" } },
+    ]);
+  });
+
+  it("lists a fully replaced record with 0 days, without making an unknown amount 0", () => {
+    const e = ap([med(), med({ medIdx: 2, dosage: null })], "2024-01-10");
+    expect(e.contributions.cumulative.map((c) => c.days)).toEqual([0, 10]);
+    expect(e.documented.prescribed).toBeNull();
+    expect(groupByDrug(e.contributions.cumulative, "prescribed")[0].amount).toBeNull();
+  });
+
+  it("sorts drugs by amount, unknown last; their days can exceed the days taken", () => {
+    const meds = [med({ dosage: null }), med({ medIdx: 2, ...risperidone }), med({ medIdx: 3, medId: 220, medName: "fluphenazine", dosage: 5 })];
+    const e = ap(meds, "2024-01-10");
+    expect(groupByDrug(e.contributions.cumulative, "prescribed").map((g) => g.medId)).toEqual([220, 300, 122]);
+    expect(groupByDrug(e.contributions.cumulative, "days").map((g) => g.amount)).toEqual([10, 10, 10]);
+    expect(e.days.value).toBe(10);
+  });
+
+  it("names what is missing", () => {
+    const of = (over: Partial<MedRow>) => ap([med(over)], "2024-01-05").contributions.cumulative[0];
+    expect(of({ dosage: null })).toMatchObject({ prescribed: null, prescribedCause: "missingDose", days: 5 });
+    expect(of({ compliance: null })).toMatchObject({ prescribed: 50, prescribedCause: null, taken: null, takenCause: "missingCompliance" });
+    expect(of({ medId: 75 })).toMatchObject({ factor: null, prescribedCause: "noEquivalent" });
+  });
+
+  it("gives the average daily dose of intermittent use", () => {
+    const [c] = ap([med({ use: 2, frequencyPerMonth: 3.04375, compliance: null })], "2024-01-10").contributions.cumulative;
+    expect(c.mgPerDay).toBeCloseTo(1, 9);
+    expect(c.taken).toBeCloseTo(10, 9);
+  });
+});
+
+describe("uses", () => {
+  it("lists the started records, and the first ones across classes", () => {
+    const meds = [
+      med({ start: "2023-01-01", end: "2023-02-01" }),
+      med({ medIdx: 2, medClass: "STIMULANT", medName: "x", start: "2023-01-01", end: "2024-03-01" }),
+      med({ medIdx: 3, sourceForm: PAST, start: null, end: null, durationDays: 30 }),
+      med({ medIdx: 4, start: "2025-01-01", end: "2025-02-01" }),
+    ];
+    const { uses } = at(meds, "2024-01-05");
+    expect(uses.ap.map((u) => [u.med.medIdx, u.state.active, u.state.days])).toEqual([
+      [3, false, 30],
+      [1, false, 32],
+    ]);
+    expect(uses.stim.map((u) => u.state.active)).toEqual([true]);
+    expect(firstUses(uses).map((u) => u.med.medIdx)).toEqual([1, 2]);
+    expect(firstUses(at([], "2024-01-05").uses)).toEqual([]);
   });
 });
 

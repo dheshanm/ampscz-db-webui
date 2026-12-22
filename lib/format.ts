@@ -47,6 +47,9 @@ export function cleanLabel(label: string | null | undefined): string {
   return label.replace(/&(nbsp|amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e] ?? e).trim();
 }
 
+/** Doses and the like. They can be small (0.125 mg): up to 4 decimals. */
+export const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(4).replace(/\.?0+$/, ""));
+
 export function isNumeric(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
