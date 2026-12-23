@@ -1,8 +1,7 @@
 "use client";
 
 import { ChevronsUpDown } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { type FilterOption, FilterSelect } from "@/components/subject/subject-filters";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +15,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useExploreParams } from "./use-explore-params";
 
 interface FieldHit {
   name: string;
@@ -30,31 +30,23 @@ export function ExploreControls({
   networks,
   sites,
   supportsTrajectory,
+  numeric,
 }: {
   events: FilterOption[];
   networks: FilterOption[];
   sites: FilterOption[];
   supportsTrajectory: boolean;
+  /** Neither choices nor dates: sentinel codes only matter for numbers. */
+  numeric: boolean;
 }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const sp = useSearchParams();
-  const [pending, startTransition] = useTransition();
-  const mode = sp.get("mode") === "trajectory" ? "trajectory" : "distribution";
-
-  const update = (changes: Record<string, string | null>) => {
-    const next = new URLSearchParams(sp.toString());
-    for (const [k, v] of Object.entries(changes)) {
-      if (v) next.set(k, v);
-      else next.delete(k);
-    }
-    startTransition(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
-  };
+  const { sp, pending, update } = useExploreParams();
+  const mode = sp.get("mode") === "trajectory" && supportsTrajectory ? "trajectory" : "distribution";
 
   const network = sp.get("network") ?? "";
+  const split = sp.get("split") ?? "";
   return (
     <div className="flex flex-wrap items-center gap-2" data-pending={pending || undefined}>
-      <FieldPicker value={sp.get("field") ?? ""} onChange={(f) => update({ field: f, event: null })} />
+      <FieldPicker value={sp.get("field") ?? ""} onChange={(f) => update({ field: f, form: null, event: null })} />
       {sp.get("field") && (
         <>
           <ToggleGroup
@@ -102,18 +94,29 @@ export function ExploreControls({
             className="w-40"
           />
           {mode === "distribution" ? (
-            <FilterSelect
-              placeholder="No split"
-              value={sp.get("split") ?? ""}
-              options={[
-                { value: "cohort", label: "Split by cohort" },
-                { value: "network", label: "Split by network" },
-                { value: "site", label: "Split by site" },
-                { value: "event", label: "Split by timepoint" },
-              ]}
-              onChange={(v) => update({ split: v })}
-              className="w-44"
-            />
+            <>
+              <FilterSelect
+                placeholder="No color"
+                value={split}
+                options={[
+                  { value: "event", label: "Color by visit" },
+                  { value: "cohort", label: "Color by cohort" },
+                  { value: "network", label: "Color by network" },
+                  { value: "site", label: "Color by site" },
+                  { value: "variable", label: "Color by variable…" },
+                ]}
+                onChange={(v) => update({ split: v, by: null, focus: null })}
+                className="w-44"
+              />
+              {split === "variable" && (
+                <FieldPicker
+                  value={sp.get("by") ?? ""}
+                  onChange={(f) => update({ by: f, focus: null })}
+                  placeholder="Variable to color by…"
+                  forColor
+                />
+              )}
+            </>
           ) : (
             <FilterSelect
               placeholder="One median"
@@ -123,13 +126,15 @@ export function ExploreControls({
               className="w-44"
             />
           )}
-          <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <Switch
-              checked={sp.get("sentinels") === "keep"}
-              onCheckedChange={(v) => update({ sentinels: v ? "keep" : null })}
-            />
-            Include sentinel codes
-          </label>
+          {numeric && (
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <Switch
+                checked={sp.get("sentinels") === "keep"}
+                onCheckedChange={(v) => update({ sentinels: v ? "keep" : null })}
+              />
+              Include sentinel codes
+            </label>
+          )}
         </>
       )}
       {pending && <span className="text-xs text-muted-foreground">Loading…</span>}
@@ -137,7 +142,18 @@ export function ExploreControls({
   );
 }
 
-function FieldPicker({ value, onChange }: { value: string; onChange: (field: string) => void }) {
+function FieldPicker({
+  value,
+  onChange,
+  placeholder = "Choose a variable…",
+  forColor = false,
+}: {
+  value: string;
+  onChange: (field: string) => void;
+  placeholder?: string;
+  /** Only variables that charts can be colored by. */
+  forColor?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<FieldHit[]>([]);
@@ -147,7 +163,7 @@ function FieldPicker({ value, onChange }: { value: string; onChange: (field: str
     const ctrl = new AbortController();
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: ctrl.signal });
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}${forColor ? "&for=color" : ""}`, { signal: ctrl.signal });
         if (res.ok) setHits((await res.json()).fields);
       } catch {
         /* aborted */
@@ -157,7 +173,7 @@ function FieldPicker({ value, onChange }: { value: string; onChange: (field: str
       clearTimeout(t);
       ctrl.abort();
     };
-  }, [q]);
+  }, [q, forColor]);
 
   const shown = q.trim().length < 2 ? [] : hits;
 
@@ -165,7 +181,7 @@ function FieldPicker({ value, onChange }: { value: string; onChange: (field: str
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="outline" className="w-72 justify-between font-mono text-sm">
-          <span className="truncate">{value || "Choose a variable…"}</span>
+          <span className="truncate">{value || placeholder}</span>
           <ChevronsUpDown className="opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -173,7 +189,7 @@ function FieldPicker({ value, onChange }: { value: string; onChange: (field: str
         <Command shouldFilter={false}>
           <CommandInput placeholder="Variable name or label…" value={q} onValueChange={setQ} />
           <CommandList>
-            <CommandEmpty>{q.length < 2 ? "Type at least 2 characters" : "No variables"}</CommandEmpty>
+            <CommandEmpty>{q.length < 2 ? "Type at least 2 characters" : forColor ? "No choice or number variables" : "No variables"}</CommandEmpty>
             {shown.length > 0 && (
               <CommandGroup>
                 {shown.map((f) => (

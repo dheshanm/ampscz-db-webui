@@ -1,4 +1,5 @@
 import { type ReactNode, Suspense } from "react";
+import { SkeletonSwitch } from "@/components/explore/skeleton-switch";
 import { SubjectId } from "@/components/subject/subject-id";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -360,10 +361,51 @@ export function OverviewSkeleton() {
 }
 
 export function ExploreSkeleton() {
-  return (
+  const chart = (
     <Loading className="space-y-4">
       <Controls widths={["w-72", "w-48", "w-32", "w-36", "w-40"]} />
       <Chart />
+    </Loading>
+  );
+  return (
+    <Suspense fallback={chart}>
+      <SkeletonSwitch chart={chart} start={<ExploreStartSkeleton />} />
+    </Suspense>
+  );
+}
+
+function ExploreStartSkeleton() {
+  return (
+    <Loading className="space-y-4">
+      <Controls widths={["w-72"]} />
+      <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <div className="space-y-2">
+          <h2 className="text-sm font-medium">Forms</h2>
+          <Skeleton className="h-8" />
+          <div className="space-y-3 rounded-lg border p-3">
+            {range(14).map((i) => (
+              <Skeleton key={i} className="h-4" style={widthOf(i)} />
+            ))}
+          </div>
+        </div>
+        <div className="grid content-start gap-3 sm:grid-cols-2">
+          {range(4).map((i) => (
+            <Skeleton key={i} className="h-18 rounded-lg" />
+          ))}
+        </div>
+      </div>
+    </Loading>
+  );
+}
+
+/** The list of records behind a bar. */
+export function RecordsSkeleton() {
+  return (
+    <Loading className="space-y-2 p-3">
+      <Skeleton className="h-5 w-56" />
+      {range(6).map((i) => (
+        <Skeleton key={i} className="h-4" style={widthOf(i)} />
+      ))}
     </Loading>
   );
 }

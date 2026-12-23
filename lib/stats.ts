@@ -23,6 +23,12 @@ export function median(values: number[]): number {
   return quantileSorted([...values].sort((a, b) => a - b), 0.5);
 }
 
+/** Several quantiles, sorting only once. */
+export function quantiles(values: number[], ps: number[]): number[] {
+  const sorted = [...values].sort((a, b) => a - b);
+  return ps.map((p) => quantileSorted(sorted, p));
+}
+
 export function summarize(values: number[]): Summary | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -48,8 +54,9 @@ export interface Bin {
 }
 
 /**
- * Histogram bins. Integer data with few distinct values (typical rating scales)
- * gets one bin per value; anything else gets ~sqrt(n) equal-width bins (≤ 40).
+ * Histogram bins (≤ 40). Integers get one bin per value, or per 2, 3, … values
+ * for a wide range: with fractional widths, some bars would cover more values
+ * than others. Anything else gets ~sqrt(n) equal-width bins.
  */
 export function makeBins(values: number[]): Bin[] {
   if (values.length === 0) return [];
@@ -60,9 +67,11 @@ export function makeBins(values: number[]): Bin[] {
     if (v > max) max = v;
   }
   const allInts = values.every(Number.isInteger);
-  if (allInts && max - min <= 40) {
+  if (allInts) {
+    const width = max - min <= 40 ? 1 : Math.ceil((max - min + 1) / 40);
     const bins: Bin[] = [];
-    for (let v = min; v <= max; v++) bins.push({ x0: v, x1: v + 1, label: String(v) });
+    for (let v = min; v <= max; v += width)
+      bins.push({ x0: v, x1: v + width, label: width === 1 ? String(v) : `${v}–${v + width - 1}` });
     return bins;
   }
   if (min === max) return [{ x0: min, x1: min + 1, label: fmt(min) }];

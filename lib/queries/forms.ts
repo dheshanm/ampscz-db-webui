@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql } from "kysely";
 import { cacheLife } from "next/cache";
+import { checkboxFieldName } from "../choices";
 import { db } from "../db";
 import { compareEvents } from "../events";
 
@@ -119,4 +120,24 @@ export async function getFormEventCounts(form: string): Promise<{ event: string;
   return rows
     .map((r) => ({ event: r.event_name, n: r.n }))
     .sort((a, b) => compareEvents(a.event, b.event));
+}
+
+/** Records with a value, per variable of a form (~0.6 s for the largest). Empty values are never stored. */
+export async function getFormVariableCounts(form: string): Promise<Record<string, number>> {
+  "use cache";
+  cacheLife("hours");
+
+  const { rows } = await sql<{ key: string; n: number }>`
+    select key, count(*)::int as n
+    from forms.forms, jsonb_object_keys(form_data) as key
+    where form_name = ${form}
+    group by key`.execute(db);
+
+  const counts: Record<string, number> = {};
+  // A checkbox has a column per option, all present in the same records.
+  for (const r of rows) {
+    const name = checkboxFieldName(r.key);
+    counts[name] = Math.max(counts[name] ?? 0, r.n);
+  }
+  return counts;
 }

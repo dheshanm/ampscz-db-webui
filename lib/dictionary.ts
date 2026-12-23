@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cacheLife } from "next/cache";
-import { parseChoices } from "./choices";
+import { isChoiceType, parseChoices } from "./choices";
 import type { FieldDef } from "./display";
 import { db } from "./db";
 import { cleanLabel } from "./format";
@@ -115,8 +115,18 @@ export interface FieldHit {
   label: string;
 }
 
-/** Search variables by name or label (for Cmd+K and the Explore picker). */
-export async function searchFields(query: string, limit = 20): Promise<FieldHit[]> {
+/** Whether charts can be colored by a variable: one answer per record, and few answers or a number. */
+export function canColorBy(f: Pick<Field, "type" | "validation">): boolean {
+  if (f.type === "text") return f.validation === "number" || f.validation === "integer";
+  return f.type === "calc" || (isChoiceType(f.type) && f.type !== "checkbox");
+}
+
+/** Search variables by name or label (for Cmd+K and the Explore pickers). */
+export async function searchFields(
+  query: string,
+  limit = 20,
+  accept: (f: Field) => boolean = () => true,
+): Promise<FieldHit[]> {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const { fields } = await getDictionary();
@@ -124,7 +134,7 @@ export async function searchFields(query: string, limit = 20): Promise<FieldHit[
   const prefix: FieldHit[] = [];
   const contains: FieldHit[] = [];
   for (const f of fields) {
-    if (f.type === "descriptive") continue;
+    if (f.type === "descriptive" || !accept(f)) continue;
     const name = f.name.toLowerCase();
     const hit = { name: f.name, form: f.form, type: f.type, label: f.label.slice(0, 140) };
     if (name === q) exact.push(hit);

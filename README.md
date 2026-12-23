@@ -20,7 +20,13 @@ A read-only, REDCap-style viewer for the forms data that
   - **Intermittent use** (PRN, depot, `med_use = 2`): the recorded dose is per intake, so the measures use the average daily dose, dose × frequency per month ÷ 30.4375, for prescribed and taken alike (the frequency counts doses taken; compliance isn't asked). Without a frequency they are NA. *Days taken* still counts the whole period of use, not the days with an intake.
   - Undated past medications count in full from consent on, and make the totals NA before it. (The pipeline counts them at any date, but only evaluates the screening and baseline visits.)
   - The visit buttons use the estimated visit dates, which can differ from the PSYCHS interview dates used in `medication_derived`.
-- **Explore**: distribution of any variable (split by cohort, network, site or timepoint) and trajectories across timepoints.
+- **Explore**: chart one variable across subjects. Start from a question, a form's list of variables, or the search. All settings are in the URL, so any view can be shared.
+  - **Dates** are histograms by week, month, quarter or year, or in **study days** (consent = day 1, as in Medications) with the median and quartiles per group. The bin size is automatic unless chosen, and widened when it would give more than 240 bars.
+  - **Color** by visit (CHR and HC together), cohort, network, site, or another variable. Visits have an order, so their colors run from light to dark; unscheduled ones (conversion, floating forms) are gray. More than 8 visits or sites are shown as a grid. Click a legend entry to make a group stand out.
+  - **Color by variable** uses the value at the same visit, or else the subject's only value if it was recorded once (sex assigned at birth). Anything else is "Not recorded". It works for single-choice variables and numbers (in four ranges).
+  - **Records**: click a bar or cell to list what it counts. Each record links to the variable in its form.
+  - **Coverage**: how many of the form's records have the variable, per network. Some variables exist in only one: `chrsofas_entry_date_fu` is never recorded in PRESCIENT, `chrsofas_interview_date_fu` is recorded in both.
+  - **Trajectories** of numeric variables across timepoints.
 - **Fast navigation**: `⌘K` jumps to a subject, form or variable (on a form page also to the variable in that record). `[` / `]` move between timepoints, `j` / `k` between subjects (within the current site/network/cohort filter), `g` opens the grid and `l` the longitudinal view.
 
 ## Setup
@@ -84,9 +90,11 @@ Loading states:
 | Status can exist without imported form data (shown as `∅`) | record grid, form sidebar |
 | Fields are ordered by `field_order` (row position in the REDCap metadata export, written by the import). Physical `ctid` order isn't insertion order in Postgres | `lib/dictionary.ts` |
 | Branching logic: `[var]`, `[event][var]`, checkbox `[var(code)]`, `= <> != < > <= >=`, `and`/`or`, `datediff`, `if`, arithmetic. Missing = blank; `<`/`>` on blank is false; unparseable logic is shown as "not evaluable" instead of guessed | `lib/branching.ts` |
-| Numeric sentinels (`-3`, `-9`, `-99`, `999` = calc couldn't compute) are excluded from numeric charts by default, with excluded counts shown and a toggle to include them | `lib/queries/explore.ts` |
+| Numeric sentinels (`-3`, `-9`, `-99`, `999` = calc couldn't compute) are excluded from numeric charts by default, with excluded counts shown and a toggle to include them | `lib/explore-groups.ts` |
 | Labels and logic refer to variables of other forms (`[var]`) and events (`[event][var]`); brackets are also used for prose (`[lose/gain]`) | `lib/piping.ts` |
 | RPMS dates carry a UTC offset | `lib/format.ts` |
+| Missing dates are stored as `1903-03-03` / `1909-09-09` or as the numbers `-3` / `-9`. Date charts leave them out and state the count | `lib/date-bins.ts` |
+| A chart and the list of records behind its bars come from the same assignment (`analyse`), so they can't disagree | `lib/explore-analysis.ts` |
 
 ## Adding a subject-level module
 

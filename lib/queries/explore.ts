@@ -2,64 +2,60 @@ import "server-only";
 
 import { sql } from "kysely";
 import { cacheLife } from "next/cache";
-import {
-  checkboxKey,
-  checkboxPrefix,
-  decodeCheckboxSuffix,
-  isChecked,
-  isChoiceType,
-  MISSING_DATA_CODES,
-} from "../choices";
+import { checkboxPrefix, isChoiceType } from "../choices";
+import type { DateAxis } from "../date-bins";
 import { db } from "../db";
-import { getField } from "../dictionary";
+import { type Field, getField } from "../dictionary";
+import { displayValue } from "../display";
 import { compareEvents, parseEvent, TIMEPOINTS, timepointLabel } from "../events";
+import { analyse, type Distribution, isDateVariable, type ValueRow } from "../explore-analysis";
+import {
+  choiceGroups,
+  makeGrouping,
+  makeVariableLookup,
+  NUMERIC_SENTINELS,
+  rangeGroups,
+  type Split,
+  type VariableGroups,
+} from "../explore-groups";
 import { isNumeric } from "../format";
-import { binIndex, hash, makeBins, median, type Summary, summarize } from "../stats";
+import { studyDay } from "../medications";
+import { hash, median } from "../stats";
 
-export const SPLITS = ["none", "cohort", "network", "site", "event"] as const;
-export type Split = (typeof SPLITS)[number];
-
-export interface ExploreFilter {
-  field: string;
+/** Which records to include. */
+interface Scope {
   event?: string;
   cohort?: string;
   network?: string;
   site?: string;
+}
+
+export interface ExploreFilter extends Scope {
+  field: string;
   split?: Split;
+  /** Variable to color by, with `split: "variable"`. */
+  by?: string;
+  axis?: DateAxis;
+  /** Size of the date bins (see lib/date-bins.ts); automatic if absent. */
+  unit?: string;
   /** Keep numeric sentinel codes (see NUMERIC_SENTINELS) in numeric charts. */
   keepSentinels?: boolean;
 }
 
 /**
- * Numeric values treated as "not a measurement" in numeric charts by default:
- * REDCap missing-data codes (-3, -9) plus sentinels seen in the data
- * (-99; 999 = calc field could not be computed, e.g. 925 BPRS totals).
- * Excluded counts are always reported, and users can opt back in.
+ * One variable's values in every record of its form. Records without a value
+ * are included with `null`, for the coverage. Field names are always bound
+ * parameters.
  */
-export const NUMERIC_SENTINELS = new Set([-3, -9, -99, 999]);
+async function fetchValues(field: Field): Promise<ValueRow[]> {
+  const prefix = checkboxPrefix(field.name);
+  const valueExpr =
+    field.type === "checkbox"
+      ? sql<unknown>`(select jsonb_object_agg(key, value) from jsonb_each(f.form_data)
+                      where left(key, ${prefix.length}) = ${prefix})`
+      : sql<unknown>`f.form_data -> ${field.name}`;
 
-interface ValueRow {
-  subject: string;
-  event: string;
-  site: string;
-  network: string;
-  value: unknown;
-}
-
-/** Fetch one variable's values across subjects. Field names are always bound parameters. */
-async function fetchValues(
-  field: string,
-  form: string,
-  checkbox: boolean,
-  f: Omit<ExploreFilter, "field" | "split">,
-): Promise<ValueRow[]> {
-  const prefix = checkboxPrefix(field);
-  const valueExpr = checkbox
-    ? sql<unknown>`(select jsonb_object_agg(key, value) from jsonb_each(f.form_data)
-                    where left(key, ${prefix.length}) = ${prefix})`
-    : sql<unknown>`f.form_data -> ${field}`;
-
-  let q = db
+  const rows = await db
     .selectFrom("forms.forms as f")
     .innerJoin("subjects as s", "s.id", "f.subject_id")
     .innerJoin("site as si", "si.id", "s.site_id")
@@ -70,178 +66,173 @@ async function fetchValues(
       "si.network_id as network",
       valueExpr.as("value"),
     ])
-    .where("f.form_name", "=", form);
+    .where("f.form_name", "=", field.form)
+    .execute();
 
-  if (f.event) q = q.where("f.event_name", "=", f.event);
-  if (f.cohort === "CHR") q = q.where("f.event_name", "like", "%\\_arm\\_1");
-  if (f.cohort === "HC") q = q.where("f.event_name", "like", "%\\_arm\\_2");
-  if (f.network) q = q.where("si.network_id", "=", f.network);
-  if (f.site) q = q.where("s.site_id", "=", f.site);
-
-  const rows = await q.execute();
-  return rows
-    .filter((r) => r.value !== null && r.value !== undefined && r.value !== "")
-    .map((r) => ({
-      subject: r.subject,
-      event: r.event,
-      site: r.site ?? "",
-      network: r.network ?? "",
-      value: r.value,
-    }));
+  return rows.map((r) => ({
+    subject: r.subject,
+    event: r.event,
+    site: r.site ?? "",
+    network: r.network ?? "",
+    value: r.value ?? null,
+  }));
 }
 
-function groupOf(row: ValueRow, split: Split): string {
-  switch (split) {
-    case "cohort":
-      return parseEvent(row.event).cohort ?? "Unknown";
-    case "network":
-      return row.network || "Unknown";
-    case "site":
-      return row.site || "Unknown";
-    case "event":
-      return row.event;
-    default:
-      return "All";
+const hasValue = (r: ValueRow) => r.value !== null && r.value !== "";
+
+const inScope = (f: Scope) => (r: ValueRow) =>
+  (!f.event || r.event === f.event) &&
+  (!f.cohort || parseEvent(r.event).cohort === f.cohort) &&
+  (!f.network || r.network === f.network) &&
+  (!f.site || r.site === f.site);
+
+/** Consent date of every subject (chric_consent_date, as in getSubjectConsentDate). */
+async function getConsentDates(): Promise<Map<string, string>> {
+  "use cache";
+  cacheLife("hours");
+
+  const rows = await db
+    .selectFrom("forms.forms")
+    .select(["subject_id", sql<string | null>`left(form_data ->> 'chric_consent_date', 10)`.as("consent")])
+    .where("form_name", "=", "informed_consent_run_sheet")
+    .execute();
+  return new Map(
+    rows.flatMap((r) =>
+      r.consent && /^\d{4}-\d{2}-\d{2}$/.test(r.consent) && r.consent >= "1910-01-01" ? [[r.subject_id, r.consent] as const] : [],
+    ),
+  );
+}
+
+/** Values of the variable to color by, looked up for each row. */
+async function addVariable(rows: ValueRow[], name: string): Promise<{ rows: ValueRow[]; groups: VariableGroups }> {
+  const field = await getField(name);
+  if (!field) return { rows, groups: { groups: [], ordered: false } };
+  const lookup = makeVariableLookup((await fetchValues(field)).filter(hasValue));
+  const values = rows.map((r) => lookup(r.subject, r.event));
+  const { keyOf, ...groups } = isChoiceType(field.type) ? choiceGroups(values, field.choices) : rangeGroups(values);
+  return { rows: rows.map((r, i) => ({ ...r, variable: keyOf(values[i]) })), groups };
+}
+
+/** Shared by the chart and the list of records behind its bars, so that they can't disagree. */
+async function load(filter: ExploreFilter) {
+  const field = await getField(filter.field);
+  if (!field) return null;
+
+  const records = await fetchValues(field);
+  let all = records.filter(hasValue);
+  let variable: VariableGroups | undefined;
+  if (filter.split === "variable" && filter.by) {
+    ({ rows: all, groups: variable } = await addVariable(all, filter.by));
   }
+  const rows = all.filter(inScope(filter));
+  const split = filter.split === "variable" && !filter.by ? "none" : (filter.split ?? "none");
+  const consent = filter.axis === "day" ? await getConsentDates() : undefined;
+  const { distribution, assignments } = analyse(field, rows, makeGrouping(split, all, rows, variable), {
+    axis: filter.axis,
+    unit: filter.unit,
+    keepSentinels: filter.keepSentinels,
+    consent,
+  });
+  return { field, records, rows, distribution, assignments };
 }
 
-function sortGroups(groups: Iterable<string>, split: Split): string[] {
-  const arr = [...new Set(groups)];
-  return split === "event" ? arr.sort(compareEvents) : arr.sort();
+/** How many of the form's records have the variable. Networks differ: some variables exist in only one. */
+export interface Coverage {
+  records: number;
+  recorded: number;
+  subjects: number;
+  networks: { network: string; records: number; recorded: number }[];
 }
-
-type Counts = Record<string, number>;
-
-export interface CategoryRow {
-  code: string;
-  label: string;
-  counts: Counts;
-  /** Value not among the dictionary's choices (e.g. a missing-data code). */
-  extra: boolean;
-}
-
-export type Distribution =
-  | {
-      kind: "categorical";
-      groups: string[];
-      categories: CategoryRow[];
-      /** Records with a value, per group (for checkbox: records with any key). */
-      n: Counts;
-      multi: boolean;
-    }
-  | {
-      kind: "numeric";
-      groups: string[];
-      bins: { label: string; x0: number; x1: number; counts: Counts }[];
-      stats: Record<string, Summary | null>;
-      n: Counts;
-      /** Values excluded as sentinel codes (NUMERIC_SENTINELS). */
-      excluded: Counts;
-    }
-  | {
-      kind: "text";
-      groups: string[];
-      top: { value: string; counts: Counts }[];
-      n: Counts;
-      distinct: number;
-    };
 
 export interface DistributionResult {
-  field: { name: string; form: string; type: string; label: string };
   distribution: Distribution;
+  coverage: Coverage;
 }
-
-const inc = (c: Counts, k: string, by = 1) => {
-  c[k] = (c[k] ?? 0) + by;
-};
 
 export async function getDistribution(filter: ExploreFilter): Promise<DistributionResult | null> {
   "use cache";
   cacheLife("hours");
 
-  const field = await getField(filter.field);
-  if (!field) return null;
-  const split = filter.split ?? "none";
-  const checkbox = field.type === "checkbox";
-  const rows = await fetchValues(field.name, field.form, checkbox, filter);
-  const groups = sortGroups(
-    rows.map((r) => groupOf(r, split)),
-    split,
-  );
-  const n: Counts = {};
-  for (const r of rows) inc(n, groupOf(r, split));
-  const meta = { name: field.name, form: field.form, type: field.type, label: field.label };
+  const loaded = await load(filter);
+  if (!loaded) return null;
+  const { records, rows, distribution } = loaded;
 
-  // Categorical: choice-type fields.
-  if (isChoiceType(field.type)) {
-    const cats = new Map<string, CategoryRow>(
-      field.choices.map((c) => [c.code, { code: c.code, label: c.label, counts: {}, extra: false }]),
-    );
-    const known = new Set(field.choices.map((c) => checkboxKey(field.name, c.code)));
-    const prefix = checkboxPrefix(field.name);
-    const bump = (code: string, g: string) => {
-      if (!cats.has(code)) {
-        const label = MISSING_DATA_CODES.has(code) ? `${code} (missing-data code)` : `${code} (not in dictionary)`;
-        cats.set(code, { code, label, counts: {}, extra: true });
-      }
-      inc(cats.get(code)!.counts, g);
-    };
-    for (const r of rows) {
-      const g = groupOf(r, split);
-      if (checkbox) {
-        const obj = (r.value ?? {}) as Record<string, unknown>;
-        for (const c of field.choices) if (isChecked(obj[checkboxKey(field.name, c.code)])) bump(c.code, g);
-        for (const [k, v] of Object.entries(obj))
-          if (!known.has(k) && isChecked(v)) bump(decodeCheckboxSuffix(k.slice(prefix.length)), g);
-      } else {
-        bump(String(r.value), g);
-      }
-    }
-    const categories = [...cats.values()].filter((c) => !c.extra || Object.keys(c.counts).length > 0);
-    return { field: meta, distribution: { kind: "categorical", groups, categories, n, multi: checkbox } };
+  const networks = new Map<string, Coverage["networks"][number]>();
+  let nRecords = 0;
+  for (const r of records.filter(inScope(filter))) {
+    nRecords++;
+    if (!networks.has(r.network)) networks.set(r.network, { network: r.network, records: 0, recorded: 0 });
+    const n = networks.get(r.network)!;
+    n.records++;
+    if (hasValue(r)) n.recorded++;
   }
-
-  // Numeric when most values are numbers.
-  const numericCount = rows.filter((r) => isNumeric(r.value)).length;
-  if (rows.length > 0 && numericCount / rows.length >= 0.8) {
-    const excluded: Counts = {};
-    const byGroup = new Map<string, number[]>();
-    for (const r of rows) {
-      if (!isNumeric(r.value)) continue;
-      const g = groupOf(r, split);
-      if (!filter.keepSentinels && NUMERIC_SENTINELS.has(r.value)) {
-        inc(excluded, g);
-        continue;
-      }
-      if (!byGroup.has(g)) byGroup.set(g, []);
-      byGroup.get(g)!.push(r.value);
-    }
-    const all = [...byGroup.values()].flat();
-    const bins = makeBins(all).map((b) => ({ ...b, counts: {} as Counts }));
-    for (const [g, vals] of byGroup)
-      for (const v of vals) {
-        const i = binIndex(bins, v);
-        if (i >= 0) inc(bins[i].counts, g);
-      }
-    const stats: Record<string, Summary | null> = {};
-    for (const g of groups) stats[g] = summarize(byGroup.get(g) ?? []);
-    return { field: meta, distribution: { kind: "numeric", groups, bins, stats, n, excluded } };
-  }
-
-  // Free text / dates: top values.
-  const byValue = new Map<string, Counts>();
-  for (const r of rows) {
-    const v = String(r.value);
-    if (!byValue.has(v)) byValue.set(v, {});
-    inc(byValue.get(v)!, groupOf(r, split));
-  }
-  const total = (c: Counts) => Object.values(c).reduce((a, b) => a + b, 0);
-  const top = [...byValue.entries()]
-    .sort((a, b) => total(b[1]) - total(a[1]))
-    .slice(0, 25)
-    .map(([value, counts]) => ({ value, counts }));
-  return { field: meta, distribution: { kind: "text", groups, top, n, distinct: byValue.size } };
+  return {
+    distribution,
+    coverage: {
+      records: nRecords,
+      recorded: rows.length,
+      subjects: new Set(rows.map((r) => r.subject)).size,
+      networks: [...networks.values()].sort((a, b) => a.network.localeCompare(b.network)),
+    },
+  };
 }
+
+export interface ExploreRecord {
+  subject: string;
+  event: string;
+  site: string;
+  network: string;
+  value: string;
+  /** Days since consent, on the study-day axis. */
+  studyDay: number | null;
+  group: string;
+}
+
+const MAX_RECORDS = 200;
+
+/** The records counted in one bar (`bar`), or in one group's part of it. */
+export async function getExploreRecords(
+  filter: ExploreFilter,
+  bar: string,
+  group?: string,
+): Promise<{ total: number; records: ExploreRecord[]; distribution: Distribution } | null> {
+  "use cache";
+  cacheLife("hours");
+
+  const loaded = await load(filter);
+  if (!loaded) return null;
+  const { field, rows, assignments, distribution } = loaded;
+  const isDate = distribution.kind === "date";
+  const consent = filter.axis === "day" ? await getConsentDates() : null;
+
+  const picked = rows
+    .map((row, i) => ({ row, a: assignments[i] }))
+    .filter(({ a }) => a.bars.includes(bar) && (!group || a.group === group))
+    .map(({ row, a }) => {
+      const data = field.type === "checkbox" ? (row.value as Record<string, unknown>) : { [field.name]: row.value };
+      const value = displayValue(field, data);
+      const day = consent?.get(row.subject);
+      return {
+        subject: row.subject,
+        event: row.event,
+        site: row.site,
+        network: row.network,
+        value,
+        studyDay: day && /^\d{4}-\d{2}-\d{2}/.test(value) && value >= "1910" ? studyDay(value.slice(0, 10), day) : null,
+        group: a.group,
+      };
+    })
+    .sort(
+      (a, b) =>
+        (isDate ? a.value.localeCompare(b.value) : 0) ||
+        a.subject.localeCompare(b.subject) ||
+        compareEvents(a.event, b.event),
+    );
+  return { total: picked.length, records: picked.slice(0, MAX_RECORDS), distribution };
+}
+
+/** Whether values over time can be drawn as lines. */
+export const supportsTrajectory = (f: Field) => f.type !== "checkbox" && !isDateVariable(f, []);
 
 export interface TrajectoryResult {
   field: { name: string; form: string; type: string; label: string };
@@ -259,14 +250,14 @@ export interface TrajectoryResult {
 const MAX_LINES = 150;
 
 export async function getTrajectory(
-  filter: Omit<ExploreFilter, "event" | "split"> & { highlight?: string; byCohort?: boolean },
+  filter: Omit<Scope, "event"> & Pick<ExploreFilter, "field" | "keepSentinels"> & { highlight?: string; byCohort?: boolean },
 ): Promise<TrajectoryResult | null> {
   "use cache";
   cacheLife("hours");
 
   const field = await getField(filter.field);
   if (!field || field.type === "checkbox") return null;
-  const rows = await fetchValues(field.name, field.form, false, filter);
+  const rows = (await fetchValues(field)).filter(hasValue).filter(inScope(filter));
 
   // Align on timepoint (not event) so CHR and HC share an x-axis.
   let excluded = 0;

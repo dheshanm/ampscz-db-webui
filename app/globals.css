@@ -150,6 +150,15 @@
   --viz-6: #008a17;
   --viz-7: #6a4ce2;
   --viz-8: #ec4647;
+  /* Groups with an order, such as visits (validated with --ordinal). */
+  --viz-ord-1: #85b4f0;
+  --viz-ord-2: #5d9ff1;
+  --viz-ord-3: #498adb;
+  --viz-ord-4: #3476c5;
+  --viz-ord-5: #1f62b0;
+  --viz-ord-6: #034e9a;
+  --viz-ord-7: #133e72;
+  --viz-ord-8: #002c5e;
   --viz-seq-low: #cce3fd;
   --viz-seq-high: #0e3d7e;
 }
@@ -168,6 +177,14 @@
   --viz-6: #0aac23;
   --viz-7: #9887ef;
   --viz-8: #eb6263;
+  --viz-ord-1: #004b97;
+  --viz-ord-2: #1c5fad;
+  --viz-ord-3: #3374c3;
+  --viz-ord-4: #4889da;
+  --viz-ord-5: #5d9ff1;
+  --viz-ord-6: #86b5f1;
+  --viz-ord-7: #9ccbff;
+  --viz-ord-8: #b1e2ff;
   --viz-seq-low: #1757ac;
   --viz-seq-high: #cce3fd;
 }
