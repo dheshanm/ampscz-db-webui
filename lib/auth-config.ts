@@ -67,9 +67,9 @@ function httpUrl(key: string, raw: string): URL {
 
 export const SIGN_IN_PATH = "/sign-in";
 
-/** Paths that work without a session. Everything else, files included, needs one. */
+/** Paths that work without a session. Everything else, other files included, needs one. */
 export function isPublicPath(pathname: string): boolean {
-  return pathname === SIGN_IN_PATH || pathname.startsWith("/api/auth/");
+  return pathname === SIGN_IN_PATH || pathname === "/favicon.ico" || pathname.startsWith("/api/auth/");
 }
 
 /** Where to go after signing in. Anything but a page of this site becomes "/". */

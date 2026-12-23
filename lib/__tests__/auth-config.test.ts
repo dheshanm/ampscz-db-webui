@@ -48,9 +48,9 @@ describe("readAuthConfig", () => {
 });
 
 describe("isPublicPath", () => {
-  it("lets through only the sign-in page and its API", () => {
-    for (const p of ["/sign-in", "/api/auth/callback/oidc"]) expect(isPublicPath(p)).toBe(true);
-    for (const p of ["/", "/sign-in/x", "/sign-in-x", "/api/auth", "/api/authx", "/api/search", "/subjects/x.png"]) {
+  it("lets through only the sign-in page, its API and the tab icon", () => {
+    for (const p of ["/sign-in", "/api/auth/callback/oidc", "/favicon.ico"]) expect(isPublicPath(p)).toBe(true);
+    for (const p of ["/", "/sign-in/x", "/sign-in-x", "/api/auth", "/api/authx", "/api/search", "/subjects/x.png", "/subjects/favicon.ico"]) {
       expect(isPublicPath(p)).toBe(false);
     }
   });
