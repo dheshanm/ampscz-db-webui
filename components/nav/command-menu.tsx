@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartColumn, ClipboardList, Search, User } from "lucide-react";
+import { ChartColumn, ClipboardList, Search, TextCursorInput, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,8 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Kbd } from "@/components/ui/kbd";
-import { subjectFormPathMatch } from "@/lib/routes";
+import { eventLabel } from "@/lib/events";
+import { pickScope, recordPathMatch, routes, subjectFormPathMatch } from "@/lib/routes";
 import { NavProgress } from "./nav-progress";
 
 interface Results {
@@ -32,6 +33,8 @@ export function CommandMenu() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Results>(EMPTY);
   const [loading, setLoading] = useState(false);
+  /** The record on the page behind the menu, if it is a form page. */
+  const [record, setRecord] = useState<{ id: string; event: string } | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -53,7 +56,10 @@ export function CommandMenu() {
         const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal });
         // The session has ended: reloading leads to the sign-in page and back here.
         if (res.status === 401) window.location.reload();
-        if (res.ok) setResults(await res.json());
+        if (res.ok) {
+          setResults(await res.json());
+          setRecord(recordPathMatch(window.location.pathname));
+        }
       } catch {
         /* aborted */
       } finally {
@@ -124,6 +130,23 @@ export function CommandMenu() {
                 ))}
               </CommandGroup>
             )}
+            {shown.fields.length > 0 && record && (
+              <CommandGroup heading={`Variables → ${record.id}, ${eventLabel(record.event)}`}>
+                {shown.fields.map((f) => (
+                  <CommandItem
+                    key={f.name}
+                    value={`record:${f.name}`}
+                    onSelect={() => {
+                      const scope = pickScope(Object.fromEntries(new URLSearchParams(window.location.search)));
+                      go(routes.form(record.id, record.event, f.form, scope, f.name));
+                    }}
+                  >
+                    <TextCursorInput />
+                    <VariableHit field={f} />
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
             {shown.fields.length > 0 && (
               <CommandGroup heading="Variables → Explore">
                 {shown.fields.map((f) => (
@@ -133,12 +156,7 @@ export function CommandMenu() {
                     onSelect={() => go(`/explore?field=${encodeURIComponent(f.name)}`)}
                   >
                     <ChartColumn />
-                    <div className="grid min-w-0">
-                      <span className="font-mono text-sm">{f.name}</span>
-                      <span className="truncate text-xs text-muted-foreground">
-                        {f.form} · {f.type} {f.label && `· ${f.label}`}
-                      </span>
-                    </div>
+                    <VariableHit field={f} />
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -147,5 +165,16 @@ export function CommandMenu() {
         </Command>
       </CommandDialog>
     </>
+  );
+}
+
+function VariableHit({ field: f }: { field: Results["fields"][number] }) {
+  return (
+    <div className="grid min-w-0">
+      <span className="font-mono text-sm">{f.name}</span>
+      <span className="truncate text-xs text-muted-foreground">
+        {f.form} · {f.type} {f.label && `· ${f.label}`}
+      </span>
+    </div>
   );
 }

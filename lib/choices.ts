@@ -6,6 +6,8 @@
  * parsed for choice-type fields.
  */
 
+import { formatValue } from "./format";
+
 export interface Choice {
   code: string;
   label: string;
@@ -87,6 +89,18 @@ export function keysForField(field: string, fieldType: string, choices: Choice[]
  * on every checkbox export (seen live: `___3`→-3, `____9`→-9, `___1901_01_01`…).
  */
 export const MISSING_DATA_CODES = new Set(["-3", "-9", "1901-01-01", "1903-03-03", "1909-09-09"]);
+
+/** Whether a stored value is a missing-data code. Dates are stored as timestamps ("1903-03-03T00:00:00"). */
+export function isMissingCode(value: unknown): boolean {
+  const text = formatValue(value).trim();
+  return MISSING_DATA_CODES.has(/^\d{4}-\d{2}-\d{2} /.test(text) ? text.slice(0, 10) : text);
+}
+
+/** "chrdemo_race___3" (an exported column) -> "chrdemo_race". Other names are returned as they are. */
+export function checkboxFieldName(column: string): string {
+  const i = column.indexOf("___");
+  return i > 0 ? column.slice(0, i) : column;
+}
 
 /** Best-effort inverse of checkboxKey's encoding, for keys not in the dictionary. */
 export function decodeCheckboxSuffix(suffix: string): string {

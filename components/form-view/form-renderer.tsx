@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertTriangle, ChevronDown, GitBranch, Info } from "lucide-react";
-import { useMemo, useState } from "react";
+import { AlertTriangle, ChevronDown, GitBranch, Info, Link2 } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import Link from "@/components/nav/app-link";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   checkboxKey,
@@ -14,44 +15,102 @@ import {
   MISSING_DATA_CODES,
   selectedCodes,
 } from "@/lib/choices";
-import { type Block, type FieldDef, fieldHasValue, layoutBlocks, unownedKeys } from "@/lib/display";
+import { type Block, type FieldDef, fieldHasValue, isHeadingText, layoutBlocks, unownedKeys } from "@/lib/display";
 import type { BranchResult } from "@/lib/branching";
 import { formatValue } from "@/lib/format";
+import { pipeText, type ResolvedRefs } from "@/lib/piping";
+import { type Scope, scopeQuery } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { BranchBadge, missingCodesRead } from "./branch-badge";
+import { FormContext, type FormContextValue, rowId, SCROLL_MARGIN, scrollToId, useFormContext } from "./form-context";
+import { FindBar, type Section, Toggle } from "./form-toolbar";
+import { PipedText } from "./piped-text";
 
 type Data = Record<string, unknown>;
 
+/** Forms with fewer fields fit on about a screen: nothing to find. */
+const FIND_MIN_FIELDS = 12;
+
+/** Why a row isn't shown. */
+type Hidden = "branching" | "text" | "empty";
+
+const HIDDEN_NOTE: Record<Hidden, string> = {
+  branching: "Hidden by branching logic; shown because the link points here",
+  text: "Form text is switched off; shown because the link points here",
+  empty: "Empty fields are hidden; shown because the link points here",
+};
+
 export function FormRenderer({
   form,
+  event,
   fields,
   data,
   branching = {},
+  refs = {},
+  linked = null,
+  scope = {},
 }: {
   form: string;
+  event: string;
   fields: FieldDef[];
   data: Data;
   /** Server-evaluated branching logic per field (fields without logic are absent). */
   branching?: Record<string, BranchResult>;
+  /** Server-resolved values of the variables that labels and logic refer to. */
+  refs?: ResolvedRefs;
+  /** Variable that the URL points to. Its row is always shown. */
+  linked?: string | null;
+  scope?: Scope;
 }) {
   const [hideEmpty, setHideEmpty] = useState(false);
-  const [showDescriptive, setShowDescriptive] = useState(false);
+  const [showText, setShowText] = useState(true);
   const [ignoreBranching, setIgnoreBranching] = useState(false);
+  const [query, setQuery] = useState("");
+  const [lastLinked, setLastLinked] = useState(linked);
+  if (linked !== lastLinked) {
+    // Following a link leaves the search, or the row could be filtered out.
+    setLastLinked(linked);
+    setQuery("");
+  }
+  const q = useDeferredValue(query).trim().toLowerCase();
+
+  const pathname = usePathname();
+  const context = useMemo<FormContextValue>(
+    () => ({ form, event, refs, linked, linkTo: (field) => `${pathname}${scopeQuery(scope, field)}` }),
+    [form, event, refs, linked, pathname, scope],
+  );
+
+  // Once per link, when its row is on the page.
+  const scrolledTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (linked === scrolledTo.current || q) return;
+    if (!linked || scrollToId(rowId(linked))) scrolledTo.current = linked;
+  }, [linked, q]);
+
+  // The list shrinks to the matches: start at the first one, not wherever the page was scrolled to.
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (q && list.current && list.current.getBoundingClientRect().top < 0) list.current.scrollIntoView({ block: "start" });
+  }, [q]);
 
   const blocks = useMemo(() => layoutBlocks(fields), [fields]);
   const extraKeys = useMemo(() => unownedKeys(fields, data, form), [fields, data, form]);
+  /** What the search looks at: the name and the label as shown. */
+  const haystack = useMemo(
+    () => new Map(fields.map((f) => [f.name, `${f.name}\n${pipeText(f.label, refs)}`.toLowerCase()])),
+    [fields, refs],
+  );
   const branchOf = (f: FieldDef): BranchResult | undefined => (ignoreBranching ? undefined : branching[f.name]);
 
-  const visible = (f: FieldDef) => {
-    const b = branchOf(f);
-    if (f.type === "descriptive") {
-      if (b?.show === true) return true; // conditional message, shown like REDCap does
-      if (b?.show === false) return false;
-      return showDescriptive && !hideEmpty;
-    }
+  const hiddenBy = (f: FieldDef): Hidden | null => {
     const has = fieldHasValue(f, data);
-    if (b?.show === false && !has) return false; // hidden by logic; kept (flagged) if it holds data
-    return !hideEmpty || has;
+    // Hidden by logic; kept (flagged) if it holds data.
+    if (branchOf(f)?.show === false && !has) return "branching";
+    if (f.type === "descriptive") return showText ? null : "text";
+    return hideEmpty && !has ? "empty" : null;
   };
+  const matches = (f: FieldDef) => haystack.get(f.name)!.includes(q);
+  const visible = (f: FieldDef) => (f.name === linked || hiddenBy(f) === null) && (!q || matches(f));
 
   const summary = useMemo(() => {
     let hidden = 0;
@@ -68,6 +127,7 @@ export function FormRenderer({
     }
     return { hidden, hiddenWithData, notEvaluable, any: Object.keys(branching).length > 0 };
   }, [fields, branching, data]);
+  const nText = fields.filter((f) => f.type === "descriptive" && branchOf(f)?.show !== false).length;
 
   // Drop section headers whose fields are all hidden.
   const rendered: Block[] = [];
@@ -84,109 +144,161 @@ export function FormRenderer({
     rendered.push(b.kind === "matrix" ? { ...b, fields: b.fields.filter(visible) } : b);
   }
 
+  const found = q
+    ? {
+        shown: fields.filter(visible).length,
+        total: fields.filter((f) => hiddenBy(f) === null).length,
+        hidden: fields.filter((f) => f.name !== linked && hiddenBy(f) === "branching" && matches(f)).length,
+      }
+    : null;
+
   return (
-    <div className="min-w-0 space-y-3">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-        <Toggle label="Hide empty fields" checked={hideEmpty} onChange={setHideEmpty} />
-        <Toggle label="Show descriptive text" checked={showDescriptive} onChange={setShowDescriptive} />
-        {summary.any && (
-          <Toggle label="Ignore branching logic" checked={ignoreBranching} onChange={setIgnoreBranching} />
-        )}
-        {summary.any && !ignoreBranching && (
-          <span className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-            <span>{summary.hidden} hidden by branching</span>
-            {summary.hiddenWithData > 0 && (
-              <span className="font-medium text-amber-700 dark:text-amber-400">
-                {summary.hiddenWithData} hidden but has data
-              </span>
-            )}
-            {summary.notEvaluable > 0 && <span>{summary.notEvaluable} logic not evaluable</span>}
-          </span>
-        )}
-      </div>
-
-      <div className="divide-y rounded-lg border">
-        {rendered.length === 0 && <p className="p-6 text-sm text-muted-foreground">No fields to show.</p>}
-        {rendered.map((b) => {
-          if (b.kind === "section")
-            return (
-              <div key={b.key} className="bg-muted/60 px-4 py-2 text-sm font-semibold whitespace-pre-line">
-                {b.text}
-              </div>
-            );
-          if (b.kind === "matrix") return <MatrixBlock key={b.key} block={b} data={data} branchOf={branchOf} />;
-          return <FieldRow key={b.key} field={b.field} data={data} branch={branchOf(b.field)} />;
-        })}
-      </div>
-
-      {extraKeys.length > 0 && (
-        <div className="rounded-lg border">
-          <div className="border-b bg-muted/60 px-4 py-2 text-sm font-semibold">
-            Other variables in this record{" "}
-            <span className="font-normal text-muted-foreground">(not in the data dictionary for this form)</span>
-          </div>
-          <dl className="grid grid-cols-[minmax(0,16rem)_1fr] gap-x-4 gap-y-1 px-4 py-2 font-mono text-xs">
-            {extraKeys.map((k) => (
-              <div key={k} className="contents">
-                <dt className="truncate text-muted-foreground">{k}</dt>
-                <dd className="break-all">{formatValue(data[k])}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex cursor-pointer items-center gap-2">
-      <Switch checked={checked} onCheckedChange={onChange} />
-      {label}
-    </label>
-  );
-}
-
-function BranchBadge({ field, branch }: { field: FieldDef; branch?: BranchResult }) {
-  const state = branch === undefined ? "" : branch.show === true ? " ✓" : branch.show === false ? " ✗" : " ?";
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          className={cn(
-            "inline-flex cursor-help items-center gap-0.5 text-[10px]",
-            branch?.show === true && "text-emerald-700 dark:text-emerald-400",
-            branch?.show === false && "text-amber-700 dark:text-amber-400",
-            (branch === undefined || branch.show === null) && "text-muted-foreground",
+    <FormContext value={context}>
+      <div className="min-w-0 space-y-3">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
+          <Toggle label="Hide empty fields" checked={hideEmpty} onChange={setHideEmpty} />
+          {nText > 0 && (
+            <Toggle label={`Form text (${nText.toLocaleString("en-US")})`} checked={showText} onChange={setShowText} />
           )}
-        >
-          <GitBranch className="size-3" /> branching{state}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-md text-xs">
-        <div className="min-w-0">
-        <div className="font-mono break-all">Show if: {field.branching}</div>
-        {branch && branch.show !== true && (
-          <div className="mt-1">
-            {branch.show === null ? `Could not evaluate: ${branch.error}` : "Evaluates to false (hidden)"}
+          {summary.any && (
+            <Toggle label="Ignore branching logic" checked={ignoreBranching} onChange={setIgnoreBranching} />
+          )}
+          {summary.any && !ignoreBranching && (
+            <span className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+              <span>{summary.hidden} hidden by branching</span>
+              {summary.hiddenWithData > 0 && (
+                <span className="font-medium text-amber-700 dark:text-amber-400">
+                  {summary.hiddenWithData} hidden but has data
+                </span>
+              )}
+              {summary.notEvaluable > 0 && <span>{summary.notEvaluable} logic not evaluable</span>}
+            </span>
+          )}
+        </div>
+
+        {fields.length >= FIND_MIN_FIELDS && (
+          <FindBar query={query} onQuery={setQuery} matches={found} sections={sectionsOf(rendered, refs)} />
+        )}
+
+        <div ref={list} className={cn("divide-y rounded-lg border", SCROLL_MARGIN)}>
+          {rendered.length === 0 && (
+            <p className="p-6 text-sm text-muted-foreground">{q ? "No matches in this form." : "No fields to show."}</p>
+          )}
+          {rendered.map((b) => {
+            if (b.kind === "section")
+              return (
+                <div
+                  key={b.key}
+                  id={b.key}
+                  className={cn("bg-muted/60 px-4 py-2 text-sm font-semibold whitespace-pre-line", SCROLL_MARGIN)}
+                >
+                  <PipedText text={b.text} />
+                </div>
+              );
+            if (b.kind === "matrix")
+              return <MatrixBlock key={b.key} block={b} data={data} branchOf={branchOf} hiddenBy={hiddenBy} />;
+            const Row = b.field.type === "descriptive" ? TextRow : FieldRow;
+            return (
+              <Row
+                key={b.key}
+                field={b.field}
+                data={data}
+                branch={branchOf(b.field)}
+                hidden={hiddenBy(b.field)}
+                searching={q !== ""}
+              />
+            );
+          })}
+        </div>
+
+        {extraKeys.length > 0 && (
+          <div className="rounded-lg border">
+            <div className="border-b bg-muted/60 px-4 py-2 text-sm font-semibold">
+              Other variables in this record{" "}
+              <span className="font-normal text-muted-foreground">(not in the data dictionary for this form)</span>
+            </div>
+            <dl className="grid grid-cols-[minmax(0,16rem)_1fr] gap-x-4 gap-y-1 px-4 py-2 font-mono text-xs">
+              {extraKeys.map((k) => (
+                <div key={k} className="contents">
+                  <dt
+                    id={rowId(k)}
+                    title={k}
+                    className={cn("truncate text-muted-foreground", SCROLL_MARGIN, k === linked && "font-semibold text-foreground")}
+                  >
+                    {k}
+                  </dt>
+                  <dd className="break-all">{formatValue(data[k])}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         )}
-        </div>
-      </TooltipContent>
-    </Tooltip>
+      </div>
+    </FormContext>
   );
 }
 
-function FieldMeta({ field, branch }: { field: FieldDef; branch?: BranchResult }) {
+/** Section headers on the page; in forms without any (medications), the form text that works as a heading. */
+function sectionsOf(rendered: Block[], refs: ResolvedRefs): Section[] {
+  const headers = rendered.flatMap((b) => (b.kind === "section" ? [{ id: b.key, text: pipeText(b.text, refs) }] : []));
+  if (headers.length > 0) return headers;
+  const texts = rendered.flatMap((b) =>
+    b.kind === "field" && isHeadingText(b.field) ? [{ id: rowId(b.field.name), text: b.field.label }] : [],
+  );
+  // A stopped medication has the same heading twice in a row.
+  return texts.filter((t, i) => t.text !== texts[i - 1]?.text);
+}
+
+/** The variable name, as a link to its row. */
+function FieldName({ name }: { name: string }) {
+  const { linkTo } = useFormContext();
+  const [copied, setCopied] = useState(false);
+  const href = linkTo(name);
+  return (
+    <span className="group/name inline-flex min-w-0 items-center gap-1">
+      <Link
+        href={href}
+        prefetch={false}
+        scroll={false}
+        title="Link to this variable"
+        className="rounded-sm font-mono text-[11px] break-all text-muted-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {name}
+      </Link>
+      <button
+        type="button"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(new URL(href, window.location.origin).href);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          } catch {
+            /* no clipboard access: the name is still a link */
+          }
+        }}
+        aria-label={`Copy link to ${name}`}
+        title="Copy link"
+        className={cn(
+          "inline-flex items-center gap-0.5 rounded-sm text-[10px] text-muted-foreground outline-none group-hover/name:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring",
+          !copied && "opacity-0",
+        )}
+      >
+        <Link2 className="size-3" />
+        {copied && <span role="status">Copied</span>}
+      </button>
+    </span>
+  );
+}
+
+function FieldMeta({ field, branch, children }: { field: FieldDef; branch?: BranchResult; children?: ReactNode }) {
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5">
-      <code className="text-[11px] text-muted-foreground">{field.name}</code>
+      <FieldName name={field.name} />
       <Badge variant="outline" className="h-4 px-1 text-[10px] font-normal">
-        {field.type}
+        {field.type === "descriptive" ? "Form text" : field.type}
         {field.validation ? `:${field.validation}` : ""}
       </Badge>
-      {field.branching && <BranchBadge field={field} branch={branch} />}
+      {field.branching && <BranchBadge logic={field.branching} branch={branch} />}
       {field.type === "calc" && field.choicesRaw && (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -197,37 +309,91 @@ function FieldMeta({ field, branch }: { field: FieldDef; branch?: BranchResult }
           <TooltipContent className="max-w-md font-mono text-xs break-all">{field.choicesRaw}</TooltipContent>
         </Tooltip>
       )}
+      {children}
     </div>
   );
 }
 
-function FieldRow({ field, data, branch }: { field: FieldDef; data: Data; branch?: BranchResult }) {
-  if (field.type === "descriptive") {
-    // Shown because its logic is true: a conditional message (REDCap shows it the same way).
-    const conditional = branch?.show === true;
-    return (
+const LINKED_ROW = "bg-primary/5 ring-2 ring-primary/60 ring-inset";
+
+interface RowProps {
+  field: FieldDef;
+  data: Data;
+  branch?: BranchResult;
+  /** Why the row would be hidden, if the URL didn't point to it. */
+  hidden: Hidden | null;
+  searching: boolean;
+}
+
+function HiddenNote({ hidden }: { hidden: Hidden | null }) {
+  return hidden && <div className="mb-1 text-[11px] text-muted-foreground italic">{HIDDEN_NOTE[hidden]}</div>;
+}
+
+/** Longer texts (up to 7,000 characters) start out folded. */
+const LONG_TEXT = 400;
+
+/**
+ * REDCap's "descriptive" fields: headings, instructions and hints. All look
+ * alike, because nothing in the dictionary tells a warning from a hint.
+ */
+function TextRow({ field, branch, hidden, searching }: RowProps) {
+  const { refs, linked } = useFormContext();
+  const [open, setOpen] = useState(false);
+  const long = field.label.length > LONG_TEXT || field.label.split("\n").length > 5;
+  // A match, or the linked text, could be in the folded part.
+  const forced = searching || field.name === linked;
+  const missing = branch?.show ? missingCodesRead(branch, refs) : [];
+  return (
+    <div id={rowId(field.name)} className={cn("px-4 py-2", SCROLL_MARGIN, field.name === linked && LINKED_ROW)}>
+      <HiddenNote hidden={hidden} />
       <div
         className={cn(
-          "px-4 py-2 whitespace-pre-line",
-          conditional ? "border-l-4 border-sky-500/70 bg-sky-500/5 text-sm" : "text-xs text-muted-foreground",
+          "text-sm whitespace-pre-line",
+          isHeadingText(field) ? "font-medium" : "text-muted-foreground",
+          long && !open && !forced && "line-clamp-4",
         )}
       >
-        {field.label}
-        {field.branching && <FieldMeta field={field} branch={branch} />}
+        {field.label ? <PipedText text={field.label} /> : <span className="italic">(no text)</span>}
       </div>
-    );
-  }
+      {long && !forced && (
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          className="mt-0.5 rounded-sm text-xs font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {open ? "Show less" : "Show more"}
+        </button>
+      )}
+      <FieldMeta field={field} branch={branch}>
+        {missing.length > 0 && (
+          <span className="text-[11px] text-muted-foreground">
+            · condition uses a missing-data code ({missing.join(", ")})
+          </span>
+        )}
+      </FieldMeta>
+    </div>
+  );
+}
+
+function FieldRow({ field, data, branch, hidden }: RowProps) {
+  const { linked } = useFormContext();
   const has = fieldHasValue(field, data);
   const hiddenWithData = branch?.show === false && has;
   return (
     <div
+      id={rowId(field.name)}
       className={cn(
         "grid gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
-        !has && "opacity-60",
-        hiddenWithData && "border-l-4 border-amber-500 bg-amber-500/5",
+        SCROLL_MARGIN,
+        !has && field.name !== linked && "opacity-60",
+        // Only the left side: `border-amber-500` would also color the line below.
+        hiddenWithData && "border-l-4 border-l-amber-500 bg-amber-500/5",
+        field.name === linked && LINKED_ROW,
       )}
     >
       <div className="min-w-0">
+        <HiddenNote hidden={hidden} />
         {hiddenWithData && (
           <div className="mb-1 inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
             <AlertTriangle className="size-3" /> Hidden by branching logic, but has data
@@ -238,7 +404,9 @@ function FieldRow({ field, data, branch }: { field: FieldDef; data: Data; branch
             <GitBranch className="size-3" /> Branching logic not evaluable
           </div>
         )}
-        <div className="text-sm whitespace-pre-line">{field.label || <span className="italic">(no label)</span>}</div>
+        <div className="text-sm whitespace-pre-line">
+          {field.label ? <PipedText text={field.label} /> : <span className="italic">(no label)</span>}
+        </div>
         {field.note && <div className="mt-0.5 text-xs text-muted-foreground italic">{field.note}</div>}
         <FieldMeta field={field} branch={branch} />
       </div>
@@ -406,11 +574,14 @@ function MatrixBlock({
   block,
   data,
   branchOf,
+  hiddenBy,
 }: {
   block: Extract<Block, { kind: "matrix" }>;
   data: Data;
   branchOf: (f: FieldDef) => BranchResult | undefined;
+  hiddenBy: (f: FieldDef) => Hidden | null;
 }) {
+  const { linked } = useFormContext();
   return (
     <div className="overflow-x-auto px-4 py-3">
       <table className="w-full text-sm">
@@ -439,22 +610,28 @@ function MatrixBlock({
             return (
               <tr
                 key={f.name}
+                id={rowId(f.name)}
                 className={cn(
-                  sel.size === 0 && !unknown && extras.length === 0 && "opacity-60",
+                  SCROLL_MARGIN,
+                  sel.size === 0 && !unknown && extras.length === 0 && f.name !== linked && "opacity-60",
                   hiddenWithData && "bg-amber-500/5",
+                  f.name === linked && LINKED_ROW,
                 )}
               >
                 <td className="py-1.5 pr-3">
+                  <HiddenNote hidden={hiddenBy(f)} />
                   {hiddenWithData && (
                     <div className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
                       Hidden by branching logic, but has data
                     </div>
                   )}
-                  <div>{f.label}</div>
-                  <code className="text-[11px] text-muted-foreground">{f.name}</code>
+                  <div>
+                    <PipedText text={f.label} />
+                  </div>
+                  <FieldName name={f.name} />
                   {f.branching && (
                     <span className="ml-1.5">
-                      <BranchBadge field={f} branch={branch} />
+                      <BranchBadge logic={f.branching} branch={branch} />
                     </span>
                   )}
                   {(unknown || extras.length > 0) && (

@@ -56,6 +56,16 @@ export function layoutBlocks(fields: FieldDef[]): Block[] {
   return blocks;
 }
 
+/**
+ * Form text that works as a heading ("Medication 4"): short, and not a sentence.
+ * Some forms have no section headers and use these instead. Only for emphasis and
+ * navigation. Never derive a severity from the wording: "Interview date must be
+ * at least …" is shown whenever that date is known, not when it is violated.
+ */
+export function isHeadingText(f: FieldDef): boolean {
+  return f.type === "descriptive" && f.label !== "" && f.label.length <= 60 && !/[.?!:;[\]\n]/.test(f.label);
+}
+
 export function fieldHasValue(f: FieldDef, data: Data): boolean {
   if (f.type === "descriptive") return false;
   if (f.type === "checkbox") {

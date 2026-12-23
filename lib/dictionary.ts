@@ -5,6 +5,7 @@ import { parseChoices } from "./choices";
 import type { FieldDef } from "./display";
 import { db } from "./db";
 import { cleanLabel } from "./format";
+import { refsIn } from "./piping";
 
 export type Field = FieldDef;
 
@@ -87,6 +88,17 @@ export async function getField(name: string): Promise<Field | null> {
   "use cache";
   cacheLife("hours");
   return (await getDictionary()).byName.get(name) ?? null;
+}
+
+/** Fields that the form's labels, section headers and branching logic refer to, from any form. */
+export async function getReferencedFields(form: string): Promise<Field[]> {
+  "use cache";
+  cacheLife("hours");
+  const { byForm, byName } = await getDictionary();
+  const names = new Set(
+    (byForm.get(form) ?? []).flatMap((f) => [f.label, f.sectionHeader, f.branching].flatMap(refsIn).map((r) => r.name)),
+  );
+  return [...names].flatMap((n) => byName.get(n) ?? []);
 }
 
 /** Forms in dictionary order. */

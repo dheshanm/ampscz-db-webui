@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TooltipCard } from "@/components/tooltip-card";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { fmtNum } from "@/lib/format";
 import {
   causeText,
@@ -72,35 +73,26 @@ export function BreakdownTooltip({
           {trigger}
         </button>
       </TooltipTrigger>
-      {/* A light card, unlike the other tooltips: a table is hard to read on black. */}
-      <TooltipContent
-        className="max-w-[min(32rem,calc(100vw-1rem))] rounded-lg border bg-popover p-0 text-xs text-popover-foreground shadow-lg"
-        sideOffset={6}
-        collisionPadding={8}
-        showArrow={false}
-      >
-        {/* Single block child: TooltipContent is inline-flex. */}
-        <div className="max-h-(--radix-tooltip-content-available-height) min-w-56 space-y-2.5 overflow-auto p-3">
-          <div>
-            <div className="flex items-center gap-1.5 text-sm font-medium">
-              {color && <span className="size-2.5 shrink-0 rounded-sm" style={{ background: color }} />}
-              {title}
-            </div>
-            <div className="text-muted-foreground">{[when, unit].filter(Boolean).join(" · ")}</div>
+      <TooltipCard className="min-w-56 space-y-2.5">
+        <div>
+          <div className="flex items-center gap-1.5 text-sm font-medium">
+            {color && <span className="size-2.5 shrink-0 rounded-sm" style={{ background: color }} />}
+            {title}
           </div>
-          {reasons.length > 0 && (
-            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5">
-              <div className={cn("font-medium", WARN)}>Not available (NA)</div>
-              <ul className="list-disc pl-4">
-                {reasonTexts(reasons).map((t) => (
-                  <li key={t}>{t}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {children}
+          <div className="text-muted-foreground">{[when, unit].filter(Boolean).join(" · ")}</div>
         </div>
-      </TooltipContent>
+        {reasons.length > 0 && (
+          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5">
+            <div className={cn("font-medium", WARN)}>Not available (NA)</div>
+            <ul className="list-disc pl-4">
+              {reasonTexts(reasons).map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {children}
+      </TooltipCard>
     </Tooltip>
   );
 }

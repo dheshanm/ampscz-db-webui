@@ -19,6 +19,7 @@
 
 import { checkboxKey } from "./choices";
 import { formatValue } from "./format";
+import { refKey } from "./piping";
 
 type Val = string | number | boolean;
 
@@ -347,11 +348,12 @@ function callFn(name: string, args: Val[], now: Clock): Val {
   }
 }
 
-function evalNode(n: Node, ctx: BranchingContext, now: Clock): Val {
+function evalNode(n: Node, ctx: BranchingContext, now: Clock, reads: Set<string>): Val {
   switch (n.k) {
     case "lit":
       return n.v;
     case "ref": {
+      reads.add(refKey(n));
       const ev = ctx.values[n.event ?? ctx.event] ?? {};
       if (n.code !== undefined) {
         const v = ev[checkboxKey(n.name, n.code)];
@@ -360,21 +362,21 @@ function evalNode(n: Node, ctx: BranchingContext, now: Clock): Val {
       return normalize(ev[n.name]);
     }
     case "neg": {
-      const v = evalNode(n.e, ctx, now);
+      const v = evalNode(n.e, ctx, now, reads);
       const num = toNum(v);
       return blank(v) || num === null ? "" : -num;
     }
     case "call":
       return callFn(
         n.name,
-        n.args.map((a) => evalNode(a, ctx, now)),
+        n.args.map((a) => evalNode(a, ctx, now, reads)),
         now,
       );
     case "bin": {
-      if (n.op === "and") return truthy(evalNode(n.l, ctx, now)) && truthy(evalNode(n.r, ctx, now));
-      if (n.op === "or") return truthy(evalNode(n.l, ctx, now)) || truthy(evalNode(n.r, ctx, now));
-      const l = evalNode(n.l, ctx, now);
-      const r = evalNode(n.r, ctx, now);
+      if (n.op === "and") return truthy(evalNode(n.l, ctx, now, reads)) && truthy(evalNode(n.r, ctx, now, reads));
+      if (n.op === "or") return truthy(evalNode(n.l, ctx, now, reads)) || truthy(evalNode(n.r, ctx, now, reads));
+      const l = evalNode(n.l, ctx, now, reads);
+      const r = evalNode(n.r, ctx, now, reads);
       if (["+", "-", "*", "/"].includes(n.op)) return arith(n.op, l, r);
       return compare(n.op, l, r);
     }
@@ -385,6 +387,11 @@ export interface BranchResult {
   /** true = show, false = hide, null = could not evaluate. */
   show: boolean | null;
   error?: string;
+  /**
+   * References read to get here (`refKey`), in order. `and` / `or` stop as soon
+   * as the result is certain, so these are the values that decided it.
+   */
+  reads: string[];
 }
 
 /** Evaluate a branching-logic expression. Never throws. */
@@ -393,10 +400,12 @@ export function evaluateBranching(
   ctx: BranchingContext,
   now: Clock = () => new Date(),
 ): BranchResult {
+  const reads = new Set<string>();
   try {
-    return { show: truthy(evalNode(parseCached(expr), ctx, now)) };
+    const show = truthy(evalNode(parseCached(expr), ctx, now, reads));
+    return { show, reads: [...reads] };
   } catch (e) {
-    return { show: null, error: e instanceof Error ? e.message : String(e) };
+    return { show: null, error: e instanceof Error ? e.message : String(e), reads: [...reads] };
   }
 }
 

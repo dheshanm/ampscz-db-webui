@@ -5,6 +5,11 @@ A read-only, REDCap-style viewer for the forms data that
 
 - **Record status grid**: forms × timepoints for one subject, colored by `<form>_complete`.
 - **Form view**: every dictionary field with labels, all options, the selected value(s), section headers, matrix groups and calc formulas. **Branching logic is evaluated** (fields whose logic is false are hidden, as in REDCap). An *Ignore branching logic* toggle shows everything. A field hidden by its logic that still holds data stays visible, flagged amber.
+  - **Form text**: REDCap's descriptive fields (headings, instructions, hints), shown when their logic is true, as in REDCap. One switch hides them all. They all look alike on purpose: the wording doesn't tell a warning from a hint ("Interview date must be at least …" shows whenever the consent date is known).
+  - **References** such as `[chrpharm_med4_offset]` in a label show the recorded value. Hover or focus shows the variable, form and timepoint, and a click goes there. `____` is a blank value. Names that aren't in the dictionary stay as written.
+  - **Branching badge**: hover to see the values that decided the result, and whether one of them is a missing-data code (`1903-03-03`), which can make a condition true by accident.
+  - **Find** (`/`) filters by variable name or label. *Jump to section* lists the section headers, or the short headings of forms without any.
+  - **Links to a variable**: `/subjects/<id>/<event>/<form>?field=<variable>`, or shorter to type, `/subjects/<id>/<event>/<variable>`. The linked row is always shown, even if it would be hidden. Click a variable name to link to it, or the icon next to it to copy the link. The link is kept when moving between timepoints and subjects.
 - **Longitudinal view**: one form, with variables × timepoints and changed values highlighted.
 - **Medications** (subject tab): timeline of `forms_derived.medication_data`, one bar per entry, colored by class family (7 psychotropic families + gray "other"). Special codes (111 not coded, 777 name unknown, 888 no information) are hatched bars; a 777 / 888 without an end date runs to the right edge, because the measures treat it as covering every later day. The axis shows calendar dates **and** study days (DPdash convention: consent = day 1, no day 0), with consent and visit markers. Clicking a class in the legend dims all others; it combines with the *Missing* buttons (e.g. antipsychotics without a dose). The default view starts 14 days before consent for every subject; the *Full history* toggle shows the complete timeline (as does a missing consent date). Bars link to the source form. Undated entries and "no meds" answers are listed below the chart.
   - **Missing information**: *Dose* and *Compl.* columns show the value, `?` (missing) or `n/a` (not asked: REDCap only asks for compliance with daily use, and for the frequency with intermittent use). Intermittent entries show the dose per intake with its frequency (`0.125 mg × 50/mo`). The `?` is amber where it makes an antipsychotic / benzodiazepine dose measure NA, gray elsewhere. A bar is hollow without a dose and pale without compliance or frequency. The tooltip lists every field, including the missing ones. The *Missing* buttons count the entries per gap; clicking one dims all others. A green check means nothing is missing, and no entry has an unknown medication or contradictory dates.
@@ -16,7 +21,7 @@ A read-only, REDCap-style viewer for the forms data that
   - Undated past medications count in full from consent on, and make the totals NA before it. (The pipeline counts them at any date, but only evaluates the screening and baseline visits.)
   - The visit buttons use the estimated visit dates, which can differ from the PSYCHS interview dates used in `medication_derived`.
 - **Explore**: distribution of any variable (split by cohort, network, site or timepoint) and trajectories across timepoints.
-- **Fast navigation**: `⌘K` jumps to a subject, form or variable. `[` / `]` move between timepoints, `j` / `k` between subjects (within the current site/network/cohort filter), `g` opens the grid and `l` the longitudinal view.
+- **Fast navigation**: `⌘K` jumps to a subject, form or variable (on a form page also to the variable in that record). `[` / `]` move between timepoints, `j` / `k` between subjects (within the current site/network/cohort filter), `g` opens the grid and `l` the longitudinal view.
 
 ## Setup
 
@@ -80,6 +85,7 @@ Loading states:
 | Fields are ordered by `field_order` (row position in the REDCap metadata export, written by the import). Physical `ctid` order isn't insertion order in Postgres | `lib/dictionary.ts` |
 | Branching logic: `[var]`, `[event][var]`, checkbox `[var(code)]`, `= <> != < > <= >=`, `and`/`or`, `datediff`, `if`, arithmetic. Missing = blank; `<`/`>` on blank is false; unparseable logic is shown as "not evaluable" instead of guessed | `lib/branching.ts` |
 | Numeric sentinels (`-3`, `-9`, `-99`, `999` = calc couldn't compute) are excluded from numeric charts by default, with excluded counts shown and a toggle to include them | `lib/queries/explore.ts` |
+| Labels and logic refer to variables of other forms (`[var]`) and events (`[event][var]`); brackets are also used for prose (`[lose/gain]`) | `lib/piping.ts` |
 | RPMS dates carry a UTC offset | `lib/format.ts` |
 
 ## Adding a subject-level module

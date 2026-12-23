@@ -209,6 +209,7 @@ export function FormSkeleton() {
             <Skeleton className="ml-auto h-7 w-28" />
             <Skeleton className="h-7 w-16" />
           </div>
+          <Skeleton className="h-10" />
           <div className="divide-y rounded-lg border">
             {range(9).map((i) => (
               <div key={i} className="grid gap-4 p-4 sm:grid-cols-2">

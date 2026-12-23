@@ -9,23 +9,34 @@ export interface Scope {
   cohort?: string;
 }
 
-/** Query string carrying the subject-list scope used for prev/next navigation. */
-export function scopeQuery(scope: Scope): string {
+/** Query string carrying the subject-list scope used for prev/next navigation, and the linked variable. */
+export function scopeQuery(scope: Scope, field?: string | null): string {
   const p = new URLSearchParams();
   for (const k of ["site", "network", "cohort"] as const) if (scope[k]) p.set(k, scope[k]!);
+  if (field) p.set("field", field);
   const s = p.toString();
   return s ? `?${s}` : "";
 }
 
-export function pickScope(sp: Record<string, string | string[] | undefined>): Scope {
-  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
+type SearchParams = Record<string, string | string[] | undefined>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
+
+/** Variable that a form link points to (`?field=`). */
+export const pickField = (sp: SearchParams): string | undefined => one(sp.field)?.trim() || undefined;
+
+export function pickScope(sp: SearchParams): Scope {
   return { site: one(sp.site), network: one(sp.network), cohort: one(sp.cohort) };
 }
 
 export const routes = {
   subject: (id: string, scope: Scope = {}) => `/subjects/${id}${scopeQuery(scope)}`,
-  form: (id: string, event: string, form: string, scope: Scope = {}) =>
-    `/subjects/${id}/${event}/${form}${scopeQuery(scope)}`,
+  /**
+   * `field` scrolls to a variable. In the query, not the #hash: the server needs
+   * it, and a hash is lost when signing in. `/subjects/<id>/<event>/<variable>`
+   * redirects here.
+   */
+  form: (id: string, event: string, form: string, scope: Scope = {}, field?: string | null) =>
+    `/subjects/${id}/${event}/${form}${scopeQuery(scope, field)}`,
   medications: (id: string, scope: Scope = {}) => `/subjects/${id}/medications${scopeQuery(scope)}`,
   longitudinal: (id: string, form: string, scope: Scope = {}) =>
     `/subjects/${id}/longitudinal/${form}${scopeQuery(scope)}`,
@@ -40,4 +51,10 @@ export const routes = {
 export function subjectFormPathMatch(pathname: string): { id: string; rest: string } | null {
   const m = /^\/subjects\/([^/]+)\/(.+)$/.exec(pathname);
   return m ? { id: m[1], rest: m[2] } : null;
+}
+
+/** The subject and event of a form page; null elsewhere (also in the longitudinal view). */
+export function recordPathMatch(pathname: string): { id: string; event: string } | null {
+  const m = /^\/subjects\/([^/]+)\/([^/]+_arm_\d+)\/[^/]+$/.exec(pathname);
+  return m ? { id: m[1], event: m[2] } : null;
 }
