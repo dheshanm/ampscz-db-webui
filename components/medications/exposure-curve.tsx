@@ -2,43 +2,140 @@
 
 import type { CurvePoint } from "@/lib/medication-exposure";
 import { positionPct, type Window } from "@/lib/medications";
+import { cn } from "@/lib/utils";
 import { useDateScrub } from "./date-slider";
 
-type Series = "prescribed" | "taken" | "documented";
+export interface StripProps {
+  /** Medication class. */
+  title: string;
+  unit: string;
+  color: string;
+  points: CurvePoint[];
+  w: Window;
+  onDate: (date: string) => void;
+}
 
 /** Smallest 1 / 2 / 2.5 / 5 × 10^n that is at least the value. */
-function niceMax(v: number): number {
+export function niceMax(v: number): number {
   if (v <= 0) return 1;
   const p = 10 ** Math.floor(Math.log10(v));
   return p * [1, 2, 2.5, 5, 10].find((k) => k * p >= v * 0.999999)!;
 }
 
+/** Stretches of the window (in %) from a point that matches to the next one that doesn't. */
+export function ranges(points: CurvePoint[], w: Window, matches: (p: CurvePoint) => boolean): [number, number][] {
+  const x = (i: number) => positionPct(points[Math.min(i, points.length - 1)].date, w);
+  const out: [number, number][] = [];
+  for (let i = 0; i < points.length; i++) {
+    if (!matches(points[i])) continue;
+    let j = i;
+    while (j + 1 < points.length && matches(points[j + 1])) j++;
+    out.push([x(i), x(j + 1)]);
+    i = j;
+  }
+  return out;
+}
+
+export const LINE = { fill: "none", vectorEffect: "non-scaling-stroke", strokeLinejoin: "round" } as const;
+
+/** Shading of the period in which a dose is NA. */
+export function NaShade({ spans }: { spans: [number, number][] }) {
+  return spans.map(([a, b]) => <rect key={a} x={a} y={0} width={b - a} height={100} fill="var(--viz-other)" opacity={0.14} />);
+}
+
 /**
- * Cumulative dose on the timeline's date axis. The date line of the timeline is
- * the crosshair and the panel above is the readout, so there is no tooltip;
- * dragging on the curve moves the date.
+ * A chart on the timeline's date axis, with its title and legend in the label
+ * column. The date line of the timeline is the crosshair and the panel above is
+ * the readout, so there is no tooltip; dragging on the chart moves the date.
  */
-export function ExposureCurve({
+export function Strip({
   title,
+  measure,
   unit,
   color,
-  points,
-  marker,
   w,
   onDate,
-}: {
-  title: string;
-  unit: string;
-  color: string;
-  points: CurvePoint[];
-  /** Cumulative prescribed dose on the selected date (null = NA). */
-  marker: { date: string; value: number | null };
-  w: Window;
-  onDate: (date: string) => void;
+  max,
+  ticks,
+  height,
+  legend,
+  marker,
+  className,
+  children,
+}: Omit<StripProps, "points"> & {
+  /** "daily dose", "cumulative dose" */
+  measure: string;
+  max: number;
+  /** Values labelled on the y-axis. */
+  ticks: number[];
+  /** Height of the plot in rem. */
+  height: number;
+  legend: React.ReactNode;
+  marker?: React.ReactNode;
+  className?: string;
+  /** SVG content in a 100 × 100 box, y downwards. */
+  children: React.ReactNode;
 }) {
   const scrub = useDateScrub(w, onDate);
+  return (
+    <div className={cn("grid border-t", className)} style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}>
+      <div className="relative px-3 py-2 text-[11px] leading-tight text-muted-foreground">
+        <div className="flex items-center gap-1.5 text-sm">
+          <span className="size-2 shrink-0 rounded-sm" style={{ background: color }} />
+          <span className="text-foreground">{title}</span> {measure}
+        </div>
+        <div>{unit}</div>
+        <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 pr-10">{legend}</div>
+        {ticks.map((v) => (
+          <span
+            key={v}
+            className="absolute right-0 -translate-y-1/2 tabular-nums"
+            style={{ top: `calc(0.75rem + ${1 - v / max} * ${height}rem)` }}
+          >
+            {v.toLocaleString("en-US", { maximumFractionDigits: 2 })}
+          </span>
+        ))}
+      </div>
+      <div {...scrub} className="relative mx-2 my-3 cursor-ew-resize touch-none select-none" style={{ height: `${height}rem` }}>
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="absolute inset-0 size-full overflow-visible"
+          role="img"
+          aria-label={`${title}: ${measure} over time, ${unit}. The values for the selected date are in the panel above.`}
+        >
+          {ticks.map((v) => (
+            <line
+              key={v}
+              x1={0}
+              x2={100}
+              y1={100 - (v / max) * 100}
+              y2={100 - (v / max) * 100}
+              stroke="var(--viz-grid)"
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+          {children}
+        </svg>
+        {marker}
+      </div>
+    </div>
+  );
+}
+
+type Series = "prescribed" | "taken" | "documented";
+
+/** Cumulative dose. */
+export function ExposureCurve({
+  points,
+  marker,
+  ...strip
+}: StripProps & {
+  /** Cumulative prescribed dose on the selected date (null = NA). */
+  marker: { date: string; value: number | null };
+}) {
+  const { w, color } = strip;
   const max = niceMax(Math.max(...points.flatMap((p) => [p.prescribed ?? 0, p.taken ?? 0, p.documented])));
-  const x = (p: CurvePoint) => positionPct(p.date, w);
   const y = (v: number) => 100 - (v / max) * 100;
 
   /** One path per run of known points. */
@@ -49,72 +146,46 @@ export function ExposureCurve({
       const v = p[key];
       if (v === null || !keep(p)) pen = false;
       else {
-        d += `${pen ? "L" : "M"}${x(p)} ${y(v)}`;
+        d += `${pen ? "L" : "M"}${positionPct(p.date, w)} ${y(v)}`;
         pen = true;
       }
     }
     return d;
   };
+  const gaps = ranges(points, w, (p) => p.prescribed === null);
 
-  const gaps: [number, number][] = [];
-  for (let i = 0; i < points.length; i++) {
-    if (points[i].prescribed !== null) continue;
-    let j = i;
-    while (j + 1 < points.length && points[j + 1].prescribed === null) j++;
-    gaps.push([x(points[i]), x(points[Math.min(j + 1, points.length - 1)])]);
-    i = j;
-  }
-
-  const line = { fill: "none", vectorEffect: "non-scaling-stroke", strokeLinejoin: "round" } as const;
   return (
-    <div className="grid border-t" style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}>
-      <div className="relative px-3 py-2 text-[11px] leading-tight text-muted-foreground">
-        <div className="flex items-center gap-1.5 text-sm text-foreground">
-          <span className="size-2 shrink-0 rounded-sm" style={{ background: color }} />
-          {title}
-        </div>
-        <div>{unit}</div>
-        <div className="mt-1.5 space-y-0.5">
+    <Strip
+      {...strip}
+      measure="cumulative dose"
+      max={max}
+      ticks={[max, max / 2, 0]}
+      height={5.5}
+      legend={
+        <>
           <LegendLine color={color} label="prescribed" />
           <LegendLine color={color} dash="4 3" label="taken" />
           {gaps.length > 0 && <LegendLine color="var(--viz-other)" label="NA: known part" shaded />}
-        </div>
-        {[max, max / 2, 0].map((v) => (
-          <span key={v} className="absolute right-0 -translate-y-1/2 tabular-nums" style={{ top: `calc(0.75rem + ${y(v) / 100} * 5.5rem)` }}>
-            {v.toLocaleString("en-US", { maximumFractionDigits: 2 })}
-          </span>
-        ))}
-      </div>
-      <div {...scrub} className="relative mx-2 my-3 h-22 cursor-ew-resize touch-none select-none">
-        <svg
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          className="absolute inset-0 size-full overflow-visible"
-          role="img"
-          aria-label={`${title}: cumulative dose over time, ${unit}. The values for the selected date are in the panel above.`}
-        >
-          {[0, 50, 100].map((g) => (
-            <line key={g} x1={0} x2={100} y1={g} y2={g} stroke="var(--viz-grid)" vectorEffect="non-scaling-stroke" />
-          ))}
-          {gaps.map(([a, b]) => (
-            <rect key={a} x={a} y={0} width={b - a} height={100} fill="var(--viz-other)" opacity={0.14} />
-          ))}
-          <path d={path("documented", (p) => p.prescribed === null)} {...line} stroke="var(--viz-other)" strokeWidth={1.5} />
-          <path d={path("prescribed")} {...line} stroke={color} strokeWidth={2} />
-          <path d={path("taken")} {...line} stroke={color} strokeWidth={2} strokeDasharray="4 3" />
-        </svg>
-        {marker.value !== null && (
+        </>
+      }
+      marker={
+        marker.value !== null && (
           <span
             className="pointer-events-none absolute size-2.5 -translate-1/2 rounded-full ring-2 ring-background"
             style={{ left: `${positionPct(marker.date, w)}%`, top: `${y(marker.value)}%`, background: color }}
           />
-        )}
-      </div>
-    </div>
+        )
+      }
+    >
+      <NaShade spans={gaps} />
+      <path d={path("documented", (p) => p.prescribed === null)} {...LINE} stroke="var(--viz-other)" strokeWidth={1.5} />
+      <path d={path("prescribed")} {...LINE} stroke={color} strokeWidth={2} />
+      <path d={path("taken")} {...LINE} stroke={color} strokeWidth={2} strokeDasharray="4 3" />
+    </Strip>
   );
 }
 
-function LegendLine({ color, dash, label, shaded }: { color: string; dash?: string; label: string; shaded?: boolean }) {
+export function LegendLine({ color, dash, label, shaded }: { color: string; dash?: string; label: string; shaded?: boolean }) {
   return (
     <div className="flex items-center gap-1.5">
       <svg width={18} height={8} aria-hidden>

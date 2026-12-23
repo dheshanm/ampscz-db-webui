@@ -9,6 +9,7 @@ import {
   CLASS_PREFIXES,
   type ClassExposure,
   type DoseTable,
+  type ExposureClass,
   type ExposureMeasures,
   type Measure,
   type Reason,
@@ -25,7 +26,13 @@ export interface Jump {
   date: string;
 }
 
-const CLASS_LABELS = { ap: "Antipsychotic", ad: "Antidepressant", bzd: "Benzodiazepine", ms: "Mood stabilizer", stim: "Stimulant" };
+const CLASS_LABELS = {
+  ap: "Antipsychotic",
+  ad: "Antidepressant",
+  bzd: "Benzodiazepine",
+  ms: "Mood stabilizer",
+  stim: "Stimulant",
+};
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 
@@ -34,7 +41,9 @@ export function ExposurePanel({
   w,
   consent,
   jumps,
+  context,
   measures: m,
+  neverUsed,
   table,
   onDate,
   onTable,
@@ -43,7 +52,14 @@ export function ExposurePanel({
   w: Window;
   consent: string | null;
   jumps: Jump[];
+  /** Where the date lies among the visits: "between M12 and M18". */
+  context: string | null;
   measures: ExposureMeasures;
+  /**
+   * Classes that are "never" on every date, shown in one line. Not judged on the
+   * selected date: the page must not jump while the slider is dragged.
+   */
+  neverUsed: Record<ExposureClass, boolean>;
   table: DoseTable;
   onDate: (date: string) => void;
   onTable: (table: DoseTable) => void;
@@ -56,7 +72,11 @@ export function ExposurePanel({
           As of
           <DateInput date={date} w={w} onDate={onDate} />
         </label>
-        {consent && <span className="min-w-20 text-muted-foreground tabular-nums">{formatStudyDay(studyDay(date, consent))}</span>}
+        {/* Fixed width: the buttons must not move while the slider is dragged. */}
+        <span className={cn("whitespace-nowrap text-muted-foreground tabular-nums", context ? "min-w-68" : "min-w-20")}>
+          {consent && formatStudyDay(studyDay(date, consent))}
+          {context && <span className="ml-2 text-xs">{context}</span>}
+        </span>
         <div className="flex flex-wrap gap-1">
           {jumps.map((j) => (
             <Button
@@ -72,38 +92,58 @@ export function ExposurePanel({
         </div>
       </div>
 
-      <div className="grid divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-        <ClassCard
-          title="Antipsychotic exposure"
-          unit="haloperidol-equivalent mg"
-          tableNote={table === "leucht" ? "Leucht table" : "standard table"}
-          color={classFamily("ANTIPSYCHOTIC").color}
-          e={m.ap[table]}
-          uses={m.uses.ap}
-          on={on}
-        >
-          <ToggleGroup
-            type="single"
-            size="sm"
-            variant="outline"
-            spacing={0}
-            value={table}
-            onValueChange={(v) => v && onTable(v as DoseTable)}
-            aria-label="Dose equivalence table"
-          >
-            <ToggleGroupItem value="standard">Standard</ToggleGroupItem>
-            <ToggleGroupItem value="leucht">Leucht</ToggleGroupItem>
-          </ToggleGroup>
-        </ClassCard>
-        <ClassCard
-          title="Benzodiazepine exposure"
-          unit="diazepam-equivalent mg"
-          color={classFamily("BENZODIAZEPINE").color}
-          e={m.bzd}
-          uses={m.uses.bzd}
-          on={on}
-        />
-      </div>
+      {!(neverUsed.ap && neverUsed.bzd) && (
+        <div className={cn("grid", !neverUsed.ap && !neverUsed.bzd && "divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0")}>
+          {!neverUsed.ap && (
+            <ClassCard
+              title="Antipsychotic exposure"
+              unit="haloperidol-equivalent mg"
+              tableNote={table === "leucht" ? "Leucht table" : "standard table"}
+              color={classFamily("ANTIPSYCHOTIC").color}
+              e={m.ap[table]}
+              uses={m.uses.ap}
+              on={on}
+            >
+              <ToggleGroup
+                type="single"
+                size="sm"
+                variant="outline"
+                spacing={0}
+                value={table}
+                onValueChange={(v) => v && onTable(v as DoseTable)}
+                aria-label="Dose equivalence table"
+              >
+                <ToggleGroupItem value="standard">Standard</ToggleGroupItem>
+                <ToggleGroupItem value="leucht">Leucht</ToggleGroupItem>
+              </ToggleGroup>
+            </ClassCard>
+          )}
+          {!neverUsed.bzd && (
+            <ClassCard
+              title="Benzodiazepine exposure"
+              unit="diazepam-equivalent mg"
+              color={classFamily("BENZODIAZEPINE").color}
+              e={m.bzd}
+              uses={m.uses.bzd}
+              on={on}
+            />
+          )}
+        </div>
+      )}
+      {(neverUsed.ap || neverUsed.bzd) && (
+        <div className={cn("flex flex-wrap gap-x-6 gap-y-1 px-3 py-2 text-xs", !(neverUsed.ap && neverUsed.bzd) && "border-t")}>
+          {(["ap", "bzd"] as const)
+            .filter((k) => neverUsed[k])
+            .map((k) => (
+              <span key={k} className="flex items-center gap-1.5">
+                <span className="size-2 rounded-sm" style={{ background: classFamily(CLASS_PREFIXES[k]).color }} />
+                <span className="text-muted-foreground">{CLASS_LABELS[k]} exposure</span>
+                <span className="font-medium">never</span>
+                <span className="text-muted-foreground">· all measures 0</span>
+              </span>
+            ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t px-3 py-2 text-xs">
         <span className="font-medium">Taking on this date</span>
@@ -125,14 +165,22 @@ export function ExposurePanel({
         ))}
         <span className="flex items-center gap-1.5">
           <span className="text-muted-foreground">Any psychotropic so far</span>
-          <Value title="Any psychotropic" when={`Up to ${on}`} measure={m.everPsychotropic} format={(v) => (v ? "yes" : "no")} className="min-w-5">
+          <Value
+            title="Any psychotropic"
+            when={`Up to ${on}`}
+            measure={m.everPsychotropic}
+            format={(v) => (v ? "yes" : "no")}
+            className="min-w-5"
+          >
             {m.everPsychotropic.value === 1 && <FirstUse uses={m.uses} />}
           </Value>
         </span>
         <span className="flex items-center gap-1.5">
           <span className="text-muted-foreground">Age at first</span>
           {m.everPsychotropic.value === 0 ? (
-            <span className="min-w-10" title="Never prescribed">—</span>
+            <span className="min-w-10" title="Never prescribed">
+              —
+            </span>
           ) : (
             <Value
               title="Age at first psychotropic"
@@ -211,7 +259,9 @@ function Value<T>({
       className={className}
       trigger={
         measure.value !== null ? (
-          <span className={cn("font-medium tabular-nums decoration-muted-foreground/60", UNDERLINE)}>{format(measure.value)}</span>
+          <span className={cn("font-medium tabular-nums decoration-muted-foreground/60", UNDERLINE)}>
+            {format(measure.value)}
+          </span>
         ) : (
           <>
             <span className={cn("font-medium text-amber-700 dark:text-amber-400", UNDERLINE)}>NA</span>
@@ -249,7 +299,13 @@ function ClassCard({
   const d = e.documented;
   const { cumulative, onDay } = e.contributions;
   const doses = [
-    { label: "Cumulative prescribed", measure: e.cumulativePrescribed, known: d.prescribed, kind: "prescribed", from: cumulative },
+    {
+      label: "Cumulative prescribed",
+      measure: e.cumulativePrescribed,
+      known: d.prescribed,
+      kind: "prescribed",
+      from: cumulative,
+    },
     { label: "Cumulative taken", measure: e.cumulativeTaken, known: d.taken, kind: "taken", from: cumulative },
     { label: "Prescribed that day", measure: e.prescribedOnDay, known: d.prescribedOnDay, kind: "prescribed", from: onDay },
     { label: "Taken that day", measure: e.takenOnDay, known: d.takenOnDay, kind: "taken", from: onDay },
@@ -290,7 +346,7 @@ function ClassCard({
         <div className="ml-auto">{children}</div>
       </div>
       {/* 2 columns in a narrow card, so a known value never wraps (and changes the height). */}
-      <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 @md:grid-cols-3">
+      <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 @md:grid-cols-3 @4xl:grid-cols-6">
         {doses.slice(0, 2).map(dose)}
         <Stat label="Days taken">
           <Value

@@ -5,6 +5,7 @@ import {
   classFamily,
   cleanMedDate,
   fieldStates,
+  groupVisitsByDate,
   lastUpdates,
   matchesHighlight,
   medNameVariable,
@@ -17,6 +18,7 @@ import {
   toTimelineRows,
   sortMedRows,
   medStatus,
+  visitContext,
   visitsSince,
 } from "../medications";
 
@@ -129,7 +131,11 @@ describe("last update", () => {
 
   it("takes the latest current form and keeps the past form apart", () => {
     const u = lastUpdates(
-      [{ sourceForm: PAST, date: "2025-05-30" }, { sourceForm: B, date: "2024-03-01" }, { sourceForm: A, date: "2025-01-10" }],
+      [
+        { sourceForm: PAST, date: "2025-05-30" },
+        { sourceForm: B, date: "2024-03-01" },
+        { sourceForm: A, date: "2025-01-10" },
+      ],
       today,
     );
     expect(u).toMatchObject({ current: "2025-01-10", past: "2025-05-30" });
@@ -151,8 +157,36 @@ describe("last update", () => {
 
   it("words the age", () => {
     expect([0, 1, 45, 90, 449, 1111].map(ageText)).toEqual([
-      "today", "1 day ago", "45 days ago", "3 months ago", "15 months ago", "3.0 years ago",
+      "today",
+      "1 day ago",
+      "45 days ago",
+      "3 months ago",
+      "15 months ago",
+      "3.0 years ago",
     ]);
+  });
+});
+
+describe("visits", () => {
+  // Event order is not always date order.
+  const groups = groupVisitsByDate([
+    { event: "Scr", date: "2024-01-01" },
+    { event: "M9", date: "2024-10-20" },
+    { event: "M7", date: "2024-09-01" },
+    { event: "M8", date: "2024-09-01" },
+  ]);
+  const context = (date: string) => visitContext(groups, date, (g) => g.events.join(" · "));
+
+  it("merges visits on one date and sorts by date", () => {
+    expect(groups.map((g) => g.events)).toEqual([["Scr"], ["M7", "M8"], ["M9"]]);
+  });
+
+  it("places a date among the visits", () => {
+    expect(context("2023-12-31")).toBe("before Scr");
+    expect(context("2024-09-01")).toBe("at M7 · M8");
+    expect(context("2024-05-01")).toBe("between Scr and M7 · M8");
+    expect(context("2024-10-21")).toBe("after M9");
+    expect(visitContext([], "2024-01-01", () => "")).toBeNull();
   });
 });
 
@@ -179,9 +213,23 @@ describe("studyDay (DPdash convention)", () => {
 describe("classFamily", () => {
   it("maps every class in the table", () => {
     const classes = [
-      "NO_MEDS", "ANTIDEPRESSANT", "VITAMIN/SUPPLEMENT", "STIMULANT", "ANTIPSYCHOTIC", "SPECIAL CODE", "OTHER",
-      "ALLERGY/COLD", "BENZODIAZEPINE", "ANTIBIOTIC", "MOOD STABILIZER", "MISC. PSYCHOTROPIC",
-      "NONBENZO ANXIOLYTIC", "NSAID/ANTIINFLAMMATORY", "UNCATEGORIZED", "STEROID", "DIET PILL",
+      "NO_MEDS",
+      "ANTIDEPRESSANT",
+      "VITAMIN/SUPPLEMENT",
+      "STIMULANT",
+      "ANTIPSYCHOTIC",
+      "SPECIAL CODE",
+      "OTHER",
+      "ALLERGY/COLD",
+      "BENZODIAZEPINE",
+      "ANTIBIOTIC",
+      "MOOD STABILIZER",
+      "MISC. PSYCHOTROPIC",
+      "NONBENZO ANXIOLYTIC",
+      "NSAID/ANTIINFLAMMATORY",
+      "UNCATEGORIZED",
+      "STEROID",
+      "DIET PILL",
     ];
     for (const c of classes) expect(classFamily(c).color).toMatch(/^var\(--viz-/);
     expect(classFamily("BENZODIAZEPINE").key).toBe(classFamily("NONBENZO ANXIOLYTIC").key);
@@ -193,14 +241,20 @@ describe("classFamily", () => {
 
 describe("toTimelineRows", () => {
   const today = "2025-06-01";
-  it("classifies row kinds and separates \"no meds\" answers", () => {
+  it('classifies row kinds and separates "no meds" answers', () => {
     const { rows, noMeds } = toTimelineRows(
       [
         med({ medIdx: 1 }),
         med({ medIdx: 2, stopped: false, end: "2025-01-01" }),
         med({ medIdx: 3, start: null }),
         med({ medIdx: 4, end: null, stopped: null }),
-        med({ medIdx: 5, start: "1901-01-01", end: "1903-03-03", durationDays: 90, durationSource: "lifetime_ap_exposure_screen" }),
+        med({
+          medIdx: 5,
+          start: "1901-01-01",
+          end: "1903-03-03",
+          durationDays: 90,
+          durationSource: "lifetime_ap_exposure_screen",
+        }),
         med({ medIdx: 6, medClass: "NO_MEDS", medName: "NO MEDS" }),
         med({ medIdx: 7, medClass: "SPECIAL CODE", medName: "NO INFORMATION", medId: 888, end: null, stopped: null }),
         med({ medIdx: 8, medClass: "SPECIAL CODE", medName: "NO INFORMATION", medId: 888, start: null, end: "1903-03-03" }),
@@ -218,7 +272,12 @@ describe("toTimelineRows", () => {
       8: "undated",
     });
     expect(noMeds).toHaveLength(1);
-    expect(rows.filter((r) => r.family.key === "unknown").map((r) => r.med.medIdx).sort()).toEqual([7, 8]);
+    expect(
+      rows
+        .filter((r) => r.family.key === "unknown")
+        .map((r) => r.med.medIdx)
+        .sort(),
+    ).toEqual([7, 8]);
     expect(rows.find((r) => r.med.medIdx === 5)?.start.reason).toBe("placeholder date (1901)");
     expect(rows.find((r) => r.med.medIdx === 1)?.startDay).toBe(-10);
   });

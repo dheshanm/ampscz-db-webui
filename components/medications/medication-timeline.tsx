@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, History } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
 import { type CSSProperties, useMemo, useState } from "react";
 import Link from "@/components/nav/app-link";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,24 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventShortLabel } from "@/lib/events";
 import { fmtNum, humanize } from "@/lib/format";
-import { type AgeReference, type DoseTable, exposureCurve, isInconclusive, measuresAt, prepareMeds } from "@/lib/medication-exposure";
+import {
+  type AgeReference,
+  type DoseTable,
+  exposureCurve,
+  isInconclusive,
+  measuresAt,
+  prepareMeds,
+} from "@/lib/medication-exposure";
+import {
+  complianceRange,
+  doseKey,
+  doseLevels,
+  type Extent,
+  type Lane as LaneData,
+  packLines,
+  rowExtent,
+  toLanes,
+} from "@/lib/medication-lanes";
 import {
   affectsDoseMeasures,
   clampDate,
@@ -21,6 +38,7 @@ import {
   fieldStates,
   formatStudyDay,
   type Gap,
+  groupVisitsByDate,
   type Highlight,
   isIntermittent,
   type LastUpdates,
@@ -36,25 +54,36 @@ import {
   type TimelineRow,
   timeTicks,
   timeWindow,
+  visitContext,
+  type VisitGroup,
   type Window,
 } from "@/lib/medications";
 import type { VisitDate } from "@/lib/queries/medications";
 import { cn } from "@/lib/utils";
+import { DailyDose } from "./daily-dose";
 import { DateSlider } from "./date-slider";
 import { ExposureCurve } from "./exposure-curve";
 import { ExposurePanel, type Jump } from "./exposure-panel";
 import { barFill, countGaps, FieldCell, type Fill, FILLS, GapSummary, isUnknownMed, MissingChip, TOOLTIP_WARN } from "./gaps";
 import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
 
-const LABEL_W = "24rem";
-/** Name, dose and compliance inside the label column. */
-const LABEL_COLS = "minmax(0,1fr) 4.25rem 3rem";
-/** Width (in % of the track) of the fade used for an unknown start or end. */
-const FADE_PCT = 4;
+/** Label column, and the name, dose and compliance inside it. */
+const LABEL_LAYOUT = {
+  narrow: { "--label-w": "24rem", "--label-cols": "minmax(0,1fr) 4.25rem 3rem" },
+  /** Room for "7.5 mg × 10/mo" on one line, and for a compliance range: "95% to 99%". */
+  wide: { "--label-w": "29rem", "--label-cols": "minmax(0,1fr) 7rem 6.5rem" },
+} as const;
+const LABEL_COLS = "var(--label-cols)";
 /** Room for the consent chip on the axis, in percent of the track. */
 const CONSENT_CHIP_PCT = 10;
-/** Text at the left edge of a track: above the guide lines, as the consent line would cross it. */
-const EDGE_LABEL = "z-1 bg-background pr-1 text-[10px] whitespace-nowrap text-muted-foreground";
+/** Text in a track. The guide lines pass behind it: the halo keeps it readable without covering them or a bar. */
+const TRACK_LABEL =
+  "text-[10px] leading-3 whitespace-nowrap text-muted-foreground [text-shadow:0_0_2px_var(--background),0_0_2px_var(--background),0_0_3px_var(--background)]";
+/** Height of a lane, and of each further line in it (another dose, or overlapping records), in rem. */
+const LANE_REM = 2.5;
+const LINE_REM = 1.75;
+
+const visitLabel = (g: VisitGroup) => g.events.map(eventShortLabel).join(" · ");
 
 /** Code first: the names of the special codes are long and get truncated. */
 const rowName = (r: TimelineRow) => (isUnknownMed(r) ? `${r.med.medId}: ${r.med.medName}` : r.med.medName);
@@ -80,15 +109,10 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const [gap, setGap] = useState<Gap | null>(null);
   const [family, setFamily] = useState<string | null>(null);
   const placed = data.rows.filter((r) => r.kind !== "undated");
+  const lanes = toLanes(placed);
   const undated = data.rows.filter((r) => r.kind === "undated");
   const w = useMemo(
-    () =>
-      timeWindow(
-        data.rows,
-        consent,
-        [...visits.map((v) => v.date), ...(updated ? [updated] : [])],
-        full,
-      ),
+    () => timeWindow(data.rows, consent, [...visits.map((v) => v.date), ...(updated ? [updated] : [])], full),
     [data.rows, consent, visits, updated, full],
   );
   const ticks = useMemo(() => timeTicks(w), [w]);
@@ -130,18 +154,30 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
     ...(consent && inWindow(consent) ? [{ key: "consent", label: "Consent", date: consent }] : []),
     ...shownVisits.map((v) => ({ key: v.event, label: eventShortLabel(v.event), date: v.date })),
   ];
+  const visitGroups = groupVisitsByDate(visits);
+  const shownVisitGroups = visitGroups.filter((g) => inWindow(g.date));
+  // With a 777 / 888 record, the measures of a class without records can still be NA.
+  const neverUsed = (cls: "ap" | "bzd") => prepared.byClass[cls].length === 0 && prepared.inconclusive.length === 0;
   const strips = [
-    { key: "ap", title: "Antipsychotic", unit: `haloperidol-eq. mg (${table === "leucht" ? "Leucht" : "standard"})`, exposure: measures.ap[table] },
-    { key: "bzd", title: "Benzodiazepine", unit: "diazepam-eq. mg", exposure: measures.bzd },
+    {
+      key: "ap",
+      title: "Antipsychotic",
+      unit: "haloperidol-eq. mg",
+      note: table === "leucht" ? " (Leucht)" : " (standard)",
+      exposure: measures.ap[table],
+    },
+    { key: "bzd", title: "Benzodiazepine", unit: "diazepam-eq. mg", note: "", exposure: measures.bzd },
   ] as const;
   const shownStrips = strips.filter((s) => prepared.byClass[s.key].length > 0);
   const groups = (["current", "past"] as const)
     .map((g) => ({
       key: g,
-      label: g === "current" ? "Current (during study)" : "Past (before screening)",
-      rows: placed.filter((r) => r.group === g),
+      label: g === "current" ? "During study (screening onward)" : "Past (before screening)",
+      lanes: lanes.filter((l) => l.group === g),
+      entries: placed.filter((r) => r.group === g).length,
     }))
-    .filter((g) => g.rows.length > 0);
+    .filter((g) => g.lanes.length > 0);
+  const labelLayout = lanes.some(needsWideColumns) ? "wide" : "narrow";
 
   return (
     <div className="space-y-4">
@@ -165,6 +201,8 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
           w={w}
           consent={consent}
           jumps={jumps}
+          context={visitContext(visitGroups, date, visitLabel)}
+          neverUsed={{ ap: neverUsed("ap"), bzd: neverUsed("bzd") }}
           measures={measures}
           table={table}
           onDate={setPicked}
@@ -180,17 +218,24 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
               No {selectedFamily.label.toLowerCase()} entries with missing {highlight.gap}
             </span>
           )}
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <ChevronRight className="size-3" /> ongoing (as of last form update)
-          </span>
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <span className="h-2.5 w-5 rounded-sm" style={{ background: "linear-gradient(to right, transparent, var(--viz-other))" }} />
-            unknown start / end
-          </span>
+          {ongoing > 0 && (
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <ChevronRight className="size-3" /> ongoing (as of last form update)
+            </span>
+          )}
+          {placed.some((r) => r.startUnknown || r.endUnknown) && (
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <span
+                className="h-2.5 w-5 rounded-sm"
+                style={{ background: "linear-gradient(to right, transparent, var(--viz-other))" }}
+              />
+              unknown start / end
+            </span>
+          )}
           {updated && placed.length > 0 && (
             <span className="flex items-center gap-1.5 text-muted-foreground">
               <span className={cn("h-2.5 w-5 border-l border-foreground/60", NO_DATA_SHADE)} />
-              after the last update: nothing recorded yet
+              after the last update ({updated}): nothing recorded yet
             </span>
           )}
           <GapLegend rows={data.rows} />
@@ -198,9 +243,31 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
       )}
 
       {placed.length > 0 && (
-        <div className="relative overflow-x-auto rounded-lg border" style={{ "--label-w": LABEL_W } as CSSProperties}>
-          <div className="min-w-[900px]">
-            <Axis w={w} ticks={ticks} consent={consent} visits={shownVisits} updated={updated}>
+        <div className="overflow-x-auto rounded-lg border" style={LABEL_LAYOUT[labelLayout] as CSSProperties}>
+          <div className="relative" style={{ minWidth: "calc(var(--label-w) + 32rem)" }}>
+            {/* Before the rows, so that the bars are drawn over them. Same box as the bar tracks, which have mx-2. */}
+            <div className={GUIDES} style={GUIDES_LEFT} aria-hidden>
+              {updated && (
+                <div
+                  className={cn("absolute inset-y-0 right-0 border-l border-foreground/60", NO_DATA_SHADE)}
+                  style={{ left: `${Math.max(0, positionPct(updated, w))}%` }}
+                />
+              )}
+              {consent && inWindow(consent) && (
+                <div
+                  className="absolute inset-y-0 border-l-2 border-foreground/60"
+                  style={{ left: `${positionPct(consent, w)}%` }}
+                />
+              )}
+              {shownVisitGroups.map((g) => (
+                <div
+                  key={g.date}
+                  className="absolute inset-y-0 border-l border-dashed border-foreground/20"
+                  style={{ left: `${positionPct(g.date, w)}%` }}
+                />
+              ))}
+            </div>
+            <Axis w={w} ticks={ticks} consent={consent} visits={shownVisitGroups}>
               <DateSlider date={date} w={w} consent={consent} onChange={setPicked} />
             </Axis>
             {groups.map((g) => (
@@ -208,24 +275,36 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                 <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">
                   {g.label}{" "}
                   <span className="font-normal text-muted-foreground">
-                    ({g.rows.length}){g.key === "past" && updates.past && ` · last updated ${updates.past}`}
+                    ({entriesText(g.lanes.length, g.entries)})
+                    {g.key === "past" && updates.past && ` · last updated ${updates.past}`}
                   </span>
                 </div>
-                {g.rows.map((r) => (
-                  <Row key={r.key} row={r} w={w} consent={consent} useLabels={useLabels} href={hrefs[r.key]} dimmed={isDimmed(r)} />
+                {g.lanes.map((l) => (
+                  <Lane key={l.key} lane={l} w={w} consent={consent} useLabels={useLabels} hrefs={hrefs} isDimmed={isDimmed} />
                 ))}
               </section>
             ))}
             {shownStrips.length > 0 && (
               <section>
-                <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">Cumulative exposure</div>
+                <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">Exposure over time</div>
                 {shownStrips.map((s) => {
                   const { key, color } = classFamily(s.title);
                   return (
-                    <div key={s.key} className={cn("transition-opacity", highlight.family && highlight.family !== key && "opacity-30")}>
+                    <div
+                      key={s.key}
+                      className={cn("transition-opacity", highlight.family && highlight.family !== key && "opacity-30")}
+                    >
+                      <DailyDose
+                        title={s.title}
+                        unit={`${s.unit} / day${s.note}`}
+                        color={color}
+                        points={curves[s.key]}
+                        w={w}
+                        onDate={setPicked}
+                      />
                       <ExposureCurve
                         title={s.title}
-                        unit={s.unit}
+                        unit={`${s.unit}${s.note}`}
                         color={color}
                         points={curves[s.key]}
                         marker={{ date, value: s.exposure.cumulativePrescribed.value }}
@@ -237,36 +316,21 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                 })}
               </section>
             )}
-            {/* Guide lines over the bar tracks (same box: the tracks have mx-2) */}
-            <div
-              className="pointer-events-none absolute top-0 right-2 bottom-0"
-              style={{ left: "calc(var(--label-w) + 0.5rem)" }}
-              aria-hidden
-            >
-              {updated && (
-                <div
-                  className={cn("absolute inset-y-0 right-0 border-l border-foreground/60", NO_DATA_SHADE)}
-                  style={{ left: `${Math.max(0, positionPct(updated, w))}%` }}
-                />
-              )}
-              {consent && inWindow(consent) && (
-                <div className="absolute inset-y-0 border-l-2 border-foreground/60" style={{ left: `${positionPct(consent, w)}%` }} />
-              )}
-              {shownVisits.map((v) => (
-                <div
-                  key={v.event}
-                  className="absolute inset-y-0 border-l border-dashed border-foreground/25"
-                  style={{ left: `${positionPct(v.date, w)}%` }}
-                />
-              ))}
-              <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-(--viz-8)" style={{ left: `${positionPct(date, w)}%` }} />
+            <div className={GUIDES} style={GUIDES_LEFT} aria-hidden>
+              <div
+                className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-(--viz-8)"
+                style={{ left: `${positionPct(date, w)}%` }}
+              />
             </div>
           </div>
         </div>
       )}
 
       {undated.length > 0 && (
-        <Section title={`Undated entries (${undated.length})`} note="No usable start or end date, so they can't be placed on the timeline.">
+        <Section
+          title={`Undated entries (${undated.length})`}
+          note="No usable start or end date, so they can't be placed on the timeline."
+        >
           <MedTable rows={undated} consent={consent} useLabels={useLabels} hrefs={hrefs} isDimmed={isDimmed} />
         </Section>
       )}
@@ -300,6 +364,13 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
     </div>
   );
 }
+
+const GUIDES = "pointer-events-none absolute top-0 right-2 bottom-0";
+const GUIDES_LEFT = { left: "calc(var(--label-w) + 0.5rem)" };
+
+/** "5 entries in 4 rows", or only the number when each has its own. */
+const entriesText = (rows: number, entries: number) =>
+  rows === entries ? String(entries) : `${entries} entries in ${rows} ${rows === 1 ? "row" : "rows"}`;
 
 /** Class colors. Selecting a class dims every entry of the others. */
 function ClassLegend({
@@ -372,28 +443,27 @@ function Axis({
   ticks,
   consent,
   visits,
-  updated,
   children,
 }: {
   w: Window;
   ticks: ReturnType<typeof timeTicks>;
   consent: string | null;
-  visits: VisitDate[];
-  /** Last update of the current-medication forms. */
-  updated: string | null;
+  visits: VisitGroup[];
   children: React.ReactNode;
 }) {
   const consentPct = consent ? positionPct(consent, w) : -1;
   const consentVisible = consentPct >= 0 && consentPct <= 100;
   // The chip slides from left- to right-aligned with consent, so it never leaves the track.
   const chipLeft = consentPct - (CONSENT_CHIP_PCT * consentPct) / 100;
-  // The window always reaches the last update, but may start after it.
-  const updatedPct = updated ? Math.max(0, positionPct(updated, w)) : 0;
   return (
     <div className="sticky top-0 z-10 bg-background text-[11px]">
       <AxisRow label="Date">
         {ticks.map((t) => (
-          <span key={t.date} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${positionPct(t.date, w)}%` }}>
+          <span
+            key={t.date}
+            className="absolute -translate-x-1/2 whitespace-nowrap"
+            style={{ left: `${positionPct(t.date, w)}%` }}
+          >
             {t.label}
           </span>
         ))}
@@ -407,7 +477,11 @@ function Axis({
               return !consentVisible || pct < chipLeft - 2 || pct > chipLeft + CONSENT_CHIP_PCT;
             })
             .map((t) => (
-              <span key={t.date} className="absolute -translate-x-1/2 whitespace-nowrap tabular-nums" style={{ left: `${positionPct(t.date, w)}%` }}>
+              <span
+                key={t.date}
+                className="absolute -translate-x-1/2 whitespace-nowrap tabular-nums"
+                style={{ left: `${positionPct(t.date, w)}%` }}
+              >
                 {studyDay(t.date, consent)}
               </span>
             ))}
@@ -423,33 +497,22 @@ function Axis({
         {!consent && <span className="text-muted-foreground">no consent date</span>}
       </AxisRow>
       <AxisRow label="Visits" muted tall>
-        {visits.map((v, i) => (
+        {visits.map((g, i) => (
           <span
-            key={v.event}
+            key={g.date}
             className={cn("absolute -translate-x-1/2 whitespace-nowrap", i % 2 ? "top-4" : "top-0")}
-            style={{ left: `${positionPct(v.date, w)}%` }}
-            title={`${v.event}: ${v.date}${consent ? ` (${formatStudyDay(studyDay(v.date, consent))})` : ""}`}
+            style={{ left: `${positionPct(g.date, w)}%` }}
+            title={`${g.events.join(", ")}: ${g.date}${consent ? ` (${formatStudyDay(studyDay(g.date, consent))})` : ""}`}
           >
-            {eventShortLabel(v.event)}
+            {visitLabel(g)}
           </span>
         ))}
       </AxisRow>
-      {updated && (
-        <AxisRow label="Last update" muted>
-          <div className={cn("absolute -top-1 right-0 bottom-0 border-l border-foreground/60", NO_DATA_SHADE)} style={{ left: `${updatedPct}%` }} />
-          <span
-            className="absolute -top-0.5 flex items-center gap-1 rounded border border-foreground/60 bg-background px-1 font-medium whitespace-nowrap text-foreground tabular-nums"
-            // Slides from left- to right-aligned with the date, so it never leaves the track.
-            style={{ left: `${updatedPct}%`, transform: `translateX(-${updatedPct}%)` }}
-            title={`Current medications last updated ${updated}${consent ? ` (${formatStudyDay(studyDay(updated, consent))})` : ""}. Nothing is recorded after this date.`}
-          >
-            <History className="size-3" aria-hidden />
-            {updated}
-          </span>
-        </AxisRow>
-      )}
       <div className="grid" style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}>
-        <div className="grid items-center gap-x-2 px-3 py-1.5 font-medium text-muted-foreground" style={{ gridTemplateColumns: LABEL_COLS }}>
+        <div
+          className="grid items-center gap-x-2 px-3 py-1.5 font-medium text-muted-foreground"
+          style={{ gridTemplateColumns: LABEL_COLS }}
+        >
           <span>As of (drag)</span>
           <span className="text-right">Dose</span>
           <span className="text-right" title="Compliance">
@@ -462,7 +525,17 @@ function Axis({
   );
 }
 
-function AxisRow({ label, children, muted, tall }: { label: string; children: React.ReactNode; muted?: boolean; tall?: boolean }) {
+function AxisRow({
+  label,
+  children,
+  muted,
+  tall,
+}: {
+  label: string;
+  children: React.ReactNode;
+  muted?: boolean;
+  tall?: boolean;
+}) {
   return (
     <div className="grid border-b" style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}>
       <div className="px-3 py-1 font-medium text-muted-foreground">{label}</div>
@@ -500,7 +573,9 @@ function DoseCell({ row: r, inline }: { row: TimelineRow; inline?: boolean }) {
     <>
       <FieldCell label="Dose" value={doseText(r)} state={f.dose} strong={strong} />
       {isIntermittent(r.med) && (
-        <Tag className={cn("whitespace-nowrap text-muted-foreground tabular-nums", inline ? "ml-1" : "text-[11px] leading-tight")}>
+        <Tag
+          className={cn("whitespace-nowrap text-muted-foreground tabular-nums", inline ? "ml-1" : "text-[11px] leading-tight")}
+        >
           × {f.frequency === "known" ? r.med.frequencyPerMonth : <MissingChip label="Frequency" strong={strong} />}/mo
         </Tag>
       )}
@@ -536,7 +611,11 @@ function details(r: TimelineRow, consent: string | null, useLabels: Record<strin
     value: state === "known" ? value() : state === "missing" ? "missing" : "not asked (intermittent use)",
   });
   const plain = (label: string, value: string): Detail => ({ label, value, state: "known" });
-  const date = (label: string, d: CleanDate): Detail => ({ label, value: dateText(d, consent), state: d.date ? "known" : "missing" });
+  const date = (label: string, d: CleanDate): Detail => ({
+    label,
+    value: dateText(d, consent),
+    state: d.date ? "known" : "missing",
+  });
   const indication = [m.indication, m.indicationComment && (m.indication ? `(${m.indicationComment})` : m.indicationComment)];
 
   const out = [
@@ -556,7 +635,10 @@ function details(r: TimelineRow, consent: string | null, useLabels: Record<strin
   );
   if (m.durationDays !== null)
     out.push(
-      plain("Duration", `${m.durationDays} days${m.durationSource && m.durationSource !== "dates" ? ` (from ${m.durationSource})` : ""}`),
+      plain(
+        "Duration",
+        `${m.durationDays} days${m.durationSource && m.durationSource !== "dates" ? ` (from ${m.durationSource})` : ""}`,
+      ),
     );
   const effect = effectText(r);
   if (effect) out.push(plain("Effect", effect));
@@ -567,42 +649,274 @@ function details(r: TimelineRow, consent: string | null, useLabels: Record<strin
 /** Fields the dose measures are computed from. */
 const MEASURE_FIELDS = new Set(["Dose", "Dose per intake", "Frequency", "Compliance", "Start", "End", "Ongoing as of"]);
 
-function Row({
-  row: r,
+const complianceKey = (r: TimelineRow) => `${fieldStates(r.med).compliance} ${complianceText(r)}`;
+/** Not judged on the lines of a lane: those depend on the window, and the columns must not change with it. */
+const needsWideColumns = ({ rows }: LaneData) => {
+  const levels = doseLevels(rows);
+  return (
+    (levels.length > 1 && rows.some((r) => isIntermittent(r.med))) ||
+    levels.some((l) => unique(rows.filter((r) => doseKey(r.med) === l).map(complianceKey)).length > 1)
+  );
+};
+
+/**
+ * Compliance of the entries on one line: "90%", or the range "95% to 99%" when
+ * they differ; each bar then shows its own. A missing one shows beside the range.
+ */
+function ComplianceCell({ rows }: { rows: TimelineRow[] }) {
+  const range = complianceRange(rows);
+  const missing = rows.find((r) => fieldStates(r.med).compliance === "missing");
+  // Not asked, missing, or a single value
+  if (!range || (rows.length === 1 && !missing)) {
+    const r = missing ?? rows[0];
+    return (
+      <FieldCell
+        label="Compliance"
+        value={complianceText(r)}
+        state={fieldStates(r.med).compliance}
+        strong={affectsDoseMeasures(r.med)}
+      />
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
+      {range.min === range.max ? `${fmtNum(range.min)}%` : `${fmtNum(range.min)}% to ${fmtNum(range.max)}%`}
+      {missing && <MissingChip label="Compliance" strong={affectsDoseMeasures(missing.med)} />}
+    </span>
+  );
+}
+
+/** One value per line of a lane, each level with its bars. */
+function LineCells({
+  lines,
+  isDimmed,
+  children,
+}: {
+  /** The entries on each line. */
+  lines: TimelineRow[][];
+  isDimmed: (r: TimelineRow) => boolean;
+  children: (rows: TimelineRow[]) => React.ReactNode;
+}) {
+  return (
+    <div className="relative text-right text-xs">
+      {lines.map((rows, i) => (
+        <div
+          key={rows[0].key}
+          className={cn(
+            "absolute inset-x-0 flex h-11 items-center justify-end transition-opacity",
+            rows.every(isDimmed) && "opacity-30",
+          )}
+          style={{ top: `${i * LINE_REM}rem` }}
+        >
+          <div>{children(rows)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const unique = <T,>(xs: T[]) => [...new Set(xs)];
+
+/** Dates of entries that have no bar, as they lie outside the window. */
+const datesText = (r: TimelineRow) => `${r.start.date ?? "?"} – ${r.end.date ?? "?"}`;
+
+/** Width kept free for the note on entries outside the window, in % of the track. */
+const NOTE_PCT = 9;
+
+/** One drug: its entries as segments on one track, with a line for each dose, the highest on top. */
+function Lane({
+  lane,
   w,
+  consent,
+  useLabels,
+  hrefs,
+  isDimmed,
+}: {
+  lane: LaneData;
+  w: Window;
+  consent: string | null;
+  useLabels: Record<string, string>;
+  hrefs: Record<string, string>;
+  isDimmed: (r: TimelineRow) => boolean;
+}) {
+  const { rows } = lane;
+  const placed = rows.map((row) => ({ row, extent: rowExtent(row, w) }));
+  const segments = placed.filter((p) => p.extent.outside === null);
+  const levels = doseLevels(rows);
+  // Entries without a bar get a note on the line of their dose.
+  const notes = levels.flatMap((level) =>
+    (["before", "after"] as const)
+      .map((side) => ({
+        level,
+        side,
+        rows: placed.filter((p) => p.extent.outside === side && doseKey(p.row.med) === level).map((p) => p.row),
+      }))
+      .filter((n) => n.rows.length > 0),
+  );
+  // The notes are laid out like segments, so no bar covers them.
+  const boxes = [
+    ...segments.map(({ row, extent }) => ({ left: extent.left, right: extent.right, level: doseKey(row.med), rows: [row] })),
+    ...notes.map(({ level, side, rows }) => ({
+      left: side === "before" ? 0 : 100 - NOTE_PCT,
+      right: side === "before" ? NOTE_PCT : 100,
+      level,
+      rows,
+    })),
+  ];
+  const lines = packLines(boxes, levels);
+  /** The entries on each line, in start order. */
+  const lineRows = Array.from({ length: Math.max(...lines) + 1 }, (_, line) => {
+    const on = new Set(boxes.flatMap((b, i) => (lines[i] === line ? b.rows : [])));
+    return rows.filter((row) => on.has(row));
+  });
+  /** Free width from the start of a segment to whatever comes next on its line. */
+  const room = (i: number) =>
+    Math.min(100, ...boxes.filter((b, k) => k !== i && lines[k] === lines[i] && b.left > boxes[i].left).map((b) => b.left)) -
+    boxes[i].left;
+
+  const allDimmed = rows.every(isDimmed);
+  const latest = rows[rows.length - 1];
+  const name = rowName(latest);
+  const flags = unique(rows.flatMap((r) => r.flags));
+  const sub = [
+    isUnknownMed(latest) ? "Unknown medication" : humanize(latest.med.medClass.toLowerCase()),
+    unique(rows.map((r) => medUseLabel(r, useLabels) ?? "use missing")).join(", "),
+  ].join(" · ");
+
+  return (
+    <div
+      className="grid border-t transition-opacity hover:bg-muted/40"
+      style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}
+    >
+      <div className="grid gap-x-2 px-3" style={{ gridTemplateColumns: LABEL_COLS }}>
+        {/* Level with the first line */}
+        <div className={cn("flex h-11 min-w-0 items-center gap-1.5 transition-opacity", allDimmed && "opacity-30")}>
+          <span
+            className="size-2 shrink-0 rounded-sm"
+            style={FILLS[isUnknownMed(latest) ? "hatched" : "solid"](latest.family.color)}
+          />
+          <div className="min-w-0 leading-tight">
+            <Link
+              href={hrefs[latest.key]}
+              prefetch={false}
+              className="block truncate rounded-sm text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              title={rows.length > 1 ? `${name} (latest of ${rows.length} entries)` : name}
+            >
+              {name}
+            </Link>
+            <div className="truncate text-[11px] text-muted-foreground">{sub}</div>
+          </div>
+          {flags.length > 0 && (
+            <span title={flags.join("\n")} className="ml-auto shrink-0 text-amber-600 dark:text-amber-400">
+              <AlertTriangle className="size-3.5" />
+            </span>
+          )}
+        </div>
+        <LineCells lines={lineRows} isDimmed={isDimmed}>
+          {(on) => <DoseCell row={on[0]} inline={lineRows.length > 1} />}
+        </LineCells>
+        <LineCells lines={lineRows} isDimmed={isDimmed}>
+          {(on) => <ComplianceCell rows={on} />}
+        </LineCells>
+      </div>
+      <div className="relative mx-2 mt-px" style={{ height: `${LANE_REM + (lineRows.length - 1) * LINE_REM}rem` }}>
+        {segments.map(({ row, extent }, i) => (
+          <Segment
+            key={row.key}
+            row={row}
+            extent={extent}
+            line={lines[i]}
+            room={room(i)}
+            showValues={rows.length > 1}
+            consent={consent}
+            useLabels={useLabels}
+            href={hrefs[row.key]}
+            dimmed={isDimmed(row)}
+          />
+        ))}
+        {notes.map((n, k) => (
+          <OutsideNote
+            key={`${n.level} ${n.side}`}
+            side={n.side}
+            rows={n.rows}
+            line={lines[segments.length + k]}
+            short={boxes.some((b, i) => i !== segments.length + k && lines[i] === lines[segments.length + k])}
+            hrefs={hrefs}
+            dimmed={n.rows.every(isDimmed)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Dose and compliance of one entry, as shown with its bar. Compliance is left out where it isn't asked. */
+const entryValues = (r: TimelineRow) => [
+  doseText(r) ? doseKey(r.med) : "dose missing",
+  ...(fieldStates(r.med).compliance === "notAsked" ? [] : [complianceText(r) || "?%"]),
+];
+
+/** Stands for the entries of one dose before or after the window. `short`: it shares its line. */
+function OutsideNote({
+  side,
+  rows,
+  line,
+  short,
+  hrefs,
+  dimmed,
+}: {
+  side: "before" | "after";
+  rows: TimelineRow[];
+  line: number;
+  short: boolean;
+  hrefs: Record<string, string>;
+  dimmed: boolean;
+}) {
+  const before = side === "before";
+  const dates = rows.map(datesText);
+  const text = short ? `${rows.length} ${before ? "earlier" : "later"}` : `${dates.join(", ")} (outside window)`;
+  return (
+    <Link
+      href={hrefs[rows[rows.length - 1].key]}
+      prefetch={false}
+      title={`Outside the window:\n${rows.map((r, i) => [dates[i], ...entryValues(r)].join(", ")).join("\n")}`}
+      className={cn(
+        "absolute transition-opacity hover:underline",
+        TRACK_LABEL,
+        before ? "left-0" : "right-0",
+        dimmed && "opacity-30",
+      )}
+      style={{ top: `${0.9375 + line * LINE_REM}rem` }}
+    >
+      {before ? `← ${text}` : `${text} →`}
+    </Link>
+  );
+}
+
+/** The bar of one entry, with its dose and compliance above it when the lane has several entries. */
+function Segment({
+  row: r,
+  extent: { left, right, clippedLeft, clippedRight },
+  line,
+  room,
+  showValues,
   consent,
   useLabels,
   href,
   dimmed,
 }: {
   row: TimelineRow;
-  w: Window;
+  extent: Extent;
+  line: number;
+  /** Width available to the label, in % of the track. */
+  room: number;
+  /** The entry shares its lane, so the columns don't say which values are its own. */
+  showValues: boolean;
   consent: string | null;
   useLabels: Record<string, string>;
   href: string;
   dimmed: boolean;
 }) {
-  const s = r.start.date;
-  const e = r.end.date;
-  // Raw positions (may fall outside 0–100 when clipped by the window).
-  let left: number;
-  let right: number;
-  if (s && e) {
-    left = positionPct(s < e ? s : e, w);
-    right = positionPct(s < e ? e : s, w);
-  } else if (s) {
-    left = positionPct(s, w);
-    // The measures treat a 777 / 888 record without an end as covering every later day: so does its bar.
-    right = isInconclusive(r.med) ? Math.max(100, left + FADE_PCT) : left + FADE_PCT;
-  } else {
-    right = positionPct(e!, w);
-    left = right - FADE_PCT;
-  }
-  const clippedLeft = left < 0;
-  const clippedRight = right > 100;
-  const outside = right < 0 || left > 100;
-  const l = Math.max(0, left);
-  const width = Math.max(0.6, Math.min(100, right) - l);
   const color = r.family.color;
   // The fade is a mask, so it works on solid and hatched bars alike.
   const maskImage = r.startUnknown
@@ -611,120 +925,89 @@ function Row({
       ? "linear-gradient(to right, black 30%, transparent)"
       : undefined;
   const fill = FILLS[barFill(r)](color);
-  const states = fieldStates(r.med);
   const strong = affectsDoseMeasures(r.med);
   const info = details(r, consent, useLabels);
   const name = rowName(r);
-  const ariaLabel = `${name}: ${info.map((d) => `${d.label} ${d.value}`).join("; ")}`;
-  const sub = [
-    isUnknownMed(r) ? "Unknown medication" : humanize(r.med.medClass.toLowerCase()),
-    medUseLabel(r, useLabels) ?? "use missing",
-  ].join(" · ");
+  const labels = [
+    clippedLeft && r.start.date && `← since ${r.start.date}`,
+    ...(showValues ? entryValues(r).map((v, i) => (i > 0 ? `· ${v}` : v)) : []),
+  ].filter((l): l is string => !!l);
 
   return (
     <div
-      className={cn("grid border-t transition-opacity hover:bg-muted/40", dimmed && "opacity-30")}
-      style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}
+      className={cn("pointer-events-none absolute inset-x-0 h-10 transition-opacity", dimmed && "opacity-30")}
+      style={{ top: `${line * LINE_REM}rem` }}
     >
-      <div className="grid items-center gap-x-2 px-3 py-1" style={{ gridTemplateColumns: LABEL_COLS }}>
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="size-2 shrink-0 rounded-sm" style={FILLS[isUnknownMed(r) ? "hatched" : "solid"](color)} />
-          <div className="min-w-0 leading-tight">
-            <Link
-              href={href}
-              prefetch={false}
-              className="block truncate rounded-sm text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-              title={name}
-            >
-              {name}
-            </Link>
-            <div className="truncate text-[11px] text-muted-foreground">{sub}</div>
-          </div>
-          {r.flags.length > 0 && (
-            <span title={r.flags.join("\n")} className="ml-auto shrink-0 text-amber-600 dark:text-amber-400">
-              <AlertTriangle className="size-3.5" />
+      {labels.length > 0 && (
+        // A label that doesn't fit wraps out of view: a cut-off dose would read as another dose.
+        <div
+          className={cn("absolute top-0.5 flex h-3 flex-wrap overflow-hidden", TRACK_LABEL)}
+          style={{ left: `${left}%`, width: `${room}%` }}
+        >
+          <span className="h-3 w-0" />
+          {labels.map((l) => (
+            <span key={l} className="pr-1">
+              {l}
             </span>
-          )}
+          ))}
         </div>
-        <div className="text-right text-xs">
-          <DoseCell row={r} />
-        </div>
-        <div className="text-right text-xs">
-          <FieldCell label="Compliance" value={complianceText(r)} state={states.compliance} strong={strong} />
-        </div>
-      </div>
-      <div className="relative mx-2 h-10">
-        {clippedLeft && !outside && s && (
-          <span className={cn("absolute top-0 left-0", EDGE_LABEL)}>
-            ← since {s}
-          </span>
-        )}
-        {outside ? (
-          <span className={cn("absolute top-3.5", EDGE_LABEL, left > 100 ? "right-0" : "left-0")}>
-            {left > 100 ? `after window: ${s ?? e} →` : `← ${s ?? "?"} – ${e ?? "?"} (outside window)`}
-          </span>
-        ) : (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Link
-                href={href}
-                // Each entry has its own URL, and a form page is large.
-                prefetch={false}
-                aria-label={ariaLabel}
-                className={cn(
-                  "absolute top-3.5 flex h-3.5 items-center rounded-[4px] ring-offset-1 hover:ring-2 hover:ring-foreground/40",
-                  clippedLeft && "rounded-l-none",
-                  clippedRight && "rounded-r-none",
-                  r.flags.length > 0 && "outline-2 outline-offset-1 outline-amber-500 outline-dashed",
-                )}
-                style={{ left: `${l}%`, width: `${width}%` }}
-              >
-                {/* The fill is a child: a mask on the link would also clip its ring and outline. */}
-                <span
-                  className="size-full rounded-[inherit]"
-                  // No border where the window cuts the bar off: it doesn't end there.
-                  style={{ ...fill, ...(clippedLeft && { borderLeft: 0 }), ...(clippedRight && { borderRight: 0 }), maskImage }}
-                />
-              </Link>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-sm text-xs">
-              {/* single block child: TooltipContent is inline-flex */}
-              <div className="min-w-0">
-                <div className="mb-1 font-medium">{name}</div>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
-                  {info.map((d) => (
-                    <div key={d.label} className="contents">
-                      <dt className="opacity-70">{d.label}</dt>
-                      <dd
-                        className={cn(
-                          "break-words",
-                          d.state === "missing" && (strong && MEASURE_FIELDS.has(d.label) ? TOOLTIP_WARN : "italic opacity-80"),
-                          d.state === "notAsked" && "opacity-60",
-                        )}
-                      >
-                        {d.value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                {r.flags.map((f) => (
-                  <div key={f} className={cn("mt-1", TOOLTIP_WARN)}>
-                    ⚠ {f}
-                  </div>
-                ))}
-                <div className="mt-1 opacity-70">Click to go to this entry in the source form</div>
+      )}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Link
+            href={href}
+            // Each entry has its own URL, and a form page is large.
+            prefetch={false}
+            aria-label={`${name}: ${info.map((d) => `${d.label} ${d.value}`).join("; ")}`}
+            className={cn(
+              "pointer-events-auto absolute top-3.5 flex h-3.5 items-center rounded-[4px] ring-offset-1 hover:ring-2 hover:ring-foreground/40",
+              clippedLeft && "rounded-l-none",
+              clippedRight && "rounded-r-none",
+              r.flags.length > 0 && "outline-2 outline-offset-1 outline-amber-500 outline-dashed",
+            )}
+            // 1px short, so a gap separates it from an entry that starts where it ends.
+            style={{ left: `${left}%`, width: `max(2px, ${right - left}% - 1px)` }}
+          >
+            {/* The fill is a child: a mask on the link would also clip its ring and outline. */}
+            <span
+              className="size-full rounded-[inherit]"
+              // No border where the window cuts the bar off: it doesn't end there.
+              style={{ ...fill, ...(clippedLeft && { borderLeft: 0 }), ...(clippedRight && { borderRight: 0 }), maskImage }}
+            />
+          </Link>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-sm text-xs">
+          {/* single block child: TooltipContent is inline-flex */}
+          <div className="min-w-0">
+            <div className="mb-1 font-medium">{name}</div>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
+              {info.map((d) => (
+                <div key={d.label} className="contents">
+                  <dt className="opacity-70">{d.label}</dt>
+                  <dd
+                    className={cn(
+                      "break-words",
+                      d.state === "missing" && (strong && MEASURE_FIELDS.has(d.label) ? TOOLTIP_WARN : "italic opacity-80"),
+                      d.state === "notAsked" && "opacity-60",
+                    )}
+                  >
+                    {d.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {r.flags.map((f) => (
+              <div key={f} className={cn("mt-1", TOOLTIP_WARN)}>
+                ⚠ {f}
               </div>
-            </TooltipContent>
-          </Tooltip>
-        )}
-        {r.ongoing && !outside && e && !clippedRight && (
-          <ChevronRight
-            className="absolute top-[11px] size-5"
-            style={{ left: `calc(${Math.min(100, right)}% - 6px)`, color }}
-            aria-hidden
-          />
-        )}
-      </div>
+            ))}
+            <div className="mt-1 opacity-70">Click to go to this entry in the source form</div>
+          </div>
+        </TooltipContent>
+      </Tooltip>
+      {r.ongoing && r.end.date && !clippedRight && (
+        <ChevronRight className="absolute top-[11px] size-5" style={{ left: `calc(${right}% - 6px)`, color }} aria-hidden />
+      )}
     </div>
   );
 }
@@ -817,7 +1100,10 @@ function MedTable({
         </thead>
         <tbody className="divide-y">
           {sorted.map((r) => (
-            <tr key={r.key} className={cn("transition-opacity", r.flags.length > 0 && "bg-amber-500/5", isDimmed(r) && "opacity-30")}>
+            <tr
+              key={r.key}
+              className={cn("transition-opacity", r.flags.length > 0 && "bg-amber-500/5", isDimmed(r) && "opacity-30")}
+            >
               <td className="py-1 pr-3">
                 {/* td ignores max-width in auto table layout: truncate an inner block */}
                 <Link href={hrefs[r.key]} prefetch={false} className="block max-w-72 truncate hover:underline" title={rowName(r)}>
@@ -859,4 +1145,3 @@ function MedTable({
     </div>
   );
 }
-

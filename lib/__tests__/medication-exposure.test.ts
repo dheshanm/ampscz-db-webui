@@ -47,14 +47,34 @@ describe("recordState", () => {
     ["on the start day", {}, "2024-01-01", { started: true, active: true, days: 1 }],
     ["on the last day taken", {}, "2024-01-10", { started: true, active: true, days: 10 }],
     ["after a stopped record", {}, "2024-01-11", { started: true, active: false, days: 10 }],
-    ["past the last contact", { stopped: false }, "2024-01-11", { started: true, active: null, days: null, cause: "ongoingPastContact" }],
+    [
+      "past the last contact",
+      { stopped: false },
+      "2024-01-11",
+      { started: true, active: null, days: null, cause: "ongoingPastContact" },
+    ],
     ["end unknown", { end: null }, "2024-01-01", { started: true, active: null, days: null, cause: "endUnknown" }],
-    ["end before start", { end: "2023-06-01" }, "2024-01-05", { started: true, active: null, days: null, cause: "endBeforeStart" }],
+    [
+      "end before start",
+      { end: "2023-06-01" },
+      "2024-01-05",
+      { started: true, active: null, days: null, cause: "endBeforeStart" },
+    ],
     ["start unknown, ended", { start: null }, "2024-02-01", { started: true, active: false, days: null, cause: "startUnknown" }],
     ["start unknown, not ended yet", { start: null }, "2024-01-05", { started: null, active: null, cause: "startUnknown" }],
     ["undated current", { start: null, end: null }, "2024-01-05", { started: null, active: null, cause: "startUnknown" }],
-    ["undated past", { start: null, end: null, sourceForm: PAST, durationDays: 30 }, "2024-01-05", { started: true, active: false, days: 30 }],
-    ["undated past, no duration", { start: null, end: null, sourceForm: PAST }, "2024-01-05", { started: true, days: null, cause: "undatedNoDuration" }],
+    [
+      "undated past",
+      { start: null, end: null, sourceForm: PAST, durationDays: 30 },
+      "2024-01-05",
+      { started: true, active: false, days: 30 },
+    ],
+    [
+      "undated past, no duration",
+      { start: null, end: null, sourceForm: PAST },
+      "2024-01-05",
+      { started: true, days: null, cause: "undatedNoDuration" },
+    ],
   ])("%s", (_, over, date, expected) => {
     expect(recordState(med(over), date, strict)).toMatchObject(expected);
   });
@@ -120,7 +140,9 @@ describe("intermittent use", () => {
       expect([e.cumulativePrescribed.value, e.cumulativeTaken.value, e.days.value]).toEqual([null, null, 10]);
       expect(reasonTexts(e.cumulativeTaken.reasons)).toEqual(["haloperidol: frequency missing (intermittent use)"]);
     }
-    expect(causes(ap([prn({ dosage: null, frequencyPerMonth: null })], "2024-01-10").cumulativePrescribed)).toEqual(["missingDose"]);
+    expect(causes(ap([prn({ dosage: null, frequencyPerMonth: null })], "2024-01-10").cumulativePrescribed)).toEqual([
+      "missingDose",
+    ]);
   });
 
   it("ignores the frequency of daily use and of a missing use", () => {
@@ -195,7 +217,14 @@ describe("missing data", () => {
     const e = m.ap.standard;
     expect([e.cumulativePrescribed.value, e.prescribedOnDay.value, e.takenOnDay.value]).toEqual([null, null, null]);
     expect(e.documented).toEqual({ days: 5, prescribed: 50, taken: 25, prescribedOnDay: 10, takenOnDay: 5, used: true });
-    expect(m.bzd.documented).toEqual({ days: 0, prescribed: null, taken: null, prescribedOnDay: null, takenOnDay: null, used: false });
+    expect(m.bzd.documented).toEqual({
+      days: 0,
+      prescribed: null,
+      taken: null,
+      prescribedOnDay: null,
+      takenOnDay: null,
+      used: false,
+    });
   });
 
   it("takes the known dose of the day from the latest record of each drug", () => {
@@ -208,7 +237,11 @@ describe("missing data", () => {
 
   it("separates an unknown known part (null) from a known 0", () => {
     expect(ap([med({ dosage: null })], "2024-01-05").documented).toMatchObject({ days: 5, prescribed: null, taken: null });
-    expect(ap([med({ compliance: null })], "2024-01-05").documented).toMatchObject({ prescribed: 50, taken: null, takenOnDay: null });
+    expect(ap([med({ compliance: null })], "2024-01-05").documented).toMatchObject({
+      prescribed: 50,
+      taken: null,
+      takenOnDay: null,
+    });
     expect(ap([med({ compliance: 0 })], "2024-01-05").documented).toMatchObject({ taken: 0, takenOnDay: 0 });
   });
 
@@ -239,7 +272,16 @@ describe("contributions", () => {
       med({ medIdx: 2, dosage: 25, start: "2024-01-05", end: "2024-01-08" }),
       med({ medIdx: 3, ...risperidone, start: "2024-01-07", end: "2024-02-02", compliance: null }),
       med({ medIdx: 4, sourceForm: PAST, start: null, end: null, durationDays: 12 }),
-      med({ medIdx: 5, medId: 201, medName: "olanzapine", use: 2, frequencyPerMonth: 7, start: "2024-01-10", end: "2024-02-15", stopped: false }),
+      med({
+        medIdx: 5,
+        medId: 201,
+        medName: "olanzapine",
+        use: 2,
+        frequencyPerMonth: 7,
+        start: "2024-01-10",
+        end: "2024-02-15",
+        stopped: false,
+      }),
       med({ medIdx: 6, medId: 235, medName: "quetiapine", dosage: null, start: "2024-01-25", end: "2024-01-30" }),
     ];
     const seen = { value: 0, na: 0 };
@@ -334,7 +376,11 @@ describe("contributions", () => {
   });
 
   it("sorts drugs by amount, unknown last; their days can exceed the days taken", () => {
-    const meds = [med({ dosage: null }), med({ medIdx: 2, ...risperidone }), med({ medIdx: 3, medId: 220, medName: "fluphenazine", dosage: 5 })];
+    const meds = [
+      med({ dosage: null }),
+      med({ medIdx: 2, ...risperidone }),
+      med({ medIdx: 3, medId: 220, medName: "fluphenazine", dosage: 5 }),
+    ];
     const e = ap(meds, "2024-01-10");
     expect(groupByDrug(e.contributions.cumulative, "prescribed").map((g) => g.medId)).toEqual([220, 300, 122]);
     expect(groupByDrug(e.contributions.cumulative, "days").map((g) => g.amount)).toEqual([10, 10, 10]);
@@ -344,7 +390,12 @@ describe("contributions", () => {
   it("names what is missing", () => {
     const of = (over: Partial<MedRow>) => ap([med(over)], "2024-01-05").contributions.cumulative[0];
     expect(of({ dosage: null })).toMatchObject({ prescribed: null, prescribedCause: "missingDose", days: 5 });
-    expect(of({ compliance: null })).toMatchObject({ prescribed: 50, prescribedCause: null, taken: null, takenCause: "missingCompliance" });
+    expect(of({ compliance: null })).toMatchObject({
+      prescribed: 50,
+      prescribedCause: null,
+      taken: null,
+      takenCause: "missingCompliance",
+    });
     expect(of({ medId: 75 })).toMatchObject({ factor: null, prescribedCause: "noEquivalent" });
   });
 
@@ -406,7 +457,11 @@ describe("exposureCurve", () => {
     let nas = 0;
     for (let d = w.start; d <= w.end; d = addDays(d, 1)) {
       const e = measuresAt(p, d, null, opts).ap.standard;
-      const exact = { prescribed: e.cumulativePrescribed.value, taken: e.cumulativeTaken.value, documented: e.documented.prescribed };
+      const exact = {
+        prescribed: e.cumulativePrescribed.value,
+        taken: e.cumulativeTaken.value,
+        documented: e.documented.prescribed,
+      };
       const hi = points.find((q) => q.date >= d)!;
       const lo = points.findLast((q) => q.date <= d)!;
       const t = hi === lo ? 0 : positionPct(d, { start: lo.date, end: hi.date }) / 100;
@@ -420,6 +475,34 @@ describe("exposureCurve", () => {
     }
     expect(nas).toBeGreaterThan(0);
     expect(points.length).toBeLessThan(25);
+  });
+
+  it("holds the exact daily dose from each point to the next", () => {
+    const meds = [
+      med({ start: "2023-12-01", end: "2024-01-20" }),
+      med({ medIdx: 2, dosage: 25, start: "2024-01-05", end: "2024-01-08" }),
+      med({ medIdx: 3, medId: 300, medName: "risperidone", dosage: 3, start: "2024-01-07", end: "2024-02-02", compliance: null }),
+      med({ medIdx: 4, sourceForm: PAST, start: null, end: null, durationDays: 12 }),
+      med({ medIdx: 5, medId: 201, medName: "olanzapine", start: "2024-02-10", end: "2024-02-15", stopped: false }),
+      med({ medIdx: 6, medId: 888, medClass: "SPECIAL CODE", start: "2024-01-10", end: "2024-01-12" }),
+    ];
+    const w = { start: "2023-12-20", end: "2024-03-01" };
+    const opts = { undatedFrom: "2023-12-28" };
+    const p = prepareMeds(meds);
+    const points = exposureCurve(p, "ap", w, "standard", opts);
+    const seen = new Set<string>();
+    for (let d = w.start; d <= w.end; d = addDays(d, 1)) {
+      const e = measuresAt(p, d, null, opts).ap.standard;
+      const at = points.findLast((q) => q.date <= d)!;
+      expect([d, at.prescribedOnDay, at.takenOnDay, at.documentedOnDay]).toEqual([
+        d,
+        e.prescribedOnDay.value,
+        e.takenOnDay.value,
+        e.documented.prescribedOnDay,
+      ]);
+      seen.add(at.prescribedOnDay === null ? "NA" : at.takenOnDay === null ? "taken NA" : "known");
+    }
+    expect([...seen].sort()).toEqual(["NA", "known", "taken NA"]);
   });
 });
 

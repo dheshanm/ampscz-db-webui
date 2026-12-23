@@ -242,6 +242,30 @@ export function visitsSince(visits: string[], updated: string, today: string): n
   return visits.filter((v) => v <= today && daysBetween(updated, v) > VISIT_GRACE_DAYS).length;
 }
 
+/* ------------------------------------------------------------------ visits */
+
+export interface VisitGroup {
+  date: string;
+  /** Events on that date, in the order given. */
+  events: string[];
+}
+
+/** Visits by date. Several visits on one date are common. */
+export function groupVisitsByDate(visits: { event: string; date: string }[]): VisitGroup[] {
+  const byDate = new Map<string, string[]>();
+  for (const v of visits) byDate.set(v.date, [...(byDate.get(v.date) ?? []), v.event]);
+  return [...byDate].map(([date, events]) => ({ date, events })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** "at M12", "between M12 and M18", "before Scr" or "after M24". null without visits. */
+export function visitContext(groups: VisitGroup[], date: string, label: (g: VisitGroup) => string): string | null {
+  if (groups.length === 0) return null;
+  const next = groups.findIndex((g) => g.date >= date);
+  if (next === -1) return `after ${label(groups[groups.length - 1])}`;
+  if (groups[next].date === date) return `at ${label(groups[next])}`;
+  return next === 0 ? `before ${label(groups[0])}` : `between ${label(groups[next - 1])} and ${label(groups[next])}`;
+}
+
 /* ------------------------------------------------------------------ classes */
 
 export interface ClassFamily {
@@ -384,11 +408,9 @@ const LEAD_IN_DAYS = 14;
  */
 export function timeWindow(rows: TimelineRow[], consent: string | null, visits: string[], full: boolean): Window {
   const placed = rows.filter((r) => r.kind !== "undated");
-  const all = [
-    ...placed.flatMap((r) => [r.start.date, r.end.date]),
-    ...visits,
-    ...(consent ? [consent] : []),
-  ].filter((d): d is string => !!d);
+  const all = [...placed.flatMap((r) => [r.start.date, r.end.date]), ...visits, ...(consent ? [consent] : [])].filter(
+    (d): d is string => !!d,
+  );
   if (all.length === 0) {
     const anchor = consent ?? "2020-01-01";
     return { start: addDays(anchor, -365), end: addDays(anchor, 365) };
@@ -438,7 +460,17 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export function timeTicks(w: Window): Tick[] {
   const spanDays = (toUtcMs(w.end) - toUtcMs(w.start)) / DAY_MS;
   const stepMonths =
-    spanDays > 365 * 40 ? 120 : spanDays > 365 * 16 ? 60 : spanDays > 365 * 8 ? 24 : spanDays > 365 * 4 ? 12 : spanDays > 365 * 1.5 ? 3 : 1;
+    spanDays > 365 * 40
+      ? 120
+      : spanDays > 365 * 16
+        ? 60
+        : spanDays > 365 * 8
+          ? 24
+          : spanDays > 365 * 4
+            ? 12
+            : spanDays > 365 * 1.5
+              ? 3
+              : 1;
   let y = Number(w.start.slice(0, 4));
   let m = Number(w.start.slice(5, 7)) - 1;
   // Advance to the first month boundary inside the window that is a multiple of the step.

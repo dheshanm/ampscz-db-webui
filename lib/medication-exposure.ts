@@ -280,8 +280,7 @@ function dailyDose(med: MedRow, cls: ExposureClass, table: DoseTable): DailyDose
   const { mg, compliance } = effectiveDailyDose(med);
   const factor = doseFactor(med, cls, table);
   if (mg === null || factor === null) {
-    const cause: Cause =
-      cleanNumber(med.dosage) === null ? "missingDose" : mg === null ? "missingFrequency" : "noEquivalent";
+    const cause: Cause = cleanNumber(med.dosage) === null ? "missingDose" : mg === null ? "missingFrequency" : "noEquivalent";
     return { prescribed: null, taken: null, prescribedCause: cause, takenCause: cause };
   }
   const prescribed = mg * factor;
@@ -522,12 +521,7 @@ function statesOn(recs: Rec[], day: number, opts: ExposureOptions): StatedRec[] 
 }
 
 /** All derived measures on a date. */
-export function measuresAt(
-  p: PreparedMeds,
-  date: string,
-  age: AgeReference | null,
-  opts: ExposureOptions,
-): ExposureMeasures {
+export function measuresAt(p: PreparedMeds, date: string, age: AgeReference | null, opts: ExposureOptions): ExposureMeasures {
   const day = dayNumber(date);
   const covering = inconclusiveOn(p, day);
   const perClass = <T>(f: (k: ClassPrefix) => T) =>
@@ -639,12 +633,18 @@ export interface CurvePoint {
   prescribed: number | null;
   taken: number | null;
   documented: number;
+  /** Dose on the date itself. It holds until the next point. null = NA. */
+  prescribedOnDay: number | null;
+  takenOnDay: number | null;
+  /** Known part of the prescribed dose on the date. null = none known. */
+  documentedOnDay: number | null;
 }
 
 /**
- * Cumulative dose over the window. Totals are linear between breakpoints (a
- * record starting or ending), and a total can only turn NA between two adjacent
- * days that are both breakpoints. So these points describe the curve exactly.
+ * Cumulative and daily dose over the window. Totals are linear between
+ * breakpoints (a record starting or ending), and a total can only turn NA between
+ * two adjacent days that are both breakpoints. The daily dose only changes at a
+ * breakpoint. So these points describe both exactly.
  */
 export function exposureCurve(
   p: PreparedMeds,
@@ -677,6 +677,9 @@ export function exposureCurve(
         prescribed: e.cumulativePrescribed.value,
         taken: e.cumulativeTaken.value,
         documented: e.documented.prescribed ?? 0,
+        prescribedOnDay: e.prescribedOnDay.value,
+        takenOnDay: e.takenOnDay.value,
+        documentedOnDay: e.documented.prescribedOnDay,
       };
     });
 }

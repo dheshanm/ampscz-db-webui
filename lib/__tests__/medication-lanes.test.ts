@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import { complianceRange, doseKey, doseLevels, packLines, rowExtent, toLanes } from "../medication-lanes";
+import { type MedRow, toTimelineRows } from "../medications";
+
+const PAST = "past_pharmaceutical_treatment";
+const med = (over: Partial<MedRow>): MedRow => ({
+  sourceForm: "current_pharmaceutical_treatment_floating_med_125",
+  medIdx: 1,
+  medId: 130,
+  medName: "lurasidone/Latuda",
+  medClass: "ANTIPSYCHOTIC",
+  indication: null,
+  indicationComment: null,
+  dosage: 40,
+  use: 1,
+  frequencyPerMonth: null,
+  compliance: 90,
+  start: "2024-01-11",
+  end: "2024-01-31",
+  stopped: true,
+  durationDays: null,
+  durationSource: null,
+  ...over,
+});
+const rowsOf = (meds: MedRow[]) => toTimelineRows(meds, "2024-01-01", "2025-06-01").rows;
+/** 100 days: 1 day = 1%. */
+const w = { start: "2024-01-01", end: "2024-04-10" };
+const linesOf = (meds: MedRow[]) => {
+  const rows = rowsOf(meds);
+  return packLines(
+    rows.map((r) => ({ ...rowExtent(r, w), level: doseKey(r.med) })),
+    doseLevels(rows),
+  );
+};
+
+describe("toLanes", () => {
+  const idx = (meds: MedRow[]) => toLanes(rowsOf(meds)).map((l) => l.rows.map((r) => r.med.medIdx));
+
+  it("puts the records of one drug on one lane, in start order", () => {
+    expect(
+      idx([
+        med({ medIdx: 1, dosage: 20, start: "2024-03-01", end: "2024-03-20" }),
+        med({ medIdx: 2, medId: 200, start: "2024-02-01", end: "2024-02-10" }),
+        med({ medIdx: 3 }),
+      ]),
+    ).toEqual([[3, 1], [2]]);
+  });
+
+  it("keeps past records and special codes apart", () => {
+    const special = { medClass: "SPECIAL CODE", medId: 777 };
+    expect(
+      idx([
+        med({ medIdx: 1, ...special }),
+        med({ medIdx: 2, ...special }),
+        med({ medIdx: 3, sourceForm: PAST }),
+        med({ medIdx: 4, sourceForm: PAST }),
+      ]),
+    ).toEqual([[1], [2], [3], [4]]);
+  });
+
+  it("keeps the records of a catch-all code apart: they can be different drugs", () => {
+    const antihistamine = { medId: 525, medName: "antihistamines: Benadryl, Zyrtec", medClass: "ALLERGY/COLD" };
+    expect(idx([med({ medIdx: 1, ...antihistamine }), med({ medIdx: 2, ...antihistamine, dosage: 10 })])).toEqual([[1], [2]]);
+  });
+
+  it("does not mix a past and a current record of one drug", () => {
+    expect(idx([med({ medIdx: 1 }), med({ medIdx: 1, sourceForm: PAST })])).toEqual([[1], [1]]);
+  });
+});
+
+describe("rowExtent", () => {
+  const extent = (over: Partial<MedRow>) => rowExtent(rowsOf([med(over)])[0], w);
+
+  it("clips to the window", () => {
+    expect(extent({})).toMatchObject({ left: 10, right: 30, clippedLeft: false, clippedRight: false, outside: null });
+    expect(extent({ start: "2023-01-01" })).toMatchObject({ left: 0, right: 30, clippedLeft: true });
+    expect(extent({ start: "2022-01-01", end: "2023-01-01" }).outside).toBe("before");
+    expect(extent({ start: "2024-05-01", end: "2024-05-02" }).outside).toBe("after");
+  });
+
+  it("draws a short fade for an unknown end, but the rest of the window for a 777 / 888 record", () => {
+    expect(extent({ end: null })).toMatchObject({ left: 10, right: 14 });
+    expect(extent({ end: null, medClass: "SPECIAL CODE", medId: 888 })).toMatchObject({ left: 10, right: 100 });
+  });
+});
+
+describe("packLines", () => {
+  const later = { medIdx: 2, start: "2024-01-31", end: "2024-02-20" };
+
+  it("keeps one dose on one line, also when it is resumed", () => {
+    expect(linesOf([med({}), med(later)])).toEqual([0, 0]);
+    expect(linesOf([med({}), med({ ...later, dosage: 20 }), med({ medIdx: 3, start: "2024-03-01", end: "2024-03-10" })])).toEqual(
+      [0, 1, 0],
+    );
+  });
+
+  it("gives each dose its own line, the highest on top, although a line is free", () => {
+    expect(linesOf([med({}), med({ ...later, dosage: 20 })])).toEqual([0, 1]);
+    expect(linesOf([med({}), med({ ...later, dosage: 60 })])).toEqual([1, 0]);
+    expect(linesOf([med({ dosage: null }), med(later)])).toEqual([1, 0]);
+  });
+
+  it("stacks overlapping entries of one dose above the next dose", () => {
+    expect(
+      linesOf([med({}), med({ medIdx: 2, start: "2024-01-20", end: "2024-02-20" }), med({ ...later, medIdx: 3, dosage: 20 })]),
+    ).toEqual([0, 1, 2]);
+  });
+
+  it("orders intermittent doses by their daily average", () => {
+    const prn = (medIdx: number, dosage: number, frequencyPerMonth: number) => med({ medIdx, use: 2, dosage, frequencyPerMonth });
+    expect(doseLevels(rowsOf([prn(1, 500, 6), prn(2, 500, 10), prn(3, 1000, 4)]))).toEqual([
+      "500 mg × 10/mo",
+      "1000 mg × 4/mo",
+      "500 mg × 6/mo",
+    ]);
+  });
+});
+
+describe("complianceRange", () => {
+  const range = (values: (number | null)[]) =>
+    complianceRange(rowsOf(values.map((compliance, i) => med({ medIdx: i + 1, compliance }))));
+
+  it("spans the known values, whatever their order", () => {
+    expect(range([99, 75, 95])).toEqual({ min: 75, max: 99 });
+    expect(range([90])).toEqual({ min: 90, max: 90 });
+  });
+
+  it("leaves out missing values and codes, but not 0", () => {
+    expect(range([90, null, -9])).toEqual({ min: 90, max: 90 });
+    expect(range([0, 50])).toEqual({ min: 0, max: 50 });
+    expect(range([null, -3])).toBeNull();
+  });
+});

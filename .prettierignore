@@ -1,0 +1,11 @@
+.next
+node_modules
+public
+scratch
+pnpm-lock.yaml
+next-env.d.ts
+AGENTS.md
+# generated
+lib/db-types.ts
+# from shadcn
+components/ui
