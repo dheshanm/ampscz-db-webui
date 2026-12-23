@@ -7,6 +7,7 @@ import {
   fieldStates,
   lastUpdates,
   matchesHighlight,
+  medNameVariable,
   type MedRow,
   positionPct,
   rowGaps,
@@ -37,6 +38,17 @@ const med = (over: Partial<MedRow>): MedRow => ({
   durationDays: null,
   durationSource: null,
   ...over,
+});
+
+describe("medNameVariable", () => {
+  it("names the entry's variable in each source form", () => {
+    expect(medNameVariable(med({ medIdx: 4 }))).toBe("chrpharm_med4_name");
+    // The second floating form continues the numbering.
+    expect(medNameVariable(med({ medIdx: 26, sourceForm: "current_pharmaceutical_treatment_floating_med_2650" }))).toBe(
+      "chrpharm_med26_name",
+    );
+    expect(medNameVariable(med({ medIdx: 2, sourceForm: "past_pharmaceutical_treatment" }))).toBe("chrpharm_med2_name_past");
+  });
 });
 
 describe("cleanMedDate", () => {

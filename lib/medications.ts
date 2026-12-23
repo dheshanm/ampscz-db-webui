@@ -25,6 +25,14 @@ export interface MedRow {
   durationSource: string | null;
 }
 
+const isPast = (med: MedRow) => med.sourceForm.startsWith("past");
+
+/** Identifies an entry within a subject. */
+export const medKey = (med: MedRow) => `${med.sourceForm}:${med.medIdx}`;
+
+/** The source form's variable with the entry's medication (as read by compute_medication.py). */
+export const medNameVariable = (med: MedRow) => `chrpharm_med${med.medIdx}_name${isPast(med) ? "_past" : ""}`;
+
 /* ------------------------------------------------------------------ missing fields */
 
 const MISSING_NUMBERS = new Set([-9, -3, 99999, 999999]);
@@ -332,9 +340,9 @@ export function toTimelineRows(meds: MedRow[], consent: string | null, today: st
     else kind = "range";
 
     rows.push({
-      key: `${med.sourceForm}:${med.medIdx}`,
+      key: medKey(med),
       med,
-      group: med.sourceForm.startsWith("past") ? "past" : "current",
+      group: isPast(med) ? "past" : "current",
       family: classFamily(med.medClass),
       start,
       end,

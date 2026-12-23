@@ -27,9 +27,21 @@ export const rowId = (field: string) => `field-${field}`;
 /** Clears the app header (48px) and the find bar. */
 export const SCROLL_MARGIN = "scroll-mt-28";
 
-/** False if the row isn't on the page (e.g. filtered out). */
+/**
+ * False if the row isn't on the page (e.g. filtered out). Not getElementById:
+ * Next keeps earlier pages in the document, hidden, and those can have the same row.
+ */
 export function scrollToId(id: string): boolean {
-  const el = document.getElementById(id);
+  const el = [...document.querySelectorAll(`[id="${CSS.escape(id)}"]`)].find((e) => e.getClientRects().length > 0);
   el?.scrollIntoView({ block: "start" });
-  return el !== null;
+  return el !== undefined;
+}
+
+/**
+ * Identifies the visit: new for every link followed, the same again after
+ * back / forward. Empty in browsers without the Navigation API.
+ */
+export function visitKey(): string {
+  const { navigation } = window as { navigation?: { currentEntry?: { key: string } | null } };
+  return navigation?.currentEntry?.key ?? "";
 }

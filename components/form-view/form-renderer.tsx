@@ -22,7 +22,7 @@ import { pipeText, type ResolvedRefs } from "@/lib/piping";
 import { type Scope, scopeQuery } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { BranchBadge, missingCodesRead } from "./branch-badge";
-import { FormContext, type FormContextValue, rowId, SCROLL_MARGIN, scrollToId, useFormContext } from "./form-context";
+import { FormContext, type FormContextValue, rowId, SCROLL_MARGIN, scrollToId, useFormContext, visitKey } from "./form-context";
 import { FindBar, type Section, Toggle } from "./form-toolbar";
 import { PipedText } from "./piped-text";
 
@@ -66,12 +66,6 @@ export function FormRenderer({
   const [showText, setShowText] = useState(true);
   const [ignoreBranching, setIgnoreBranching] = useState(false);
   const [query, setQuery] = useState("");
-  const [lastLinked, setLastLinked] = useState(linked);
-  if (linked !== lastLinked) {
-    // Following a link leaves the search, or the row could be filtered out.
-    setLastLinked(linked);
-    setQuery("");
-  }
   const q = useDeferredValue(query).trim().toLowerCase();
 
   const pathname = usePathname();
@@ -80,11 +74,18 @@ export function FormRenderer({
     [form, event, refs, linked, pathname, scope],
   );
 
-  // Once per link, when its row is on the page.
-  const scrolledTo = useRef<string | null>(null);
+  // Once per visit. Next hides a page instead of unmounting it, and shows it
+  // again (running this effect) for a new link to it as well as for "back",
+  // which should return to where the reader was.
+  const scrolledFor = useRef<string | null>(null);
   useEffect(() => {
-    if (linked === scrolledTo.current || q) return;
-    if (!linked || scrollToId(rowId(linked))) scrolledTo.current = linked;
+    if (!linked) return;
+    const visit = `${visitKey()} ${linked}`;
+    if (scrolledFor.current === visit) return;
+    // An earlier search could filter the row out. Clearing it runs this again.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new visit is only known from the browser history
+    if (q) setQuery("");
+    else if (scrollToId(rowId(linked))) scrolledFor.current = visit;
   }, [linked, q]);
 
   // The list shrinks to the matches: start at the first one, not wherever the page was scrolled to.

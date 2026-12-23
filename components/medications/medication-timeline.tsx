@@ -25,6 +25,7 @@ import {
   isIntermittent,
   type LastUpdates,
   matchesHighlight,
+  medKey,
   type MedSortKey,
   medStatus,
   type SortDir,
@@ -67,7 +68,7 @@ interface Props {
   age: AgeReference | null;
   /** med_use code -> dictionary label. */
   useLabels: Record<string, string>;
-  /** row key -> source form record. */
+  /** medKey -> the entry's variable in its source form. */
   hrefs: Record<string, string>;
 }
 
@@ -273,11 +274,17 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
       {data.noMeds.length > 0 && (
         <Section title="Reported no medications">
           <ul className="list-disc pl-5 text-sm">
-            {[...new Set(data.noMeds.map((m) => m.sourceForm))].map((f) => (
-              <li key={f}>
-                “No meds” recorded on <code className="text-xs">{f}</code>
-              </li>
-            ))}
+            {/* One per form, although a form can record it more than once. */}
+            {data.noMeds
+              .filter((m, i, all) => all.findIndex((o) => o.sourceForm === m.sourceForm) === i)
+              .map((m) => (
+                <li key={m.sourceForm}>
+                  “No meds” recorded on{" "}
+                  <Link href={hrefs[medKey(m)]} prefetch={false} className="font-mono text-xs break-all hover:underline">
+                    {m.sourceForm}
+                  </Link>
+                </li>
+              ))}
           </ul>
         </Section>
       )}
@@ -572,7 +579,7 @@ function Row({
   w: Window;
   consent: string | null;
   useLabels: Record<string, string>;
-  href?: string;
+  href: string;
   dimmed: boolean;
 }) {
   const s = r.start.date;
@@ -623,9 +630,14 @@ function Row({
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="size-2 shrink-0 rounded-sm" style={FILLS[isUnknownMed(r) ? "hatched" : "solid"](color)} />
           <div className="min-w-0 leading-tight">
-            <div className="truncate text-sm" title={name}>
+            <Link
+              href={href}
+              prefetch={false}
+              className="block truncate rounded-sm text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              title={name}
+            >
               {name}
-            </div>
+            </Link>
             <div className="truncate text-[11px] text-muted-foreground">{sub}</div>
           </div>
           {r.flags.length > 0 && (
@@ -655,7 +667,9 @@ function Row({
           <Tooltip>
             <TooltipTrigger asChild>
               <Link
-                href={href ?? "#"}
+                href={href}
+                // Each entry has its own URL, and a form page is large.
+                prefetch={false}
                 aria-label={ariaLabel}
                 className={cn(
                   "absolute top-3.5 flex h-3.5 items-center rounded-[4px] ring-offset-1 hover:ring-2 hover:ring-foreground/40",
@@ -698,7 +712,7 @@ function Row({
                     ⚠ {f}
                   </div>
                 ))}
-                <div className="mt-1 opacity-70">Click to open the source form</div>
+                <div className="mt-1 opacity-70">Click to go to this entry in the source form</div>
               </div>
             </TooltipContent>
           </Tooltip>
@@ -806,7 +820,7 @@ function MedTable({
             <tr key={r.key} className={cn("transition-opacity", r.flags.length > 0 && "bg-amber-500/5", isDimmed(r) && "opacity-30")}>
               <td className="py-1 pr-3">
                 {/* td ignores max-width in auto table layout: truncate an inner block */}
-                <Link href={hrefs[r.key]} className="block max-w-72 truncate hover:underline" title={rowName(r)}>
+                <Link href={hrefs[r.key]} prefetch={false} className="block max-w-72 truncate hover:underline" title={rowName(r)}>
                   {rowName(r)}
                 </Link>
               </td>
