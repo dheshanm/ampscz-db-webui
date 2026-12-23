@@ -7,7 +7,7 @@
  * forms_derived.medication_derived.
  *
  * Differences from the pipeline:
- *   - `undatedFrom` (see ExposureOptions). null = exact pipeline rule.
+ *   - `undatedFrom` and `from` (see ExposureOptions). null = exact pipeline rule.
  *   - every NA carries the records that caused it, and `documented` gives the
  *     part of an exposure that rests on known days only.
  */
@@ -50,6 +50,7 @@ export type Cause =
   | "startUnknown"
   | "undatedEarlier"
   | "undatedNoDuration"
+  | "undatedBeforeRange"
   | "inconclusive"
   | "missingDose"
   | "missingFrequency"
@@ -77,6 +78,12 @@ export interface ExposureOptions {
    * only ever evaluates the screening and baseline visits).
    */
   undatedFrom: string | null;
+  /**
+   * First day that counts for the cumulative doses and the days taken. They then
+   * cover the range from it to the date. null = from the first record on
+   * (pipeline rule). Every other measure is about the date itself.
+   */
+  from?: string | null;
 }
 
 /** A medication row with cleaned dates as day numbers. */
@@ -362,6 +369,41 @@ function inconclusiveBefore(p: PreparedMeds, day: number): Rec[] {
   return p.inconclusive.filter((r) => r.start === null || r.start <= day);
 }
 
+/** 777 / 888 records that can overlap the range from `from` to the day. */
+function inconclusiveWithin(p: PreparedMeds, from: number | null, day: number): Rec[] {
+  return inconclusiveBefore(p, day).filter((r) => from === null || r.end === null || r.end >= from);
+}
+
+/** An interval without the days before `from`. null = nothing left. */
+const clipTo = (from: number | null, [s, e]: [number, number]): [number, number] | null => {
+  const start = from === null ? s : Math.max(s, from);
+  return start <= e ? [start, e] : null;
+};
+
+/**
+ * The states as they count for a total from `from` on. A record that ended before
+ * it is left out, or whatever is missing in it would make the total NA. Only days
+ * are cut off, so which record supplies the dose on the remaining ones is the same.
+ */
+function statesWithin(states: StatedRec[], from: number | null, undatedFrom: number | null): StatedRec[] {
+  if (from === null) return states;
+  return states.flatMap(({ rec, state }): StatedRec[] => {
+    if (state.interval) {
+      const interval = clipTo(from, state.interval);
+      return interval ? [{ rec, state: { ...state, interval, days: interval[1] - interval[0] + 1 } }] : [];
+    }
+    if (rec.start !== null) return [{ rec, state }];
+    // Start unknown, but over before the range.
+    if (rec.end !== null) return rec.end < from && rec.med.stopped !== false ? [] : [{ rec, state }];
+    // Undated past use: before `undatedFrom`, but not known when.
+    if (rec.med.sourceForm === PAST_FORM) {
+      if (undatedFrom !== null && from >= undatedFrom) return [];
+      if (state.days !== null) return [{ rec, state: { ...state, days: null, cause: "undatedBeforeRange" } }];
+    }
+    return [{ rec, state }];
+  });
+}
+
 function currentUse(states: StatedRec[], covering: Rec[]): Measure<0 | 1> {
   if (states.some((s) => s.state.active === true)) return known(1);
   const reasons = [...inconclusiveReasons(covering), ...states.filter((s) => s.state.active === null).map(because)];
@@ -400,9 +442,10 @@ function contribution(
   };
 }
 
-/** Exposure of one class on known days only, per record: see DocumentedPart. */
+/** Exposure of one class on known days only, per record: see DocumentedPart. `states` as from statesWithin. */
 function knownUse(
   states: StatedRec[],
+  from: number | null,
   cls: ExposureClass,
   day: number,
   table: DoseTable,
@@ -416,7 +459,8 @@ function knownUse(
     else if (rec.start !== null) {
       // Ongoing past the last contact: known up to it. End unusable: only the first dose is known.
       const end = rec.end !== null && rec.end >= rec.start ? Math.min(rec.end, day) : rec.start;
-      dated.push({ rec, interval: [rec.start, end] });
+      const interval = clipTo(from, [rec.start, end]);
+      if (interval) dated.push({ rec, interval });
     }
   }
   const supplied = suppliedPeriods(dated);
@@ -449,19 +493,24 @@ function classExposure(
   cls: ExposureClass,
   day: number,
   table: DoseTable,
+  opts: ExposureOptions,
 ): ClassExposure {
   const covering = inconclusiveOn(p, day);
   const before = inconclusiveBefore(p, day);
   const started = states.filter((s) => s.state.started === true);
+  // For the totals (days and cumulative doses) only.
+  const from = opts.from ? dayNumber(opts.from) : null;
+  const within = statesWithin(states, from, opts.undatedFrom ? dayNumber(opts.undatedFrom) : null);
+  const counted = within.filter((s) => s.state.started === true);
 
   // Days unknown: affects days and both cumulative doses alike.
   const dayReasons = [
-    ...inconclusiveReasons(before),
-    ...states.filter((s) => s.state.started === null || (s.state.started && s.state.days === null)).map(because),
+    ...inconclusiveReasons(inconclusiveWithin(p, from, day)),
+    ...within.filter((s) => s.state.started === null || (s.state.started && s.state.days === null)).map(because),
   ];
-  const dated = started.flatMap(({ rec, state }) => (state.interval ? [{ rec, interval: state.interval }] : []));
+  const dated = counted.flatMap(({ rec, state }) => (state.interval ? [{ rec, interval: state.interval }] : []));
   // Undated records (duration only) are assumed not to overlap and are added on top.
-  const undated = started.filter(({ state }) => !state.interval && state.days !== null);
+  const undated = counted.filter(({ state }) => !state.interval && state.days !== null);
   const days =
     dayReasons.length > 0
       ? na<number>(dayReasons)
@@ -491,7 +540,7 @@ function classExposure(
     return reasons.length > 0 ? na(reasons) : known(sum);
   };
 
-  const knownPart = knownUse(states, cls, day, table);
+  const knownPart = knownUse(within, from, cls, day, table);
   const contributions = {
     cumulative: knownPart.contributions,
     onDay: onDay.map(([rec, n]) => contribution(rec, [[day, day]], n, cls, table)),
@@ -528,7 +577,7 @@ export function measuresAt(p: PreparedMeds, date: string, age: AgeReference | nu
     Object.fromEntries(CLASS_KEYS.map((k) => [k, f(k)])) as Record<ClassPrefix, T>;
   const states = perClass((k) => statesOn(p.byClass[k], day, opts));
   const current = perClass((k) => currentUse(states[k], covering));
-  const exposure = (cls: ExposureClass, table: DoseTable) => classExposure(p, states[cls], current[cls], cls, day, table);
+  const exposure = (cls: ExposureClass, table: DoseTable) => classExposure(p, states[cls], current[cls], cls, day, table, opts);
 
   const all = CLASS_KEYS.flatMap((k) => states[k]);
   const started = all.filter((s) => s.state.started === true);
@@ -644,7 +693,8 @@ export interface CurvePoint {
  * Cumulative and daily dose over the window. Totals are linear between
  * breakpoints (a record starting or ending), and a total can only turn NA between
  * two adjacent days that are both breakpoints. The daily dose only changes at a
- * breakpoint. So these points describe both exactly.
+ * breakpoint. So these points describe both exactly. With `opts.from`, the totals
+ * are only meaningful from that date on, which is then a point as well.
  */
 export function exposureCurve(
   p: PreparedMeds,
@@ -667,11 +717,12 @@ export function exposureCurve(
     const from = dayNumber(opts.undatedFrom);
     [from - 1, from].forEach(add);
   }
+  if (opts.from) add(dayNumber(opts.from));
   return [...days]
     .sort((a, b) => a - b)
     .map((day) => {
       const states = statesOn(p.byClass[cls], day, opts);
-      const e = classExposure(p, states, currentUse(states, inconclusiveOn(p, day)), cls, day, table);
+      const e = classExposure(p, states, currentUse(states, inconclusiveOn(p, day)), cls, day, table, opts);
       return {
         date: dayToDate(day),
         prescribed: e.cumulativePrescribed.value,
@@ -717,6 +768,7 @@ const CAUSE_TEXT: Record<Cause, (m: MedRow) => string> = {
   startUnknown: () => "start date unknown",
   undatedEarlier: () => "undated past use: may not have started yet",
   undatedNoDuration: () => "undated past use, duration unknown",
+  undatedBeforeRange: () => "undated past use: may lie before the range",
   inconclusive: (m) => `medications not known (code ${m.medId})`,
   missingDose: () => "dose missing",
   missingFrequency: () => "frequency missing (intermittent use)",

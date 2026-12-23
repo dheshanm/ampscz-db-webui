@@ -1,7 +1,7 @@
 "use client";
 
 import type { CurvePoint } from "@/lib/medication-exposure";
-import { positionPct, type Window } from "@/lib/medications";
+import { outsideWindow, positionPct, type Window } from "@/lib/medications";
 import { cn } from "@/lib/utils";
 import { useDateScrub } from "./date-slider";
 
@@ -128,14 +128,18 @@ type Series = "prescribed" | "taken" | "documented";
 
 /** Cumulative dose. */
 export function ExposureCurve({
-  points,
+  points: all,
   marker,
+  from,
   ...strip
 }: StripProps & {
   /** Cumulative prescribed dose on the selected date (null = NA). */
   marker: { date: string; value: number | null };
+  /** First day that counts. null = from the first record on. */
+  from: string | null;
 }) {
   const { w, color } = strip;
+  const points = from ? all.filter((p) => p.date >= from) : all;
   const max = niceMax(Math.max(...points.flatMap((p) => [p.prescribed ?? 0, p.taken ?? 0, p.documented])));
   const y = (v: number) => 100 - (v / max) * 100;
 
@@ -158,7 +162,7 @@ export function ExposureCurve({
   return (
     <Strip
       {...strip}
-      measure="cumulative dose"
+      measure={from ? "cumulative dose since range start" : "cumulative dose"}
       max={max}
       ticks={[max, max / 2, 0]}
       height={5.5}
@@ -170,7 +174,8 @@ export function ExposureCurve({
         </>
       }
       overlay={
-        marker.value !== null && (
+        marker.value !== null &&
+        !outsideWindow(marker.date, w) && (
           <span
             className="pointer-events-none absolute size-2.5 -translate-1/2 rounded-full ring-2 ring-background"
             style={{ left: `${positionPct(marker.date, w)}%`, top: `${y(marker.value)}%`, background: color }}

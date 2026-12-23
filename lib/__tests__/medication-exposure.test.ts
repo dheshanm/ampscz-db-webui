@@ -259,6 +259,116 @@ describe("missing data", () => {
   });
 });
 
+describe("selected range", () => {
+  const within = (meds: MedRow[], from: string | null, date: string, undatedFrom: string | null = null) =>
+    measuresAt(prepareMeds(meds), date, null, { undatedFrom, from }).ap.standard;
+  /** Overlapping records of one drug, a second drug, and a gap. */
+  const known = [
+    med({ start: "2023-12-01", end: "2024-01-20" }),
+    med({ medIdx: 2, dosage: 25, start: "2024-01-05", end: "2024-01-08" }),
+    med({ medIdx: 3, medId: 300, medName: "risperidone", dosage: 3, start: "2024-01-07", end: "2024-02-02" }),
+    med({ medIdx: 4, dosage: 5, start: "2024-02-10", end: "2024-02-15" }),
+  ];
+
+  it("is the difference of two totals for known records, on every day", () => {
+    for (const from of ["2023-11-01", "2023-12-01", "2024-01-06", "2024-01-09", "2024-02-05"]) {
+      const before = within(known, null, addDays(from, -1));
+      for (let d = from; d <= "2024-02-20"; d = addDays(d, 1)) {
+        const [e, total] = [within(known, from, d), within(known, null, d)];
+        for (const k of ["cumulativePrescribed", "cumulativeTaken", "days"] as const)
+          expect(e[k].value).toBeCloseTo(total[k].value! - before[k].value!, 6);
+        // About the date itself, so the start doesn't matter.
+        for (const k of ["prescribedOnDay", "takenOnDay", "history"] as const) expect(e[k]).toEqual(total[k]);
+      }
+    }
+  });
+
+  it("changes nothing from the first record on", () => {
+    const meds = [...known, med({ medIdx: 5, medId: 201, medName: "olanzapine", start: "2024-02-01", stopped: false })];
+    for (const date of ["2023-12-05", "2024-01-06", "2024-03-01"])
+      expect(within(meds, "2023-12-01", date)).toEqual(within(meds, null, date));
+  });
+
+  it("leaves out what is missing before the range, but not what is missing in it", () => {
+    const later = med({ medIdx: 9, start: "2024-03-01", end: "2024-03-10" });
+    const cases = [
+      med({ dosage: null }),
+      med({ start: null }),
+      med({ medId: 888, medClass: "SPECIAL CODE" }),
+      med({ medId: 888, medClass: "SPECIAL CODE", start: null }),
+    ];
+    for (const m of cases) {
+      expect(within([m, later], null, "2024-03-10").cumulativePrescribed.value).toBeNull();
+      expect(within([m, later], "2024-01-11", "2024-03-10").cumulativePrescribed.value).toBe(100);
+      expect(within([m, later], "2024-01-10", "2024-03-10").cumulativePrescribed.value).toBeNull();
+    }
+  });
+
+  it("stays NA when a record from before the range may still be taken in it", () => {
+    const from = "2024-02-01";
+    expect(causes(within([med({ end: null })], from, "2024-03-01").days)).toEqual(["endUnknown"]);
+    expect(causes(within([med({ stopped: false })], from, "2024-03-01").days)).toEqual(["ongoingPastContact"]);
+    expect(causes(within([med({ start: null, stopped: false })], from, "2024-03-01").days)).toEqual(["startUnknown"]);
+    // None of the known days are in the range.
+    expect(within([med({ stopped: false })], from, "2024-03-01").documented).toMatchObject({
+      days: 0,
+      prescribed: null,
+      used: true,
+    });
+  });
+
+  it("counts undated past use by the position of the range to consent", () => {
+    const meds = [med({ sourceForm: PAST, start: null, end: null, durationDays: 30 }), med({ medIdx: 2, start: "2024-01-01" })];
+    const consent = "2023-06-01";
+    expect(within(meds, null, "2024-01-10", consent).days.value).toBe(40);
+    expect(within(meds, consent, "2024-01-10", consent).days.value).toBe(10);
+    const early = within(meds, "2023-05-31", "2024-01-10", consent);
+    expect(causes(early.cumulativePrescribed)).toEqual(["undatedBeforeRange"]);
+    expect(early.documented).toMatchObject({ days: 10, prescribed: 100 });
+    expect(causes(within(meds, "2024-01-01", "2024-01-10", null).days)).toEqual(["undatedBeforeRange"]);
+    // History is not about the range.
+    expect(within([meds[0]], consent, "2024-01-10", consent).history.value).toBe("past");
+  });
+
+  it("has contributions that add up, without records from before the range", () => {
+    const e = within(known, "2024-01-21", "2024-02-20");
+    expect(e.contributions.cumulative.map((c) => [c.med.medIdx, c.days])).toEqual([
+      [3, 13],
+      [4, 6],
+    ]);
+    expect(e.contributions.cumulative.some(isReplaced)).toBe(false);
+    const sum = e.contributions.cumulative.reduce((n, c) => n + c.prescribed!, 0);
+    expect(sum).toBeCloseTo(e.cumulativePrescribed.value!, 6);
+  });
+
+  it("has a curve that is exact on every day of the range", () => {
+    const meds = [
+      ...known,
+      med({ medIdx: 5, sourceForm: PAST, start: null, end: null, durationDays: 12 }),
+      med({ medIdx: 6, start: null, end: "2023-12-20" }),
+      med({ medIdx: 7, medId: 201, medName: "olanzapine", start: "2024-02-16", end: "2024-02-18", stopped: false }),
+    ];
+    const w = { start: "2023-11-20", end: "2024-03-01" };
+    const p = prepareMeds(meds);
+    const seen = new Set<string>();
+    for (const from of ["2023-12-10", "2023-12-28", "2024-01-06"]) {
+      const opts = { undatedFrom: "2023-12-28", from };
+      const points = exposureCurve(p, "ap", w, "standard", opts);
+      expect(points.some((q) => q.date === from)).toBe(true);
+      for (let d = from; d <= w.end; d = addDays(d, 1)) {
+        const want = measuresAt(p, d, null, opts).ap.standard.cumulativePrescribed.value;
+        const hi = points.find((q) => q.date >= d)!;
+        const lo = points.findLast((q) => q.date <= d)!;
+        const t = hi === lo ? 0 : positionPct(d, { start: lo.date, end: hi.date }) / 100;
+        seen.add(want === null ? "NA" : "known");
+        if (want === null) expect([lo.prescribed, hi.prescribed]).toEqual([null, null]);
+        else expect(lo.prescribed! + (hi.prescribed! - lo.prescribed!) * t).toBeCloseTo(want, 6);
+      }
+    }
+    expect([...seen].sort()).toEqual(["NA", "known"]);
+  });
+});
+
 describe("contributions", () => {
   const risperidone = { medId: 300, medName: "risperidone/Risperdal", dosage: 2 };
   /** null = no known amount. */

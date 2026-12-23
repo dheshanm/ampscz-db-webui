@@ -1,23 +1,32 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDays,
   affectsDoseMeasures,
   ageText,
+  clampRange,
   classFamily,
   cleanMedDate,
   fieldStates,
+  formatDays,
   groupVisitsByDate,
   lastUpdates,
   matchesHighlight,
   medNameVariable,
   type MedRow,
+  medStatus,
+  MIN_VIEW_DAYS,
+  moveRange,
+  outsideWindow,
+  placeChips,
   positionPct,
+  resizeRange,
   rowGaps,
+  sortMedRows,
+  spanDays,
   studyDay,
   timeTicks,
   timeWindow,
   toTimelineRows,
-  sortMedRows,
-  medStatus,
   visitContext,
   visitsSince,
 } from "../medications";
@@ -345,6 +354,116 @@ describe("timeWindow / ticks", () => {
     const long = timeTicks({ start: "1994-06-01", end: "2025-06-01" });
     expect(long.length).toBeLessThan(10);
     expect(long.every((t) => /^\d{4}$/.test(t.label))).toBe(true);
+  });
+});
+
+describe("view range", () => {
+  const bounds = { start: "2020-01-01", end: "2024-12-31" };
+  const range = { start: "2022-01-01", end: "2022-12-31" };
+
+  it("clamps to the bounds and to the shortest view", () => {
+    expect(clampRange(range, bounds)).toEqual(range);
+    expect(clampRange({ start: "2010-01-01", end: "2030-01-01" }, bounds)).toEqual(bounds);
+    expect(clampRange({ start: "2022-01-01", end: "2022-01-02" }, bounds)).toEqual({ start: "2022-01-01", end: "2022-01-15" });
+    // Entirely outside, as for another subject
+    expect(clampRange({ start: "2001-01-01", end: "2002-01-01" }, bounds)).toEqual({ start: "2020-01-01", end: "2020-01-15" });
+    expect(clampRange({ start: "2031-01-01", end: "2032-01-01" }, bounds)).toEqual({ start: "2024-12-17", end: "2024-12-31" });
+  });
+
+  it("moves one end, not past the other one or the bounds", () => {
+    expect(resizeRange(range, "start", "2021-05-01", bounds)).toEqual({ ...range, start: "2021-05-01" });
+    expect(resizeRange(range, "start", "2023-05-01", bounds)).toEqual({ ...range, start: "2022-12-17" });
+    expect(resizeRange(range, "end", "2021-05-01", bounds)).toEqual({ ...range, end: "2022-01-15" });
+    expect(resizeRange(range, "end", "2031-01-01", bounds)).toEqual({ ...range, end: bounds.end });
+  });
+
+  it("shifts without changing the length", () => {
+    expect(moveRange(range, 10, bounds)).toEqual({ start: "2022-01-11", end: "2023-01-10" });
+    expect(moveRange(range, 9999, bounds)).toEqual({ start: "2024-01-02", end: "2024-12-31" });
+    expect(moveRange(range, -9999, bounds)).toEqual({ start: "2020-01-01", end: "2020-12-30" });
+    expect(moveRange(bounds, 10, bounds)).toEqual(bounds);
+  });
+
+  it("counts both ends, across leap days", () => {
+    const days = (start: string, end: string) => formatDays(spanDays({ start, end }));
+    expect(days("2024-02-28", "2024-02-28")).toBe("1 day");
+    expect(days("2024-02-28", "2024-03-01")).toBe("3 days");
+    expect(days("2020-01-01", "2024-12-31")).toBe("1,827 days");
+  });
+
+  it("tells on which side a date lies", () => {
+    expect(["2021-12-31", "2022-01-01", "2022-12-31", "2023-01-01"].map((d) => outsideWindow(d, range))).toEqual([
+      "before",
+      null,
+      null,
+      "after",
+    ]);
+  });
+
+  it("has ticks within the month for a short view", () => {
+    expect(timeTicks({ start: "2024-01-20", end: "2024-02-09" }).map((t) => t.label)).toEqual(["Jan 22", "Feb 1", "Feb 8"]);
+    // The shortest view has at least one, wherever it is.
+    for (let d = "2024-01-01"; d < "2024-03-05"; d = addDays(d, 1))
+      expect(timeTicks({ start: d, end: addDays(d, MIN_VIEW_DAYS) }).length).toBeGreaterThan(0);
+  });
+
+  it("always has the study window inside the full history", () => {
+    const { rows } = toTimelineRows([med({ start: "2024-01-05", end: "2024-01-12" })], "2024-01-10", "2025-06-01");
+    const [study, full] = [false, true].map((f) => timeWindow(rows, "2024-01-10", [], f));
+    expect(full.start <= study.start && full.end >= study.end).toBe(true);
+  });
+});
+
+describe("placeChips", () => {
+  const place = (start: number | null, end: number) =>
+    placeChips(start === null ? null : { pct: start, width: 10 }, { pct: end, width: 12 });
+
+  it("slides along with the position while there is room", () => {
+    expect(place(null, 50)).toEqual({ start: null, end: { pct: 50, align: 0.5, span: [44, 56] } });
+    expect(place(0, 100)).toEqual({
+      start: { pct: 0, align: 0, span: [0, 10] },
+      end: { pct: 100, align: 1, span: [88, 100] },
+    });
+  });
+
+  it("puts close ones on either side of their lines", () => {
+    expect(place(50, 52)).toEqual({
+      start: { pct: 50, align: 1, span: [40, 50] },
+      end: { pct: 52, align: 0, span: [52, 64] },
+    });
+  });
+
+  it("pushes them inwards at the edges", () => {
+    expect([place(0, 0), place(2, 5)].map((c) => [c.start!.span, c.end.span])).toEqual([
+      [
+        [0, 10],
+        [10, 22],
+      ],
+      [
+        [0, 10],
+        [10, 22],
+      ],
+    ]);
+    expect([place(100, 100), place(93, 96)].map((c) => [c.start!.span, c.end.span])).toEqual([
+      [
+        [78, 88],
+        [88, 100],
+      ],
+      [
+        [78, 88],
+        [88, 100],
+      ],
+    ]);
+  });
+
+  it("never overlaps or leaves the track", () => {
+    for (let a = 0; a <= 100; a += 0.5)
+      for (let b = a; b <= 100; b += 0.5) {
+        const { start, end } = place(a, b);
+        expect(start!.span[0]).toBeGreaterThanOrEqual(-1e-9);
+        expect(end.span[1]).toBeLessThanOrEqual(100 + 1e-9);
+        expect(start!.span[1]).toBeLessThanOrEqual(end.span[0] + 1e-9);
+      }
   });
 });
 

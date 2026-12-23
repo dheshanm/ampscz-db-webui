@@ -1,8 +1,6 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   CLASS_KEYS,
@@ -16,9 +14,17 @@ import {
   reasonTexts,
   type Use,
 } from "@/lib/medication-exposure";
-import { classFamily, formatDay, formatStudyDay, studyDay, type Window } from "@/lib/medications";
+import { classFamily, formatDay, formatPeriod, formatStudyDay, studyDay, type Window } from "@/lib/medications";
 import { cn } from "@/lib/utils";
 import { BreakdownTooltip, DayDoseBreakdown, DaysBreakdown, DoseBreakdown, FirstUse, UseList } from "./breakdown";
+import { DateInput } from "./date-input";
+
+export interface RangeLength {
+  /** "343 days" */
+  text: string;
+  /** What is counted. */
+  title: string;
+}
 
 export interface Jump {
   key: string;
@@ -38,7 +44,9 @@ const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 
 
 export function ExposurePanel({
   date,
-  w,
+  from,
+  length,
+  bounds,
   consent,
   jumps,
   context,
@@ -46,10 +54,17 @@ export function ExposurePanel({
   neverUsed,
   table,
   onDate,
+  onFrom,
   onTable,
 }: {
+  /** The selected range: the measures are about this date, */
   date: string;
-  w: Window;
+  /** and the cumulative ones count from this day on. null = from the first record. */
+  from: string | null;
+  /** Days in the range. null = there is no start to count from. */
+  length: RangeLength | null;
+  /** Dates that can be selected. */
+  bounds: Window;
   consent: string | null;
   jumps: Jump[];
   /** Where the date lies among the visits: "between M12 and M18". */
@@ -62,16 +77,34 @@ export function ExposurePanel({
   neverUsed: Record<ExposureClass, boolean>;
   table: DoseTable;
   onDate: (date: string) => void;
+  onFrom: (date: string | null) => void;
   onTable: (table: DoseTable) => void;
 }) {
   const on = `${formatDay(date)}${consent ? ` (${formatStudyDay(studyDay(date, consent))})` : ""}`;
+  const over = from ? formatPeriod({ start: from, end: date }) : `Up to ${on}`;
   return (
-    <section className="rounded-lg border text-sm" aria-label="Derived measures on the selected date">
+    <section className="rounded-lg border text-sm" aria-label="Derived measures for the selected range">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-muted/50 px-3 py-2">
-        <label className="flex items-center gap-2 font-medium">
-          As of
-          <DateInput date={date} w={w} onDate={onDate} />
-        </label>
+        <div className="flex flex-wrap items-center gap-2 font-medium" role="group" aria-label="Selected range">
+          From
+          {/* Always there: the page must not jump when a start is set. */}
+          <Button
+            size="xs"
+            variant={from ? "outline" : "secondary"}
+            aria-pressed={!from}
+            title="Count the cumulative measures from the first record on, as in medication_derived"
+            onClick={() => onFrom(null)}
+          >
+            First record
+          </Button>
+          <DateInput label="Start of the selected range" date={from} w={{ start: bounds.start, end: date }} onDate={onFrom} />
+          to
+          <DateInput label="End of the selected range" date={date} w={bounds} onDate={onDate} />
+          {/* Fixed width, like the study day next to it. */}
+          <span className="min-w-18 text-xs whitespace-nowrap tabular-nums" title={length?.title}>
+            {length?.text}
+          </span>
+        </div>
         {/* Fixed width: the buttons must not move while the slider is dragged. */}
         <span className={cn("whitespace-nowrap text-muted-foreground tabular-nums", context ? "min-w-68" : "min-w-20")}>
           {consent && formatStudyDay(studyDay(date, consent))}
@@ -103,6 +136,8 @@ export function ExposurePanel({
               e={m.ap[table]}
               uses={m.uses.ap}
               on={on}
+              over={over}
+              ranged={from !== null}
             >
               <ToggleGroup
                 type="single"
@@ -126,6 +161,8 @@ export function ExposurePanel({
               e={m.bzd}
               uses={m.uses.bzd}
               on={on}
+              over={over}
+              ranged={from !== null}
             />
           )}
         </div>
@@ -198,26 +235,6 @@ export function ExposurePanel({
   );
 }
 
-/** Commits as soon as a date inside the window is entered; anything else is dropped on blur. */
-function DateInput({ date, w, onDate }: { date: string; w: Window; onDate: (date: string) => void }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  return (
-    <Input
-      type="date"
-      className="h-7 w-36 bg-background tabular-nums"
-      value={draft ?? date}
-      min={w.start}
-      max={w.end}
-      onChange={(e) => {
-        const v = e.target.value;
-        setDraft(v);
-        if (v >= w.start && v <= w.end) onDate(v);
-      }}
-      onBlur={() => setDraft(null)}
-    />
-  );
-}
-
 /** Subtle for a value, amber for an NA: both open a tooltip. */
 const UNDERLINE = "underline decoration-dotted underline-offset-2";
 
@@ -283,6 +300,8 @@ function ClassCard({
   e,
   uses,
   on,
+  over,
+  ranged,
   children,
 }: {
   title: string;
@@ -294,6 +313,10 @@ function ClassCard({
   uses: Use[];
   /** The selected date, as text. */
   on: string;
+  /** The period of the cumulative measures, as text. */
+  over: string;
+  /** It has a start. */
+  ranged: boolean;
   children?: React.ReactNode;
 }) {
   const d = e.documented;
@@ -320,7 +343,7 @@ function ClassCard({
     <Stat key={s.label} label={s.label}>
       <Value
         title={s.label}
-        when={s.from === cumulative ? `Up to ${on}` : on}
+        when={s.from === cumulative ? over : on}
         unit={tableNote ? `${unit}, ${tableNote}` : unit}
         color={color}
         measure={s.measure}
@@ -351,7 +374,7 @@ function ClassCard({
         <Stat label="Days taken">
           <Value
             title="Days taken"
-            when={`Up to ${on}`}
+            when={over}
             color={color}
             measure={e.days}
             format={fmt}
@@ -375,11 +398,19 @@ function ClassCard({
         </Stat>
       </dl>
       {/* Fixed height: the page must not jump while the slider is dragged. */}
-      <div className="mt-2 h-4 text-[11px] leading-4 text-muted-foreground">
+      <div className="mt-2 flex h-4 gap-x-3 text-[11px] leading-4 text-muted-foreground">
         {texts.length > 0 && (
           <div className="truncate" title={texts.join("\n")}>
             <span className="font-medium text-amber-700 dark:text-amber-400">NA</span> {texts[0]}
             {texts.length > 1 && ` (+${texts.length - 1} more)`}
+          </div>
+        )}
+        {ranged && (
+          <div
+            className="ml-auto shrink-0"
+            title={`Cumulative doses and days taken: ${over}. The measures in medication_derived count from the first record on.`}
+          >
+            Totals within the range, not as in medication_derived
           </div>
         )}
       </div>

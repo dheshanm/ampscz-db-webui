@@ -193,6 +193,12 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((toUtcMs(to) - toUtcMs(from)) / DAY_MS);
 }
 
+/** Days in a range, both ends included: a single day is 1, as in the days taken. */
+export const spanDays = ({ start, end }: Window) => daysBetween(start, end) + 1;
+
+/** "1 day", "4,240 days" */
+export const formatDays = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "day" : "days"}`;
+
 /** "today", "12 days ago", "5 months ago", "2.3 years ago" */
 export function ageText(days: number): string {
   if (days <= 0) return "today";
@@ -404,7 +410,8 @@ const LEAD_IN_DAYS = 14;
  * Visible time range. Default ("study window"): exactly LEAD_IN_DAYS before
  * consent, so every subject starts at the same study day, through the last
  * visit / latest end. Full history (and subjects without a consent date):
- * everything placed on the timeline.
+ * everything placed on the timeline, and at least the study window, so that a
+ * date in one is always in the other.
  */
 export function timeWindow(rows: TimelineRow[], consent: string | null, visits: string[], full: boolean): Window {
   const placed = rows.filter((r) => r.kind !== "undated");
@@ -424,7 +431,10 @@ export function timeWindow(rows: TimelineRow[], consent: string | null, visits: 
   if (full || !consent) {
     const start = min(all);
     const end = max(all);
-    return { start: addDays(start, -pad(start, end)), end: addDays(end, pad(start, end)) };
+    const padded = { start: addDays(start, -pad(start, end)), end: addDays(end, pad(start, end)) };
+    if (!consent) return padded;
+    const study = timeWindow(rows, consent, visits, false);
+    return { start: min([padded.start, study.start]), end: max([padded.end, study.end]) };
   }
   // No padding at the start: it grows with the span, so the lead-in would differ between subjects.
   const start = addDays(consent, -LEAD_IN_DAYS);
@@ -449,12 +459,81 @@ export function clampDate(date: string, w: Window): string {
   return date < w.start ? w.start : date > w.end ? w.end : date;
 }
 
+/** On which side of the window a date lies. null = in it. */
+export function outsideWindow(date: string, w: Window): "before" | "after" | null {
+  return date < w.start ? "before" : date > w.end ? "after" : null;
+}
+
+/** Shortest range that can be shown, in days. A full window is never shorter: see `pad` in timeWindow. */
+export const MIN_VIEW_DAYS = 14;
+
+/** Fits a range into the bounds, at least MIN_VIEW_DAYS long. */
+export function clampRange(range: Window, bounds: Window): Window {
+  const start = clampDate(range.start, { start: bounds.start, end: addDays(bounds.end, -MIN_VIEW_DAYS) });
+  return { start, end: clampDate(range.end, { start: addDays(start, MIN_VIEW_DAYS), end: bounds.end }) };
+}
+
+/** Moves one end of the range to a date, or as close as the bounds and the other end allow. */
+export function resizeRange(range: Window, edge: "start" | "end", date: string, bounds: Window): Window {
+  return edge === "start"
+    ? { ...range, start: clampDate(date, { start: bounds.start, end: addDays(range.end, -MIN_VIEW_DAYS) }) }
+    : { ...range, end: clampDate(date, { start: addDays(range.start, MIN_VIEW_DAYS), end: bounds.end }) };
+}
+
+/** Shifts the range, up to the bounds. Its length stays the same. */
+export function moveRange(range: Window, days: number, bounds: Window): Window {
+  const shift = Math.min(daysBetween(range.end, bounds.end), Math.max(daysBetween(range.start, bounds.start), days));
+  return { start: addDays(range.start, shift), end: addDays(range.end, shift) };
+}
+
+/** A label on the axis that belongs to a position. All in % of the track. */
+export interface Chip {
+  pct: number;
+  /** Which part of the chip is at the position: 0 = its left edge, 1 = its right edge. */
+  align: number;
+  /** What it covers. */
+  span: [number, number];
+}
+
+const chipAt = (pct: number, width: number, align: number): Chip => ({
+  pct,
+  align,
+  span: [pct - align * width, pct + (1 - align) * width],
+});
+
+/** A chip slides from left- to right-aligned with its position, so it touches its line and never leaves the track. */
+export const placeChip = ({ pct, width }: { pct: number; width: number }) => chipAt(pct, width, pct / 100);
+
+/**
+ * Chips for the start (if any) and the end of a range. When they are too close
+ * to slide freely, the start's is left of its line and the end's right of it: they
+ * then never overlap, and still touch their lines. At the edges of the track
+ * they are pushed inwards.
+ */
+export function placeChips(
+  start: { pct: number; width: number } | null,
+  end: { pct: number; width: number },
+): { start: Chip | null; end: Chip } {
+  const free = { start: start && placeChip(start), end: placeChip(end) };
+  if (!start || !free.start || free.start.span[1] <= free.end.span[0]) return free;
+  if (start.pct < start.width)
+    return { start: chipAt(0, start.width, 0), end: chipAt(Math.max(end.pct, start.width), end.width, 0) };
+  if (end.pct + end.width > 100)
+    return { start: chipAt(Math.min(start.pct, 100 - end.width), start.width, 1), end: chipAt(100, end.width, 1) };
+  return { start: chipAt(start.pct, start.width, 1), end: chipAt(end.pct, end.width, 0) };
+}
+
 export interface Tick {
   date: string;
   label: string;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Longest span with several ticks per month, in days. */
+const WEEKLY_TICKS_MAX = 75;
+/** About a week apart, and the same in every month: the ticks don't shift while the window is moved. */
+const TICK_DAYS = [1, 8, 15, 22];
 
 /** Calendar ticks aligned to month starts; step grows with the span. */
 export function timeTicks(w: Window): Tick[] {
@@ -480,7 +559,12 @@ export function timeTicks(w: Window): Tick[] {
   for (let guard = 0; guard < 2000; guard++) {
     const date = `${y}-${String(m + 1).padStart(2, "0")}-01`;
     if (date > w.end) break;
-    if (date >= w.start && aligned(total())) {
+    if (spanDays <= WEEKLY_TICKS_MAX) {
+      for (const day of TICK_DAYS) {
+        const d = addDays(date, day - 1);
+        if (d >= w.start && d <= w.end) ticks.push({ date: d, label: `${MONTHS[m]} ${day}` });
+      }
+    } else if (date >= w.start && aligned(total())) {
       ticks.push({ date, label: stepMonths >= 12 ? String(y) : `${MONTHS[m]} ${String(y).slice(2)}` });
     }
     m++;

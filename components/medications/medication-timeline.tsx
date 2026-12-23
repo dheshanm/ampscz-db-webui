@@ -30,7 +30,9 @@ import {
 } from "@/lib/medication-lanes";
 import {
   affectsDoseMeasures,
+  type Chip,
   clampDate,
+  clampRange,
   type ClassFamily,
   classFamily,
   type CleanDate,
@@ -38,6 +40,7 @@ import {
   FAMILY_ORDER,
   type FieldState,
   fieldStates,
+  formatDays,
   formatStudyDay,
   type Gap,
   groupVisitsByDate,
@@ -48,8 +51,12 @@ import {
   medKey,
   type MedSortKey,
   medStatus,
+  outsideWindow,
+  placeChip,
+  placeChips,
   type SortDir,
   sortMedRows,
+  spanDays,
   positionPct,
   studyDay,
   type SubjectMedications,
@@ -65,10 +72,11 @@ import { cn } from "@/lib/utils";
 import { DailyDose } from "./daily-dose";
 import { DateSlider } from "./date-slider";
 import { ExposureCurve } from "./exposure-curve";
-import { ExposurePanel, type Jump } from "./exposure-panel";
+import { ExposurePanel, type Jump, type RangeLength } from "./exposure-panel";
 import { barFill, countGaps, FieldCell, type Fill, FILLS, GapSummary, isUnknownMed, MissingChip, TOOLTIP_WARN } from "./gaps";
 import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
 import { TRACK_LABEL, TRACK_LABEL_TEXT, TrackLabels } from "./track-labels";
+import { ViewRange } from "./view-range";
 
 /** Label column, and the name, dose and compliance inside it. */
 const LABEL_LAYOUT = {
@@ -80,7 +88,10 @@ const LABEL_COLS = "var(--label-cols)";
 /** Widths of the chips on the axis, and half that of a tick label, in px. */
 const CONSENT_CHIP_PX = 96;
 const DATE_CHIP_PX = 76;
-const DAY_CHIP_PX = 58;
+/** Fits "day −4120". */
+const DAY_CHIP_PX = 66;
+/** Added to a chip by the arrow for a date outside the window. */
+const ARROW_PX = 14;
 const TICK_PX = 20;
 /** Height of a lane, and of each further line in it (another dose, or overlapping records), in rem. */
 const LANE_REM = 2.5;
@@ -104,6 +115,18 @@ interface Props {
   hrefs: Record<string, string>;
 }
 
+/** Length of the selected range. Without a start it runs from the first known one, if that is before the date. */
+function rangeLength(rows: TimelineRow[], from: string | null, date: string): RangeLength | null {
+  const starts = rows.flatMap((r) => r.start.date ?? []).sort();
+  const start = from ?? starts[0];
+  if (!start || start > date) return null;
+  const title = from
+    ? "Days in the selected range, first and last included"
+    : `Days from the first record (${start}) to the end of the range, both included` +
+      (starts.length < rows.length ? ".\nRecords with an unknown start may be earlier." : "");
+  return { text: formatDays(spanDays({ start, end: date })), title };
+}
+
 /** Width of the track in px, which decides which labels a chip covers. The ref goes on any element that spans the track. */
 function useTrackWidth(): [RefCallback<HTMLDivElement>, number] {
   const [width, setWidth] = useState(1000);
@@ -118,16 +141,23 @@ function useTrackWidth(): [RefCallback<HTMLDivElement>, number] {
 export function MedicationTimeline({ data, updates, today, consent, visits, age, useLabels, hrefs }: Props) {
   const updated = updates.current;
   const [full, setFull] = useState(false);
+  /** The part of the full history that is shown. null = all of it. */
+  const [view, setView] = useState<Window | null>(null);
+  /** The selected range: what the measures are computed for. Independent of what is shown. */
   const [picked, setPicked] = useState<string | null>(null);
+  const [pickedFrom, setPickedFrom] = useState<string | null>(null);
   const [table, setTable] = useState<DoseTable>("standard");
   const [gap, setGap] = useState<Gap | null>(null);
   const [family, setFamily] = useState<string | null>(null);
   const placed = data.rows.filter((r) => r.kind !== "undated");
   const undated = data.rows.filter((r) => r.kind === "undated");
-  const w = useMemo(
-    () => timeWindow(data.rows, consent, [...visits.map((v) => v.date), ...(updated ? [updated] : [])], full),
-    [data.rows, consent, visits, updated, full],
-  );
+  // Without a consent date there is no study window.
+  const zoomable = full || !consent;
+  const [study, bounds] = useMemo(() => {
+    const dates = [...visits.map((v) => v.date), ...(updated ? [updated] : [])];
+    return [false, true].map((all) => timeWindow(data.rows, consent, dates, all));
+  }, [data.rows, consent, visits, updated]);
+  const w = useMemo(() => (!zoomable ? study : view ? clampRange(view, bounds) : bounds), [zoomable, study, view, bounds]);
   const ticks = useMemo(() => timeTicks(w), [w]);
   const families = FAMILY_ORDER.filter((f) => data.rows.some((r) => r.family.key === f.key));
   const ongoing = placed.filter((r) => r.ongoing).length;
@@ -139,11 +169,16 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const isDimmed = (r: TimelineRow) => !matchesHighlight(r, highlight);
 
   // Derived measures on the selected date (consent, study day 1, until one is picked).
-  // Clamped on read, so a date outside the study window comes back with "Full history".
-  const date = clampDate(picked ?? consent ?? w.end, w);
+  // Clamped to the whole history, not to the window: what is shown must not change a measure.
+  const [date, from] = useMemo(() => {
+    const end = clampDate(picked ?? consent ?? bounds.end, bounds);
+    // Clamped on read, so the start comes back when the date is moved past it again.
+    const start = pickedFrom && pickedFrom > bounds.start ? clampDate(pickedFrom, { start: bounds.start, end }) : null;
+    return [end, start];
+  }, [picked, pickedFrom, consent, bounds]);
   const prepared = useMemo(() => prepareMeds(data.rows.map((r) => r.med)), [data.rows]);
   // Undated past medications count from consent on: before it, they may not have started yet.
-  const exposureOpts = useMemo(() => ({ undatedFrom: consent }), [consent]);
+  const exposureOpts = useMemo(() => ({ undatedFrom: consent, from }), [consent, from]);
   const measures = measuresAt(prepared, date, age, exposureOpts);
   const curves = useMemo(
     () => ({
@@ -153,6 +188,8 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
     [prepared, w, table, exposureOpts],
   );
 
+  const length = rangeLength(data.rows, from, date);
+
   if (data.rows.length === 0 && data.noMeds.length === 0) {
     return (
       <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -161,11 +198,10 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
     );
   }
 
-  const inWindow = (d: string) => d >= w.start && d <= w.end;
-  const shownVisits = visits.filter((v) => inWindow(v.date));
+  const inWindow = (d: string) => outsideWindow(d, w) === null;
   const jumps: Jump[] = [
-    ...(consent && inWindow(consent) ? [{ key: "consent", label: "Consent", date: consent }] : []),
-    ...shownVisits.map((v) => ({ key: v.event, label: eventShortLabel(v.event), date: v.date })),
+    ...(consent ? [{ key: "consent", label: "Consent", date: consent }] : []),
+    ...visits.map((v) => ({ key: v.event, label: eventShortLabel(v.event), date: v.date })),
   ];
   const visitGroups = groupVisitsByDate(visits);
   const shownVisitGroups = visitGroups.filter((g) => inWindow(g.date));
@@ -183,7 +219,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   ] as const;
   const shownStrips = strips.filter((s) => prepared.byClass[s.key].length > 0);
   // Full history (all there is without a consent date) has the bars of past entries, so a drug is followed in one row.
-  const sections = toSections(placed, full || !consent);
+  const sections = toSections(placed, zoomable);
   // Judged on the merged rows, which need the most room: the columns must not change with the view.
   const labelLayout = toLanes(placed).some(needsWideColumns) ? "wide" : "narrow";
 
@@ -206,7 +242,9 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
       {data.rows.length > 0 && (
         <ExposurePanel
           date={date}
-          w={w}
+          from={from}
+          length={length}
+          bounds={bounds}
           consent={consent}
           jumps={jumps}
           context={visitContext(visitGroups, date, visitLabel)}
@@ -214,6 +252,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
           measures={measures}
           table={table}
           onDate={setPicked}
+          onFrom={setPickedFrom}
           onTable={setTable}
         />
       )}
@@ -251,13 +290,33 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
       )}
 
       {placed.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border" style={LABEL_LAYOUT[labelLayout] as CSSProperties}>
-          <div className="relative" style={{ minWidth: "calc(var(--label-w) + 32rem)" }}>
+        <div
+          className="overflow-x-auto rounded-lg border *:min-w-[calc(var(--label-w)+32rem)]"
+          style={LABEL_LAYOUT[labelLayout] as CSSProperties}
+        >
+          {/* Not in the box below: its scale is another one, so the guides and the date line must not cross it. */}
+          {zoomable && (
+            <ViewRange
+              view={w}
+              bounds={bounds}
+              lanes={sections.flatMap((s) => s.lanes)}
+              isDimmed={isDimmed}
+              consent={consent}
+              date={date}
+              from={from}
+              onView={setView}
+            />
+          )}
+          <div className="relative">
             {/* Before the rows, so that the bars are drawn over them. Same box as the bar tracks, which have mx-2. */}
             <div className={GUIDES} style={GUIDES_LEFT} aria-hidden>
-              {updated && (
+              {updated && updated < w.end && (
                 <div
-                  className={cn("absolute inset-y-0 right-0 border-l border-foreground/60", NO_DATA_SHADE)}
+                  className={cn(
+                    "absolute inset-y-0 right-0",
+                    inWindow(updated) && "border-l border-foreground/60",
+                    NO_DATA_SHADE,
+                  )}
                   style={{ left: `${Math.max(0, positionPct(updated, w))}%` }}
                 />
               )}
@@ -275,8 +334,8 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                 />
               ))}
             </div>
-            <Axis date={date} w={w} ticks={ticks} consent={consent} visits={shownVisitGroups}>
-              <DateSlider date={date} w={w} consent={consent} onChange={setPicked} />
+            <Axis date={date} from={from} length={length} w={w} ticks={ticks} consent={consent} visits={shownVisitGroups}>
+              <DateSlider date={date} from={from} w={w} consent={consent} onChange={setPicked} onFrom={setPickedFrom} />
             </Axis>
             {sections.map((g) => (
               <section key={g.key}>
@@ -317,6 +376,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                         color={color}
                         points={curves[s.key]}
                         marker={{ date, value: s.exposure.cumulativePrescribed.value }}
+                        from={from}
                         w={w}
                         onDate={setPicked}
                       />
@@ -325,7 +385,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                 })}
               </section>
             )}
-            <DateLine date={date} w={w} />
+            <DateLine date={date} from={from} w={w} />
           </div>
         </div>
       )}
@@ -372,11 +432,15 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
 const GUIDES = "pointer-events-none absolute top-0 right-2 bottom-0";
 const GUIDES_LEFT = { left: "calc(var(--label-w) + 0.5rem)" };
 
-/** The selected date, over the full height of its container. */
-function DateLine({ date, w }: { date: string; w: Window }) {
+/** The selected date, and a thinner line for the start of the range if one is set, over the full height of its container. */
+function DateLine({ date, from, w }: { date: string; from: string | null; w: Window }) {
+  const line = "absolute inset-y-0 -translate-x-1/2 bg-(--viz-8)";
   return (
     <div className={GUIDES} style={GUIDES_LEFT} aria-hidden>
-      <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-(--viz-8)" style={{ left: `${positionPct(date, w)}%` }} />
+      {from && !outsideWindow(from, w) && (
+        <div className={cn(line, "w-px opacity-60")} style={{ left: `${positionPct(from, w)}%` }} />
+      )}
+      {!outsideWindow(date, w) && <div className={cn(line, "w-0.5")} style={{ left: `${positionPct(date, w)}%` }} />}
     </div>
   );
 }
@@ -457,20 +521,24 @@ function GapLegend({ rows }: { rows: TimelineRow[] }) {
 
 /* ------------------------------------------------------------------ axis */
 
-/** A chip slides from left- to right-aligned with its date, so it touches its line and never leaves the track. */
-const chipStyle = (pct: number): CSSProperties => ({ left: `${pct}%`, transform: `translateX(-${pct}%)` });
-/** What such a chip can cover, in % of the track. */
-const chipSpan = (pct: number, width: number): [number, number] => {
-  const left = pct - (width * pct) / 100;
-  return [left, left + width];
-};
+const chipStyle = ({ pct, align }: Chip): CSSProperties => ({ left: `${pct}%`, transform: `translateX(${-align * 100}%)` });
 
 /** Marks a value of the selected date on the axis. */
 const DATE_CHIP =
   "z-[1] rounded border border-(--viz-8) bg-background px-1 font-medium whitespace-nowrap text-foreground tabular-nums";
+/** The same for the start of the selected range. */
+const START_CHIP = cn(DATE_CHIP, "border-dashed");
+
+const START_TITLE = "Start of the selected range";
+
+/** A date outside the window is marked at the edge, with an arrow in its direction. */
+const withArrow = (text: string, side: ReturnType<typeof outsideWindow>) =>
+  side === "before" ? `← ${text}` : side === "after" ? `${text} →` : text;
 
 function Axis({
   date,
+  from,
+  length,
   w,
   ticks,
   consent,
@@ -478,6 +546,8 @@ function Axis({
   children,
 }: {
   date: string;
+  from: string | null;
+  length: RangeLength | null;
   w: Window;
   ticks: ReturnType<typeof timeTicks>;
   consent: string | null;
@@ -486,23 +556,51 @@ function Axis({
 }) {
   const [trackRef, trackPx] = useTrackWidth();
   const toPct = (px: number) => (px / trackPx) * 100;
-  const covers = ([a, b]: [number, number], pct: number) => pct > a - toPct(TICK_PX) && pct < b + toPct(TICK_PX);
-  const consentPct = consent ? positionPct(consent, w) : -1;
-  const consentVisible = consentPct >= 0 && consentPct <= 100;
-  const datePct = positionPct(date, w);
-  const dateSpan = chipSpan(datePct, toPct(DATE_CHIP_PX));
-  const daySpan = chipSpan(datePct, toPct(DAY_CHIP_PX));
-  const consentSpan = chipSpan(consentPct, toPct(CONSENT_CHIP_PX));
-  // On consent, its own chip gives the day. Near it there is no room for both: the selected day counts.
-  const onConsent = date === consent;
-  const showConsent = consentVisible && (onConsent || daySpan[0] > consentSpan[1] || daySpan[1] < consentSpan[0]);
+  /** Whether a tick label would touch one of the chips. */
+  const covered = (chips: (Chip | null)[], d: string) => {
+    const pct = positionPct(d, w);
+    return chips.some((c) => c && pct > c.span[0] - toPct(TICK_PX) && pct < c.span[1] + toPct(TICK_PX));
+  };
+  const consentVisible = consent !== null && !outsideWindow(consent, w);
+  /** A date outside the window is at the edge. */
+  const mark = (d: string) => {
+    const side = outsideWindow(d, w);
+    const day = consent ? withArrow(formatStudyDay(studyDay(d, consent)), side) : null;
+    // On consent, its own chip gives the day.
+    const onConsent = consentVisible && d === consent;
+    const pct = positionPct(clampDate(d, w), w);
+    const width = (px: number) => toPct(px + (side ? ARROW_PX : 0));
+    return {
+      text: withArrow(d, side),
+      day,
+      onConsent,
+      dateChip: { pct, width: width(DATE_CHIP_PX) },
+      dayChip: { pct, width: width(onConsent ? CONSENT_CHIP_PX : DAY_CHIP_PX) },
+    };
+  };
+  const end = mark(date);
+  // A range of one day only has its end marked.
+  const start = from && from !== date ? mark(from) : null;
+  const dates = placeChips(start && start.dateChip, end.dateChip);
+  const days = placeChips(start && start.dayChip, end.dayChip);
+  const freeConsent = consentVisible ? placeChip({ pct: positionPct(consent, w), width: toPct(CONSENT_CHIP_PX) }) : null;
+  // Near a selected day there is no room for both: the selected one counts.
+  const hidesConsent = (c: Chip | null) =>
+    !!c && !!freeConsent && c.span[0] <= freeConsent.span[1] && c.span[1] >= freeConsent.span[0];
+  const consentChip = end.onConsent
+    ? days.end
+    : start?.onConsent
+      ? days.start
+      : hidesConsent(days.start) || hidesConsent(days.end)
+        ? null
+        : freeConsent;
   return (
     <div className="sticky top-0 z-10 bg-background text-[11px]">
       {/* First, so that the labels are drawn over it. */}
-      <DateLine date={date} w={w} />
+      <DateLine date={date} from={from} w={w} />
       <AxisRow label="Date">
         {ticks
-          .filter((t) => !covers(dateSpan, positionPct(t.date, w)))
+          .filter((t) => !covered([dates.start, dates.end], t.date))
           .map((t) => (
             <span
               key={t.date}
@@ -512,18 +610,20 @@ function Axis({
               {t.label}
             </span>
           ))}
-        <span className={cn("absolute -top-0.5", DATE_CHIP)} style={chipStyle(datePct)}>
-          {date}
+        {start && dates.start && (
+          <span className={cn("absolute -top-0.5", START_CHIP)} style={chipStyle(dates.start)} title={START_TITLE}>
+            {start.text}
+          </span>
+        )}
+        <span className={cn("absolute -top-0.5", DATE_CHIP)} style={chipStyle(dates.end)}>
+          {end.text}
         </span>
       </AxisRow>
       <AxisRow label="Study day" muted>
         {consent &&
           ticks
             // keep tick labels clear of the chips
-            .filter((t) => {
-              const pct = positionPct(t.date, w);
-              return !(showConsent && covers(consentSpan, pct)) && (onConsent || !covers(daySpan, pct));
-            })
+            .filter((t) => !covered([days.start, days.end, consentChip], t.date))
             .map((t) => (
               <span
                 key={t.date}
@@ -533,18 +633,23 @@ function Axis({
                 {studyDay(t.date, consent)}
               </span>
             ))}
-        {consent && !onConsent && (
-          <span className={cn("absolute -top-0.5", DATE_CHIP)} style={chipStyle(datePct)}>
-            {formatStudyDay(studyDay(date, consent))}
+        {start?.day && !start.onConsent && days.start && (
+          <span className={cn("absolute -top-0.5", START_CHIP)} style={chipStyle(days.start)} title={START_TITLE}>
+            {start.day}
           </span>
         )}
-        {consent && showConsent && (
+        {end.day && !end.onConsent && (
+          <span className={cn("absolute -top-0.5", DATE_CHIP)} style={chipStyle(days.end)}>
+            {end.day}
+          </span>
+        )}
+        {consentChip && (
           <span
             className={cn(
               "absolute -top-0.5 rounded border bg-foreground px-1 font-medium whitespace-nowrap text-background",
-              onConsent ? "border-(--viz-8)" : "border-foreground",
+              end.onConsent ? "border-(--viz-8)" : start?.onConsent ? "border-dashed border-(--viz-8)" : "border-foreground",
             )}
-            style={chipStyle(consentPct)}
+            style={chipStyle(consentChip)}
             title={`Consent ${consent}`}
           >
             Consent · day 1
@@ -559,7 +664,7 @@ function Axis({
             className={cn(
               "absolute -translate-x-1/2 whitespace-nowrap",
               i % 2 ? "top-4" : "top-0",
-              g.date === date ? cn(DATE_CHIP, "leading-3.5") : "bg-background",
+              g.date === date ? cn(DATE_CHIP, "leading-3.5") : g.date === from ? cn(START_CHIP, "leading-3.5") : "bg-background",
             )}
             style={{ left: `${positionPct(g.date, w)}%` }}
             title={`${g.events.join(", ")}: ${g.date}${consent ? ` (${formatStudyDay(studyDay(g.date, consent))})` : ""}`}
@@ -573,7 +678,14 @@ function Axis({
           className="grid items-center gap-x-2 px-3 py-1.5 font-medium text-muted-foreground"
           style={{ gridTemplateColumns: LABEL_COLS }}
         >
-          <span>As of (drag)</span>
+          <span className="flex gap-2 whitespace-nowrap">
+            Selected range (drag)
+            {length && (
+              <span className="font-normal text-foreground tabular-nums" title={length.title}>
+                {length.text}
+              </span>
+            )}
+          </span>
           <span className="text-right">Dose</span>
           <span className="text-right" title="Compliance">
             Compl.
@@ -1029,9 +1141,10 @@ function Segment({
           >
             {/* The fill is a child: a mask on the link would also clip its ring and outline. */}
             <span
-              className="size-full rounded-[inherit]"
-              // No border where the window cuts the bar off: it doesn't end there.
-              style={{ ...fill, ...(clippedLeft && { borderLeft: 0 }), ...(clippedRight && { borderRight: 0 }), maskImage }}
+              // No border where the window cuts the bar off: it doesn't end there. As classes: React can't undo a
+              // single side of the inline border when the window changes.
+              className={cn("size-full rounded-[inherit]", clippedLeft && "border-l-0!", clippedRight && "border-r-0!")}
+              style={{ ...fill, maskImage }}
             />
           </Link>
         </TooltipTrigger>

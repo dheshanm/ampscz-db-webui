@@ -18,7 +18,7 @@ import {
   reasonTexts,
   type Use,
 } from "@/lib/medication-exposure";
-import { cleanMedDate, formatDay, formatPeriod, isIntermittent } from "@/lib/medications";
+import { cleanMedDate, formatDay, formatDays, formatPeriod, isIntermittent } from "@/lib/medications";
 import { cn } from "@/lib/utils";
 import { MissingChip, NotAsked } from "./gaps";
 
@@ -31,7 +31,6 @@ const fmtAmount = (n: number) =>
     n !== 0 && Math.abs(n) < 1 ? { maximumSignificantDigits: 3 } : { minimumFractionDigits: 1, maximumFractionDigits: 1 },
   );
 const fmtFactor = (n: number) => n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
-const fmtDays = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "day" : "days"}`;
 const recordKey = (med: Use["med"]) => `${med.sourceForm}:${med.medIdx}`;
 
 const WARN = "text-amber-700 dark:text-amber-400";
@@ -364,7 +363,7 @@ function periodOfUse({ med, state }: Use): string {
   const end = cleanMedDate(med.end).date;
   if (start && state.active) return `since ${formatDay(start)}`;
   if (state.cause) return `${causeText(state.cause, med)}${state.cause === "startUnknown" && end ? `, ended ${formatDay(end)}` : ""}`;
-  return start && end ? formatPeriod({ start, end }) : `undated, ${fmtDays(state.days ?? 0)}`;
+  return start && end ? formatPeriod({ start, end }) : `undated, ${formatDays(state.days ?? 0)}`;
 }
 
 function doseText(med: Use["med"]): string {
