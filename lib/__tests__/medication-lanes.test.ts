@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { complianceRange, doseKey, doseLevels, packLines, rowExtent, toLanes } from "../medication-lanes";
+import { complianceRange, doseKey, doseLevels, packLines, rowExtent, toLanes, toSections } from "../medication-lanes";
 import { type MedRow, toTimelineRows } from "../medications";
 
 const PAST = "past_pharmaceutical_treatment";
@@ -46,14 +46,15 @@ describe("toLanes", () => {
     ).toEqual([[3, 1], [2]]);
   });
 
-  it("keeps past records and special codes apart", () => {
+  it("keeps special codes apart", () => {
     const special = { medClass: "SPECIAL CODE", medId: 777 };
+    const past = { ...special, sourceForm: PAST };
     expect(
       idx([
         med({ medIdx: 1, ...special }),
         med({ medIdx: 2, ...special }),
-        med({ medIdx: 3, sourceForm: PAST }),
-        med({ medIdx: 4, sourceForm: PAST }),
+        med({ medIdx: 3, ...past }),
+        med({ medIdx: 4, ...past }),
       ]),
     ).toEqual([[1], [2], [3], [4]]);
   });
@@ -62,9 +63,32 @@ describe("toLanes", () => {
     const antihistamine = { medId: 525, medName: "antihistamines: Benadryl, Zyrtec", medClass: "ALLERGY/COLD" };
     expect(idx([med({ medIdx: 1, ...antihistamine }), med({ medIdx: 2, ...antihistamine, dosage: 10 })])).toEqual([[1], [2]]);
   });
+});
 
-  it("does not mix a past and a current record of one drug", () => {
-    expect(idx([med({ medIdx: 1 }), med({ medIdx: 1, sourceForm: PAST })])).toEqual([[1], [1]]);
+describe("toSections", () => {
+  const sections = (meds: MedRow[], merged: boolean) =>
+    toSections(rowsOf(meds), merged).map((s) => [s.key, s.entries, s.lanes.map((l) => l.rows.map((r) => r.med.medIdx))]);
+  const meds = [
+    med({ medIdx: 1, dosage: 60 }),
+    med({ medIdx: 2, medId: 200, start: "2023-06-01" }),
+    med({ medIdx: 3, sourceForm: PAST, dosage: 40, start: "2023-03-01", end: "2023-03-20" }),
+    med({ medIdx: 4, sourceForm: PAST, dosage: 20, start: "2023-01-01", end: "2023-01-20" }),
+  ];
+
+  it("keeps the past and current records of a drug apart, each grouped by drug", () => {
+    expect(sections(meds, false)).toEqual([
+      ["current", 2, [[2], [1]]],
+      ["past", 2, [[4, 3]]],
+    ]);
+  });
+
+  it("merges them into one lane per drug, in the order the drugs were first taken", () => {
+    expect(sections(meds, true)).toEqual([["all", 4, [[4, 3, 1], [2]]]]);
+  });
+
+  it("leaves out an empty section", () => {
+    expect(sections(meds.slice(0, 1), false)).toEqual([["current", 1, [[1]]]]);
+    expect(sections([], true)).toEqual([]);
   });
 });
 

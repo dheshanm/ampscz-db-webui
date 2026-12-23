@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type Contribution,
   dosePeriods,
+  doseSteps,
   exposureCurve,
   firstUses,
   groupByDrug,
@@ -503,6 +504,34 @@ describe("exposureCurve", () => {
       seen.add(at.prescribedOnDay === null ? "NA" : at.takenOnDay === null ? "taken NA" : "known");
     }
     expect([...seen].sort()).toEqual(["NA", "known", "taken NA"]);
+  });
+});
+
+describe("doseSteps", () => {
+  const w = { start: "2023-12-20", end: "2024-03-01" };
+  const stepsOf = (meds: MedRow[]) =>
+    doseSteps(exposureCurve(prepareMeds(meds), "ap", w, "standard", strict)).map((s) => [s.start, s.end, s.prescribed, s.taken]);
+
+  it("has one step per dose, the end day included", () => {
+    expect(stepsOf([med(), med({ medIdx: 2, dosage: 4, start: "2024-01-11", end: "2024-01-20", compliance: 100 })])).toEqual([
+      ["2023-12-20", "2024-01-01", 0, 0],
+      ["2024-01-01", "2024-01-11", 10, 5],
+      ["2024-01-11", "2024-01-21", 4, 4],
+      ["2024-01-21", "2024-03-01", 0, 0],
+    ]);
+  });
+
+  it("merges records that continue the same dose, but not when only the taken dose changes", () => {
+    const next = { medIdx: 2, start: "2024-01-11", end: "2024-01-20" };
+    expect(stepsOf([med(), med(next)])[1]).toEqual(["2024-01-01", "2024-01-21", 10, 5]);
+    expect(stepsOf([med(), med({ ...next, compliance: null })]).slice(1, 3)).toEqual([
+      ["2024-01-01", "2024-01-11", 10, 5],
+      ["2024-01-11", "2024-01-21", 10, null],
+    ]);
+  });
+
+  it("keeps a missing dose apart from 0", () => {
+    expect(stepsOf([med({ dosage: null })])[1]).toEqual(["2024-01-01", "2024-01-11", null, null]);
   });
 });
 

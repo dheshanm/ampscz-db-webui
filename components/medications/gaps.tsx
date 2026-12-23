@@ -103,7 +103,7 @@ export function GapSummary({
         title="Every entry has a dose, compliance (daily use) or frequency (intermittent use), dates and use"
       >
         <BadgeCheck className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
-        No missing information
+        No missing fields
       </span>
     ) : (
       <span className="text-xs text-muted-foreground" title="Unknown or not coded medication, or contradictory dates">

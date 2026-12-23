@@ -380,14 +380,14 @@ export function toTimelineRows(meds: MedRow[], consent: string | null, today: st
     });
   }
 
-  const sortDate = (r: TimelineRow) => r.start.date ?? r.end.date ?? "9999";
-  rows.sort(
-    (a, b) =>
-      (a.group === b.group ? 0 : a.group === "current" ? -1 : 1) ||
-      sortDate(a).localeCompare(sortDate(b)) ||
-      a.med.medName.localeCompare(b.med.medName),
-  );
+  rows.sort((a, b) => (a.group === b.group ? 0 : a.group === "current" ? -1 : 1) || compareByStart(a, b));
   return { rows, noMeds };
+}
+
+/** By start date (or end date without one), then by name. */
+export function compareByStart(a: TimelineRow, b: TimelineRow): number {
+  const date = (r: TimelineRow) => r.start.date ?? r.end.date ?? "9999";
+  return date(a).localeCompare(date(b)) || a.med.medName.localeCompare(b.med.medName);
 }
 
 /* ------------------------------------------------------------------ axis */

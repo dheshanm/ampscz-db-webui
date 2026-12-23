@@ -25,7 +25,7 @@ export function useDateScrub(w: Window, onChange: (date: string) => void) {
   };
 }
 
-/** Slider track and thumb. Must fill the same box as the bar tracks. */
+/** Slider track and thumb; the date is shown on the axis above. Must fill the same box as the bar tracks. */
 export function DateSlider({
   date,
   w,
@@ -82,13 +82,10 @@ export function DateSlider({
         aria-valuemax={Math.round((Date.parse(w.end) - Date.parse(w.start)) / 86_400_000)}
         aria-valuenow={Math.round((Date.parse(date) - Date.parse(w.start)) / 86_400_000)}
         aria-valuetext={day ? `${date}, ${day}` : date}
-        className="absolute top-1/2 w-38 -translate-1/2 rounded-full border-2 border-(--viz-8) bg-background px-2 py-px text-center font-medium whitespace-nowrap text-foreground tabular-nums shadow-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        // Centered on the date line, except within half its width (w-38) of the ends.
-        style={{ left: `clamp(4.75rem, ${pct}%, 100% - 4.75rem)` }}
-      >
-        {date}
-        {day && <span className="ml-1.5 font-normal text-muted-foreground">{day}</span>}
-      </div>
+        // Round and exactly on the date: anything wider would read as a range on this axis.
+        className="absolute top-1/2 size-3.5 -translate-1/2 rounded-full border-3 border-(--viz-8) bg-background shadow-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        style={{ left: `${pct}%` }}
+      />
     </div>
   );
 }

@@ -1,8 +1,20 @@
 "use client";
 
-import type { CurvePoint } from "@/lib/medication-exposure";
+import { type CurvePoint, type DoseStep, doseSteps } from "@/lib/medication-exposure";
 import { positionPct } from "@/lib/medications";
 import { LegendLine, LINE, NaShade, niceMax, ranges, Strip, type StripProps } from "./exposure-curve";
+import { TrackLabels } from "./track-labels";
+
+const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+
+/** "1.33", and "· 1.2 taken" if that differs as shown. Nothing for a dose of 0: the line on the baseline says so. */
+function stepLabels({ prescribed, taken, documented }: DoseStep): string[] {
+  if (prescribed === null) return ["NA", ...(documented === null ? [] : [`· ${fmt(documented)} known`])];
+  if (prescribed === 0) return [];
+  const dose = fmt(prescribed);
+  if (taken === null) return [dose, "· taken NA"];
+  return fmt(taken) === dose ? [dose] : [dose, `· ${fmt(taken)} taken`];
+}
 
 /** Dose per day as steps: prescribed as an outline, taken as the fill below it. */
 export function DailyDose({ points, ...strip }: StripProps) {
@@ -52,6 +64,20 @@ export function DailyDose({ points, ...strip }: StripProps) {
           {gaps.length > 0 && <LegendLine color="var(--viz-other)" label="NA: known part" shaded />}
         </>
       }
+      overlay={doseSteps(points).map((s) => {
+        const left = positionPct(s.start, w);
+        return (
+          <TrackLabels
+            key={s.start}
+            labels={stepLabels(s)}
+            left={left}
+            width={positionPct(s.end, w) - left}
+            top={`calc(${y(s.prescribed ?? s.documented ?? 0)}% - 0.75rem - 1px)`}
+            // Clear of the vertical line of its step
+            className="pl-1"
+          />
+        );
+      })}
     >
       <NaShade spans={gaps} />
       <path d={steps((p) => (p.takenOnDay === null ? p.prescribedOnDay : null), true)} fill="var(--viz-other)" opacity={0.35} />

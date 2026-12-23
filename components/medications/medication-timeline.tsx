@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
-import { type CSSProperties, useMemo, useState } from "react";
+import { type CSSProperties, type RefCallback, useCallback, useMemo, useState } from "react";
 import Link from "@/components/nav/app-link";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -24,7 +24,9 @@ import {
   type Lane as LaneData,
   packLines,
   rowExtent,
+  type LaneSection,
   toLanes,
+  toSections,
 } from "@/lib/medication-lanes";
 import {
   affectsDoseMeasures,
@@ -66,6 +68,7 @@ import { ExposureCurve } from "./exposure-curve";
 import { ExposurePanel, type Jump } from "./exposure-panel";
 import { barFill, countGaps, FieldCell, type Fill, FILLS, GapSummary, isUnknownMed, MissingChip, TOOLTIP_WARN } from "./gaps";
 import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
+import { TRACK_LABEL, TRACK_LABEL_TEXT, TrackLabels } from "./track-labels";
 
 /** Label column, and the name, dose and compliance inside it. */
 const LABEL_LAYOUT = {
@@ -74,11 +77,11 @@ const LABEL_LAYOUT = {
   wide: { "--label-w": "29rem", "--label-cols": "minmax(0,1fr) 7rem 6.5rem" },
 } as const;
 const LABEL_COLS = "var(--label-cols)";
-/** Room for the consent chip on the axis, in percent of the track. */
-const CONSENT_CHIP_PCT = 10;
-/** Text in a track. The guide lines pass behind it: the halo keeps it readable without covering them or a bar. */
-const TRACK_LABEL =
-  "text-[10px] leading-3 whitespace-nowrap text-muted-foreground [text-shadow:0_0_2px_var(--background),0_0_2px_var(--background),0_0_3px_var(--background)]";
+/** Widths of the chips on the axis, and half that of a tick label, in px. */
+const CONSENT_CHIP_PX = 96;
+const DATE_CHIP_PX = 76;
+const DAY_CHIP_PX = 58;
+const TICK_PX = 20;
 /** Height of a lane, and of each further line in it (another dose, or overlapping records), in rem. */
 const LANE_REM = 2.5;
 const LINE_REM = 1.75;
@@ -101,6 +104,17 @@ interface Props {
   hrefs: Record<string, string>;
 }
 
+/** Width of the track in px, which decides which labels a chip covers. The ref goes on any element that spans the track. */
+function useTrackWidth(): [RefCallback<HTMLDivElement>, number] {
+  const [width, setWidth] = useState(1000);
+  const ref = useCallback((el: HTMLDivElement) => {
+    const observer = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width];
+}
+
 export function MedicationTimeline({ data, updates, today, consent, visits, age, useLabels, hrefs }: Props) {
   const updated = updates.current;
   const [full, setFull] = useState(false);
@@ -109,7 +123,6 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const [gap, setGap] = useState<Gap | null>(null);
   const [family, setFamily] = useState<string | null>(null);
   const placed = data.rows.filter((r) => r.kind !== "undated");
-  const lanes = toLanes(placed);
   const undated = data.rows.filter((r) => r.kind === "undated");
   const w = useMemo(
     () => timeWindow(data.rows, consent, [...visits.map((v) => v.date), ...(updated ? [updated] : [])], full),
@@ -169,15 +182,10 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
     { key: "bzd", title: "Benzodiazepine", unit: "diazepam-eq. mg", note: "", exposure: measures.bzd },
   ] as const;
   const shownStrips = strips.filter((s) => prepared.byClass[s.key].length > 0);
-  const groups = (["current", "past"] as const)
-    .map((g) => ({
-      key: g,
-      label: g === "current" ? "During study (screening onward)" : "Past (before screening)",
-      lanes: lanes.filter((l) => l.group === g),
-      entries: placed.filter((r) => r.group === g).length,
-    }))
-    .filter((g) => g.lanes.length > 0);
-  const labelLayout = lanes.some(needsWideColumns) ? "wide" : "narrow";
+  // Full history (all there is without a consent date) has the bars of past entries, so a drug is followed in one row.
+  const sections = toSections(placed, full || !consent);
+  // Judged on the merged rows, which need the most room: the columns must not change with the view.
+  const labelLayout = toLanes(placed).some(needsWideColumns) ? "wide" : "narrow";
 
   return (
     <div className="space-y-4">
@@ -267,16 +275,17 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                 />
               ))}
             </div>
-            <Axis w={w} ticks={ticks} consent={consent} visits={shownVisitGroups}>
+            <Axis date={date} w={w} ticks={ticks} consent={consent} visits={shownVisitGroups}>
               <DateSlider date={date} w={w} consent={consent} onChange={setPicked} />
             </Axis>
-            {groups.map((g) => (
+            {sections.map((g) => (
               <section key={g.key}>
                 <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">
-                  {g.label}{" "}
+                  {SECTION_LABELS[g.key]}{" "}
                   <span className="font-normal text-muted-foreground">
                     ({entriesText(g.lanes.length, g.entries)})
                     {g.key === "past" && updates.past && ` · last updated ${updates.past}`}
+                    {g.key === "all" && updates.past && ` · past medications last updated ${updates.past}`}
                   </span>
                 </div>
                 {g.lanes.map((l) => (
@@ -316,12 +325,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                 })}
               </section>
             )}
-            <div className={GUIDES} style={GUIDES_LEFT} aria-hidden>
-              <div
-                className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-(--viz-8)"
-                style={{ left: `${positionPct(date, w)}%` }}
-              />
-            </div>
+            <DateLine date={date} w={w} />
           </div>
         </div>
       )}
@@ -367,6 +371,21 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
 
 const GUIDES = "pointer-events-none absolute top-0 right-2 bottom-0";
 const GUIDES_LEFT = { left: "calc(var(--label-w) + 0.5rem)" };
+
+/** The selected date, over the full height of its container. */
+function DateLine({ date, w }: { date: string; w: Window }) {
+  return (
+    <div className={GUIDES} style={GUIDES_LEFT} aria-hidden>
+      <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-(--viz-8)" style={{ left: `${positionPct(date, w)}%` }} />
+    </div>
+  );
+}
+
+const SECTION_LABELS: Record<LaneSection["key"], string> = {
+  current: "During study (screening onward)",
+  past: "Past (before screening)",
+  all: "All medications (past and during study)",
+};
 
 /** "5 entries in 4 rows", or only the number when each has its own. */
 const entriesText = (rows: number, entries: number) =>
@@ -438,43 +457,72 @@ function GapLegend({ rows }: { rows: TimelineRow[] }) {
 
 /* ------------------------------------------------------------------ axis */
 
+/** A chip slides from left- to right-aligned with its date, so it touches its line and never leaves the track. */
+const chipStyle = (pct: number): CSSProperties => ({ left: `${pct}%`, transform: `translateX(-${pct}%)` });
+/** What such a chip can cover, in % of the track. */
+const chipSpan = (pct: number, width: number): [number, number] => {
+  const left = pct - (width * pct) / 100;
+  return [left, left + width];
+};
+
+/** Marks a value of the selected date on the axis. */
+const DATE_CHIP =
+  "z-[1] rounded border border-(--viz-8) bg-background px-1 font-medium whitespace-nowrap text-foreground tabular-nums";
+
 function Axis({
+  date,
   w,
   ticks,
   consent,
   visits,
   children,
 }: {
+  date: string;
   w: Window;
   ticks: ReturnType<typeof timeTicks>;
   consent: string | null;
   visits: VisitGroup[];
   children: React.ReactNode;
 }) {
+  const [trackRef, trackPx] = useTrackWidth();
+  const toPct = (px: number) => (px / trackPx) * 100;
+  const covers = ([a, b]: [number, number], pct: number) => pct > a - toPct(TICK_PX) && pct < b + toPct(TICK_PX);
   const consentPct = consent ? positionPct(consent, w) : -1;
   const consentVisible = consentPct >= 0 && consentPct <= 100;
-  // The chip slides from left- to right-aligned with consent, so it never leaves the track.
-  const chipLeft = consentPct - (CONSENT_CHIP_PCT * consentPct) / 100;
+  const datePct = positionPct(date, w);
+  const dateSpan = chipSpan(datePct, toPct(DATE_CHIP_PX));
+  const daySpan = chipSpan(datePct, toPct(DAY_CHIP_PX));
+  const consentSpan = chipSpan(consentPct, toPct(CONSENT_CHIP_PX));
+  // On consent, its own chip gives the day. Near it there is no room for both: the selected day counts.
+  const onConsent = date === consent;
+  const showConsent = consentVisible && (onConsent || daySpan[0] > consentSpan[1] || daySpan[1] < consentSpan[0]);
   return (
     <div className="sticky top-0 z-10 bg-background text-[11px]">
+      {/* First, so that the labels are drawn over it. */}
+      <DateLine date={date} w={w} />
       <AxisRow label="Date">
-        {ticks.map((t) => (
-          <span
-            key={t.date}
-            className="absolute -translate-x-1/2 whitespace-nowrap"
-            style={{ left: `${positionPct(t.date, w)}%` }}
-          >
-            {t.label}
-          </span>
-        ))}
+        {ticks
+          .filter((t) => !covers(dateSpan, positionPct(t.date, w)))
+          .map((t) => (
+            <span
+              key={t.date}
+              className="absolute -translate-x-1/2 whitespace-nowrap"
+              style={{ left: `${positionPct(t.date, w)}%` }}
+            >
+              {t.label}
+            </span>
+          ))}
+        <span className={cn("absolute -top-0.5", DATE_CHIP)} style={chipStyle(datePct)}>
+          {date}
+        </span>
       </AxisRow>
       <AxisRow label="Study day" muted>
         {consent &&
           ticks
-            // keep tick labels clear of the consent chip
+            // keep tick labels clear of the chips
             .filter((t) => {
               const pct = positionPct(t.date, w);
-              return !consentVisible || pct < chipLeft - 2 || pct > chipLeft + CONSENT_CHIP_PCT;
+              return !(showConsent && covers(consentSpan, pct)) && (onConsent || !covers(daySpan, pct));
             })
             .map((t) => (
               <span
@@ -485,10 +533,18 @@ function Axis({
                 {studyDay(t.date, consent)}
               </span>
             ))}
-        {consent && consentVisible && (
+        {consent && !onConsent && (
+          <span className={cn("absolute -top-0.5", DATE_CHIP)} style={chipStyle(datePct)}>
+            {formatStudyDay(studyDay(date, consent))}
+          </span>
+        )}
+        {consent && showConsent && (
           <span
-            className="absolute -top-0.5 rounded bg-foreground px-1 font-medium whitespace-nowrap text-background"
-            style={{ left: `${consentPct}%`, transform: `translateX(-${consentPct}%)` }}
+            className={cn(
+              "absolute -top-0.5 rounded border bg-foreground px-1 font-medium whitespace-nowrap text-background",
+              onConsent ? "border-(--viz-8)" : "border-foreground",
+            )}
+            style={chipStyle(consentPct)}
             title={`Consent ${consent}`}
           >
             Consent · day 1
@@ -500,7 +556,11 @@ function Axis({
         {visits.map((g, i) => (
           <span
             key={g.date}
-            className={cn("absolute -translate-x-1/2 whitespace-nowrap", i % 2 ? "top-4" : "top-0")}
+            className={cn(
+              "absolute -translate-x-1/2 whitespace-nowrap",
+              i % 2 ? "top-4" : "top-0",
+              g.date === date ? cn(DATE_CHIP, "leading-3.5") : "bg-background",
+            )}
             style={{ left: `${positionPct(g.date, w)}%` }}
             title={`${g.events.join(", ")}: ${g.date}${consent ? ` (${formatStudyDay(studyDay(g.date, consent))})` : ""}`}
           >
@@ -519,7 +579,9 @@ function Axis({
             Compl.
           </span>
         </div>
-        <div className="relative mx-2 h-7">{children}</div>
+        <div ref={trackRef} className="relative mx-2 h-7">
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -720,6 +782,16 @@ const unique = <T,>(xs: T[]) => [...new Set(xs)];
 /** Dates of entries that have no bar, as they lie outside the window. */
 const datesText = (r: TimelineRow) => `${r.start.date ?? "?"} – ${r.end.date ?? "?"}`;
 
+/** The same for several entries: from three on, their number and the time they span. */
+function allDatesText(rows: TimelineRow[]): string {
+  if (rows.length < 3) return rows.map(datesText).join(", ");
+  const dates = rows
+    .flatMap((r) => [r.start.date, r.end.date])
+    .filter((d) => d !== null)
+    .sort();
+  return `${rows.length} entries, ${dates[0]} – ${dates[dates.length - 1]}`;
+}
+
 /** Width kept free for the note on entries outside the window, in % of the track. */
 const NOTE_PCT = 9;
 
@@ -873,16 +945,16 @@ function OutsideNote({
   dimmed: boolean;
 }) {
   const before = side === "before";
-  const dates = rows.map(datesText);
-  const text = short ? `${rows.length} ${before ? "earlier" : "later"}` : `${dates.join(", ")} (outside window)`;
+  const text = short ? `${rows.length} ${before ? "earlier" : "later"}` : `${allDatesText(rows)} (outside window)`;
   return (
     <Link
       href={hrefs[rows[rows.length - 1].key]}
       prefetch={false}
-      title={`Outside the window:\n${rows.map((r, i) => [dates[i], ...entryValues(r)].join(", ")).join("\n")}`}
+      title={`Outside the window:\n${rows.map((r) => [datesText(r), ...entryValues(r)].join(", ")).join("\n")}`}
       className={cn(
         "absolute transition-opacity hover:underline",
         TRACK_LABEL,
+        TRACK_LABEL_TEXT,
         before ? "left-0" : "right-0",
         dimmed && "opacity-30",
       )}
@@ -932,26 +1004,12 @@ function Segment({
     clippedLeft && r.start.date && `← since ${r.start.date}`,
     ...(showValues ? entryValues(r).map((v, i) => (i > 0 ? `· ${v}` : v)) : []),
   ].filter((l): l is string => !!l);
+  // Not on the container: its opacity would put the labels below the date line.
+  const dim = cn("transition-opacity", dimmed && "opacity-30");
 
   return (
-    <div
-      className={cn("pointer-events-none absolute inset-x-0 h-10 transition-opacity", dimmed && "opacity-30")}
-      style={{ top: `${line * LINE_REM}rem` }}
-    >
-      {labels.length > 0 && (
-        // A label that doesn't fit wraps out of view: a cut-off dose would read as another dose.
-        <div
-          className={cn("absolute top-0.5 flex h-3 flex-wrap overflow-hidden", TRACK_LABEL)}
-          style={{ left: `${left}%`, width: `${room}%` }}
-        >
-          <span className="h-3 w-0" />
-          {labels.map((l) => (
-            <span key={l} className="pr-1">
-              {l}
-            </span>
-          ))}
-        </div>
-      )}
+    <div className="pointer-events-none absolute inset-x-0 h-10" style={{ top: `${line * LINE_REM}rem` }}>
+      <TrackLabels labels={labels} left={left} width={room} top="0.125rem" className={dim} />
       <Tooltip>
         <TooltipTrigger asChild>
           <Link
@@ -964,6 +1022,7 @@ function Segment({
               clippedLeft && "rounded-l-none",
               clippedRight && "rounded-r-none",
               r.flags.length > 0 && "outline-2 outline-offset-1 outline-amber-500 outline-dashed",
+              dim,
             )}
             // 1px short, so a gap separates it from an entry that starts where it ends.
             style={{ left: `${left}%`, width: `max(2px, ${right - left}% - 1px)` }}
@@ -1006,7 +1065,11 @@ function Segment({
         </TooltipContent>
       </Tooltip>
       {r.ongoing && r.end.date && !clippedRight && (
-        <ChevronRight className="absolute top-[11px] size-5" style={{ left: `calc(${right}% - 6px)`, color }} aria-hidden />
+        <ChevronRight
+          className={cn("absolute top-[11px] size-5", dim)}
+          style={{ left: `calc(${right}% - 6px)`, color }}
+          aria-hidden
+        />
       )}
     </div>
   );

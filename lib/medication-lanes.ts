@@ -4,6 +4,7 @@
 import { isInconclusive } from "./medication-exposure";
 import {
   cleanNumber,
+  compareByStart,
   effectiveDailyDose,
   isIntermittent,
   type MedRow,
@@ -16,7 +17,6 @@ import {
 
 export interface Lane {
   key: string;
-  group: TimelineRow["group"];
   /** At least one, in start order. */
   rows: TimelineRow[];
 }
@@ -31,19 +31,43 @@ const CATCH_ALL_IDS = new Set([
 const isOneDrug = (r: TimelineRow) => r.family.key !== "unknown" && !CATCH_ALL_IDS.has(r.med.medId);
 
 /**
- * Records of one drug (med_id, as for the dose measures) taken during the study
- * share a lane, so that a dose change reads as one. Past records keep a lane each.
- * `rows` must be in timeline order.
+ * Records of one drug (med_id, as for the dose measures) share a lane, so that a
+ * dose change reads as one. `rows` must be in timeline order.
  */
 export function toLanes(rows: TimelineRow[]): Lane[] {
   const lanes = new Map<string, Lane>();
   for (const r of rows) {
-    const key = r.group === "current" && isOneDrug(r) ? `current:${r.med.medId}` : r.key;
+    const key = isOneDrug(r) ? `drug:${r.med.medId}` : r.key;
     const lane = lanes.get(key);
     if (lane) lane.rows.push(r);
-    else lanes.set(key, { key, group: r.group, rows: [r] });
+    else lanes.set(key, { key, rows: [r] });
   }
   return [...lanes.values()];
+}
+
+export interface LaneSection {
+  key: TimelineRow["group"] | "all";
+  lanes: Lane[];
+  /** Number of records. */
+  entries: number;
+}
+
+/**
+ * Sections of the timeline that have records: current and past, or a single one
+ * in start order when `merged`, so that a drug taken before and during the study
+ * is one lane.
+ */
+export function toSections(rows: TimelineRow[], merged: boolean): LaneSection[] {
+  const section = (key: LaneSection["key"], own: TimelineRow[]) => ({ key, lanes: toLanes(own), entries: own.length });
+  const sections = merged
+    ? [section("all", [...rows].sort(compareByStart))]
+    : (["current", "past"] as const).map((g) =>
+        section(
+          g,
+          rows.filter((r) => r.group === g),
+        ),
+      );
+  return sections.filter((s) => s.entries > 0);
 }
 
 /* ------------------------------------------------------------------ segments */

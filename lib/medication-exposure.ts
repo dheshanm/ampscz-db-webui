@@ -684,6 +684,30 @@ export function exposureCurve(
     });
 }
 
+/** A stretch of the window with one daily dose. */
+export interface DoseStep {
+  start: string;
+  /** Start of the next step, or the end of the window. */
+  end: string;
+  /** Daily doses as in CurvePoint: null = NA. */
+  prescribed: number | null;
+  taken: number | null;
+  documented: number | null;
+}
+
+/** The steps of the daily dose. Points without a change are merged. */
+export function doseSteps(points: CurvePoint[]): DoseStep[] {
+  const steps: DoseStep[] = [];
+  for (let i = 0; i + 1 < points.length; i++) {
+    const { date, prescribedOnDay: prescribed, takenOnDay: taken, documentedOnDay: documented } = points[i];
+    const end = points[i + 1].date;
+    const last = steps.at(-1);
+    if (last && last.prescribed === prescribed && last.taken === taken && last.documented === documented) last.end = end;
+    else steps.push({ start: date, end, prescribed, taken, documented });
+  }
+  return steps;
+}
+
 /* ------------------------------------------------------------------ text */
 
 const CAUSE_TEXT: Record<Cause, (m: MedRow) => string> = {

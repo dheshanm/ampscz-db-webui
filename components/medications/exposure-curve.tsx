@@ -59,7 +59,7 @@ export function Strip({
   ticks,
   height,
   legend,
-  marker,
+  overlay,
   className,
   children,
 }: Omit<StripProps, "points"> & {
@@ -71,7 +71,8 @@ export function Strip({
   /** Height of the plot in rem. */
   height: number;
   legend: React.ReactNode;
-  marker?: React.ReactNode;
+  /** HTML over the plot: SVG text would be stretched. */
+  overlay?: React.ReactNode;
   className?: string;
   /** SVG content in a 100 × 100 box, y downwards. */
   children: React.ReactNode;
@@ -117,7 +118,7 @@ export function Strip({
           ))}
           {children}
         </svg>
-        {marker}
+        {overlay}
       </div>
     </div>
   );
@@ -168,7 +169,7 @@ export function ExposureCurve({
           {gaps.length > 0 && <LegendLine color="var(--viz-other)" label="NA: known part" shaded />}
         </>
       }
-      marker={
+      overlay={
         marker.value !== null && (
           <span
             className="pointer-events-none absolute size-2.5 -translate-1/2 rounded-full ring-2 ring-background"
