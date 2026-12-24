@@ -1,7 +1,7 @@
 "use client";
 
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
-import { type CSSProperties, useMemo, useState } from "react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, X } from "lucide-react";
+import { type CSSProperties, useMemo, useRef, useState } from "react";
 import Link from "@/components/nav/app-link";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -41,6 +41,7 @@ import {
   classFamily,
   type CleanDate,
   compareByTimeline,
+  countedFrom,
   effectiveDailyDose,
   FAMILY_ORDER,
   type FieldState,
@@ -76,6 +77,7 @@ import {
 } from "@/lib/medications";
 import type { VisitDate } from "@/lib/queries/medications";
 import { routes } from "@/lib/routes";
+import { revealFirst } from "@/lib/scroll-to";
 import { cn } from "@/lib/utils";
 import { DailyDose } from "./daily-dose";
 import { DateSlider } from "./date-slider";
@@ -117,6 +119,8 @@ const DAY_CHIP_PX = 66;
 /** Added to a chip by the arrow for a date outside the window. */
 const ARROW_PX = 14;
 const TICK_PX = 22;
+/** The header of the app covers the top of the page. */
+const APP_HEADER_PX = 48;
 
 const visitLabel = (g: VisitGroup) => g.events.map(eventShortLabel).join(" · ");
 
@@ -136,15 +140,14 @@ interface Props {
   hrefs: Record<string, string>;
 }
 
-/** Length of the selected range. Without a start it runs from the first known one, if that is before the date. */
-function rangeLength(rows: TimelineRow[], from: string | null, date: string): RangeLength | null {
-  const starts = rows.flatMap((r) => r.start.date ?? []).sort();
-  const start = from ?? starts[0];
-  if (!start || start > date) return null;
+/** Length of the selected range. `start`: the first day that counts, see countedFrom. */
+function rangeLength(rows: TimelineRow[], from: string | null, start: string | null, date: string): RangeLength | null {
+  // Without a chosen start, there is nothing to count up to the first record.
+  if (!start || (!from && !rows.some((r) => r.start.date && r.start.date <= date))) return null;
   const title = from
     ? "Days in the selected range, first and last included"
     : `Days from the first record (${start}) to the end of the range, both included` +
-      (starts.length < rows.length ? ".\nRecords with an unknown start may be earlier." : "");
+      (rows.some((r) => !r.start.date) ? ".\nRecords with an unknown start may be earlier." : "");
   return { text: formatDays(spanDays({ start, end: date })), title };
 }
 
@@ -157,6 +160,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const [gap, setGap] = useState<Gap | null>(null);
   const [family, setFamily] = useState<string | null>(null);
   const [noMedsInTable, setNoMedsInTable] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const placed = data.rows.filter((r) => r.kind !== "undated");
   const undated = data.rows.filter((r) => r.kind === "undated");
   // Without a consent date there is no study window.
@@ -208,7 +212,8 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
     [prepared, w, table, exposureOpts],
   );
 
-  const length = rangeLength(data.rows, from, date);
+  const rangeStart = countedFrom(data.rows, from, date);
+  const length = rangeLength(data.rows, from, rangeStart, date);
 
   if (data.rows.length === 0 && data.noMeds.length === 0) {
     return (
@@ -232,8 +237,22 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   // Judged on the merged rows, which need the most room: the columns must not change with the view.
   const labelLayout = LABEL_LAYOUT[toLanes(placed).some(needsWideColumns) ? "wide" : "narrow"];
 
+  /** Dims every entry that doesn't match. A match can be far down, and the page would look all dimmed: goes to it. */
+  const onHighlight = (next: Highlight) => {
+    setGap(next.gap);
+    setFamily(next.family);
+    if (!root.current || (!next.gap && !next.family)) return;
+    const matches = new Set(data.rows.filter((r) => matchesHighlight(r, next)).map((r) => r.key));
+    const rows = [...root.current.querySelectorAll<HTMLElement>("[data-entries]")];
+    revealFirst(
+      rows.filter((el) => el.dataset.entries!.split(" ").some((key) => matches.has(key))),
+      Math.max(APP_HEADER_PX, root.current.querySelector("[data-axis]")?.getBoundingClientRect().bottom ?? 0),
+    );
+  };
+  const highlightText = [selectedFamily?.label, highlight.gap && `missing ${highlight.gap}`].filter(Boolean).join(" · ");
+
   return (
-    <div className="@container space-y-4">
+    <div ref={root} className="@container space-y-4">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
         {/* Without a timeline or a study window, it would do nothing. */}
         {placed.length > 0 && consent && (
@@ -252,7 +271,14 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
             .join(" · ")}
         </span>
         <LastUpdated updates={updates} consent={consent} visits={visits.map((v) => v.date)} today={today} />
-        {data.rows.length > 0 && <GapSummary counts={gapCounts} toCheck={toCheck} selected={highlight.gap} onSelect={setGap} />}
+        {data.rows.length > 0 && (
+          <GapSummary
+            counts={gapCounts}
+            toCheck={toCheck}
+            selected={highlight.gap}
+            onSelect={(g) => onHighlight({ ...highlight, gap: g })}
+          />
+        )}
       </div>
 
       {data.rows.length > 0 && (
@@ -275,7 +301,12 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
 
       {families.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <ClassLegend families={families} selected={highlight.family} onSelect={setFamily} />
+          <ClassLegend
+            families={families}
+            rows={data.rows}
+            selected={highlight.family}
+            onSelect={(f) => onHighlight({ ...highlight, family: f })}
+          />
           <Legend rows={data.rows} updated={updated} table={table} />
           {selectedFamily && highlight.gap && data.rows.every(isDimmed) && (
             <span role="status" className="ml-2.5 font-medium">
@@ -299,12 +330,12 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
               isDimmed={isDimmed}
               consent={consent}
               date={date}
-              from={from}
+              countedFrom={rangeStart}
               onView={(v) => update({ view: v })}
             />
           )}
           {/* The margin keeps a focused link clear of the header and the axis. */}
-          <div className="relative [&_a]:scroll-mt-44">
+          <div className="relative [&_[data-entries]]:scroll-mt-44 [&_[data-entries]]:scroll-mb-4 [&_a]:scroll-mt-44">
             {/* Before the rows, so that the bars are drawn over them. Same box as the bar tracks, which have mx-2. */}
             <div className={GUIDES} style={GUIDES_LEFT} aria-hidden>
               {updated && updated < w.end && (
@@ -331,8 +362,25 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                 />
               ))}
             </div>
-            <Axis date={date} from={from} length={length} w={w} consent={consent} visits={shownVisitGroups}>
-              <DateSlider date={date} from={from} w={w} consent={consent} onChange={onDate} onFrom={onFrom} />
+            <Axis
+              date={date}
+              from={from}
+              length={length}
+              w={w}
+              consent={consent}
+              visits={shownVisitGroups}
+              highlight={highlightText}
+              onClearHighlight={() => onHighlight({ gap: null, family: null })}
+            >
+              <DateSlider
+                date={date}
+                from={from}
+                countedFrom={rangeStart}
+                w={w}
+                consent={consent}
+                onChange={onDate}
+                onFrom={onFrom}
+              />
             </Axis>
             {noMedsBars.length > 0 && (
               <NoMedsRow
@@ -474,10 +522,12 @@ const entriesText = (rows: number, entries: number) =>
 /** Class colors. Selecting a class dims every entry of the others. */
 function ClassLegend({
   families,
+  rows,
   selected,
   onSelect,
 }: {
   families: ClassFamily[];
+  rows: TimelineRow[];
   selected: string | null;
   onSelect: (family: string | null) => void;
 }) {
@@ -494,7 +544,7 @@ function ClassLegend({
           onClick={() => onSelect(selected === f.key ? null : f.key)}
         >
           <span className="size-2.5 rounded-sm" style={FILLS[f.key === "unknown" ? "hatched" : "solid"](f.color)} aria-hidden />
-          {f.label}
+          {f.label} <span className="font-normal tabular-nums">{rows.filter((r) => r.family.key === f.key).length}</span>
         </Button>
       ))}
     </div>
@@ -524,6 +574,8 @@ function Axis({
   w,
   consent,
   visits,
+  highlight,
+  onClearHighlight,
   children,
 }: {
   date: string;
@@ -532,6 +584,9 @@ function Axis({
   w: Window;
   consent: string | null;
   visits: VisitGroup[];
+  /** What is highlighted, as text. Empty = nothing. */
+  highlight: string;
+  onClearHighlight: () => void;
   children: React.ReactNode;
 }) {
   const [trackRef, trackPx] = useTrackWidth();
@@ -577,10 +632,28 @@ function Axis({
         : freeConsent;
   return (
     // The shadow is an edge for the rows that scroll behind it, on the border of the first one.
-    <div className="sticky top-(--axis-top,0) z-10 bg-background text-[11px] shadow-[0_1px_0_var(--border)]">
+    <div data-axis className="sticky top-(--axis-top,0) z-10 bg-background text-[11px] shadow-[0_1px_0_var(--border)]">
       {/* First, so that the labels are drawn over it. */}
       <DateLine date={date} from={from} w={w} />
-      <AxisRow label="Date">
+      <AxisRow
+        label="Date"
+        // The buttons that set the highlight can be scrolled out of view, this one can't.
+        action={
+          highlight && (
+            <Button
+              size="xs"
+              variant="secondary"
+              className="h-5 min-w-0 shrink font-normal"
+              aria-label={`Clear the highlight: ${highlight}`}
+              title="Show all entries"
+              onClick={onClearHighlight}
+            >
+              <span className="truncate">{highlight}</span>
+              <X aria-hidden />
+            </Button>
+          )
+        }
+      >
         {ticks
           .filter((t) => !covered([dates.start, dates.end], t.date))
           .map((t) => (
@@ -683,18 +756,24 @@ function Axis({
 
 function AxisRow({
   label,
+  action,
   children,
   muted,
   tall,
 }: {
   label: string;
+  /** Beside the label. */
+  action?: React.ReactNode;
   children: React.ReactNode;
   muted?: boolean;
   tall?: boolean;
 }) {
   return (
     <div className="grid border-b" style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}>
-      <div className="px-3 py-1 font-medium text-muted-foreground">{label}</div>
+      <div className={cn("flex min-w-0 justify-between gap-4 px-3", action ? "items-center" : "py-1")}>
+        <span className="font-medium text-muted-foreground">{label}</span>
+        {action}
+      </div>
       <div className={cn("relative mx-2", tall ? "h-9" : "h-6", muted && "text-muted-foreground")}>
         <div className="absolute inset-0 top-1">{children}</div>
       </div>
@@ -958,6 +1037,7 @@ function Lane({
 
   return (
     <div
+      data-entries={rows.map((r) => r.key).join(" ")}
       className="grid border-t transition-opacity hover:bg-muted/40"
       style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}
     >
@@ -1281,7 +1361,12 @@ function MedTable({
           {sorted.map((r) => (
             <tr
               key={r.key}
-              className={cn("transition-opacity", r.flags.length > 0 && "bg-amber-500/5", isDimmed(r) && "opacity-30")}
+              data-entries={r.key}
+              className={cn(
+                "scroll-my-16 transition-opacity",
+                r.flags.length > 0 && "bg-amber-500/5",
+                isDimmed(r) && "opacity-30",
+              )}
             >
               <td className="py-1 pr-3">
                 {/* td ignores max-width in auto table layout: truncate an inner block */}

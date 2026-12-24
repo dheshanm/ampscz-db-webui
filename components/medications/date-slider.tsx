@@ -77,6 +77,7 @@ export function dateSliderProps(date: string, w: Window, consent: string | null)
 export function DateSlider({
   date,
   from,
+  countedFrom,
   w,
   consent,
   onChange,
@@ -85,6 +86,8 @@ export function DateSlider({
   date: string;
   /** null = from the first record on. */
   from: string | null;
+  /** First day that counts: `from`, or the start of the first record. null = not known. */
+  countedFrom: string | null;
   w: Window;
   consent: string | null;
   onChange: (date: string) => void;
@@ -93,7 +96,7 @@ export function DateSlider({
   const thumb = useRef<HTMLDivElement>(null);
   const scrub = useDateScrub(w, onChange);
   const pct = positionPct(clampDate(date, w), w);
-  const fromPct = from ? positionPct(clampDate(from, w), w) : 0;
+  const fromPct = countedFrom ? positionPct(clampDate(countedFrom, w), w) : 0;
   const side = outsideWindow(date, w);
 
   return (
@@ -112,7 +115,7 @@ export function DateSlider({
         className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-(--viz-8)/50"
         style={{ left: `${fromPct}%`, width: `${pct - fromPct}%` }}
       />
-      <StartHandle date={date} from={from} w={w} consent={consent} pct={fromPct} onFrom={onFrom} />
+      <StartHandle date={date} from={from} countedFrom={countedFrom} w={w} consent={consent} pct={fromPct} onFrom={onFrom} />
       <div
         ref={thumb}
         {...dateSliderProps(date, w, consent)}
@@ -131,15 +134,16 @@ export function DateSlider({
   );
 }
 
-function EdgeArrow({ side }: { side: "before" | "after" }) {
+function EdgeArrow({ side, className }: { side: "before" | "after"; className?: string }) {
   const Icon = side === "before" ? ChevronLeft : ChevronRight;
-  return <Icon className="size-3 shrink-0 text-(--viz-8)" strokeWidth={3} aria-hidden />;
+  return <Icon className={cn("size-3 shrink-0 text-(--viz-8)", className)} strokeWidth={3} aria-hidden />;
 }
 
-/** An opening bracket on the first day that counts. Gray at the left edge while no start is set. */
+/** An opening bracket on the first day that counts. Gray while no start is set: then it is that of the first record. */
 function StartHandle({
   date,
   from,
+  countedFrom,
   w,
   consent,
   pct,
@@ -147,6 +151,7 @@ function StartHandle({
 }: {
   date: string;
   from: string | null;
+  countedFrom: string | null;
   w: Window;
   consent: string | null;
   pct: number;
@@ -155,16 +160,20 @@ function StartHandle({
   /** Distance from the pointer to the handle, so that it doesn't jump when grabbed. */
   const grab = useRef(0);
   const track = (el: HTMLElement) => el.parentElement!.getBoundingClientRect();
-  const side = from ? outsideWindow(from, w) : null;
+  const side = countedFrom ? outsideWindow(countedFrom, w) : null;
+  const current = countedFrom ?? w.start;
+  const firstRecord = countedFrom
+    ? `the first record (${countedFrom}${side === "before" ? ", before this view" : ""})`
+    : "the first record";
   // The start can't be after the end, which may itself be out of view.
   const reach = { start: w.start, end: clampDate(date, w) };
   return (
     <div
-      {...dateSliderProps(from ?? w.start, w, consent)}
+      {...dateSliderProps(current, w, consent)}
       aria-label="Start of the selected range: first day of the cumulative measures"
-      {...(!from && { "aria-valuetext": "first record" })}
-      title={from ? `Cumulative measures count from ${from}` : "Drag to count the cumulative measures from a later date"}
-      onKeyDown={(e) => onDateKey(e, from ?? w.start, reach, onFrom)}
+      {...(!from && { "aria-valuetext": `first record${countedFrom ? `, ${countedFrom}` : ""}` })}
+      title={`Cumulative measures count from ${from ?? `${firstRecord}.\nDrag to count from a later date`}`}
+      onKeyDown={(e) => onDateKey(e, current, reach, onFrom)}
       onPointerDown={(e) => {
         // The track would move the end of the range.
         e.stopPropagation();
@@ -190,7 +199,10 @@ function StartHandle({
       )}
       style={{ left: `calc(${pct}% - 1px)` }}
     >
-      {side && <EdgeArrow side={side} />}
+      {/* Beside the bracket, or the handle of the end would cover it when that is close to the edge. */}
+      {side && (
+        <EdgeArrow side={side} className={cn(side === "before" && "absolute right-full", !from && "text-muted-foreground")} />
+      )}
     </div>
   );
 }

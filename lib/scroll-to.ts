@@ -11,6 +11,22 @@ export function scrollToId(id: string): boolean {
 }
 
 /**
+ * Scrolls to the first of the elements (in document order), unless one of them can be seen already.
+ * `top`: y below which nothing covers the page. Where it stops is up to their scroll margins.
+ */
+export function revealFirst(all: HTMLElement[], top: number) {
+  // Not those in a closed <details>
+  const els = all.filter((e) => e.getClientRects().length > 0);
+  const inView = (el: HTMLElement) => {
+    const box = el.getBoundingClientRect();
+    return box.top >= top && box.bottom <= window.innerHeight;
+  };
+  if (els.length === 0 || els.some(inView)) return;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  els[0].scrollIntoView({ block: "nearest", behavior: still ? "instant" : "smooth" });
+}
+
+/**
  * Identifies the visit: new for every link followed, the same again after
  * back / forward. Empty in browsers without the Navigation API.
  */

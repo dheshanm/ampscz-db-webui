@@ -540,6 +540,16 @@ export function clampDate(date: string, w: Window): string {
   return date < w.start ? w.start : date > w.end ? w.end : date;
 }
 
+/**
+ * First day that the cumulative measures count, up to `date`: the start of the selected range, or
+ * the first known start of a record. null: no record has one.
+ */
+export function countedFrom(rows: TimelineRow[], from: string | null, date: string): string | null {
+  if (from) return from;
+  const first = rows.flatMap((r) => r.start.date ?? []).sort()[0];
+  return first && first > date ? date : (first ?? null);
+}
+
 /** On which side of the window a date lies. null = in it. */
 export function outsideWindow(date: string, w: Window): "before" | "after" | null {
   return date < w.start ? "before" : date > w.end ? "after" : null;

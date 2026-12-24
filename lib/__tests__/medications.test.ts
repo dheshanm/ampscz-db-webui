@@ -8,6 +8,7 @@ import {
   clampRange,
   classFamily,
   cleanMedDate,
+  countedFrom,
   fieldStates,
   formatDays,
   groupVisitsByDate,
@@ -30,6 +31,7 @@ import {
   noMedsPeriods,
   periodText,
   takenDuring,
+  type TimelineRow,
   timeTicks,
   timeWindow,
   toTimelineRows,
@@ -499,6 +501,16 @@ describe("view range", () => {
     expect(days("2024-02-28", "2024-02-28")).toBe("1 day");
     expect(days("2024-02-28", "2024-03-01")).toBe("3 days");
     expect(days("2020-01-01", "2024-12-31")).toBe("1,827 days");
+  });
+
+  it("counts from the chosen start, or else from the first known one", () => {
+    const starts = (...dates: (string | null)[]) => dates.map((date) => ({ start: { date } }) as TimelineRow);
+    const rows = starts("2022-05-01", null, "2021-03-04");
+    expect(countedFrom(rows, "2022-01-01", "2023-01-01")).toBe("2022-01-01");
+    expect(countedFrom(rows, null, "2023-01-01")).toBe("2021-03-04");
+    // Nothing to count yet: an empty range on the date
+    expect(countedFrom(rows, null, "2020-01-01")).toBe("2020-01-01");
+    expect(countedFrom(starts(null), null, "2023-01-01")).toBeNull();
   });
 
   it("tells on which side a date lies", () => {

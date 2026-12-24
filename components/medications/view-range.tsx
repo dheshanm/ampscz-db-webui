@@ -42,7 +42,7 @@ export function ViewRange({
   isDimmed,
   consent,
   date,
-  from,
+  countedFrom,
   onView,
 }: {
   view: Window;
@@ -51,9 +51,9 @@ export function ViewRange({
   lanes: Lane[];
   isDimmed: (r: TimelineRow) => boolean;
   consent: string | null;
-  /** The selected range. */
+  /** End of the selected range, and the first day that counts in it. */
   date: string;
-  from: string | null;
+  countedFrom: string | null;
   /** null = all of it. */
   onView: (view: Window | null) => void;
 }) {
@@ -125,7 +125,7 @@ export function ViewRange({
     );
   };
 
-  const selected = [x(from ?? bounds.start), x(clampDate(date, bounds))];
+  const selected = [x(countedFrom ?? bounds.start), x(clampDate(date, bounds))];
   const height = Math.max(MIN_LANES, lanes.length);
   return (
     <div className="grid border-b" style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}>
