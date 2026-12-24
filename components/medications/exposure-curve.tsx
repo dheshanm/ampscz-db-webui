@@ -1,7 +1,7 @@
 "use client";
 
 import { fmtTotal } from "@/lib/format";
-import type { ClassExposure, CurvePoint, Measure } from "@/lib/medication-exposure";
+import { type ClassExposure, type CurvePoint, type Measure, takenAsPrescribed } from "@/lib/medication-exposure";
 import { outsideWindow, positionPct, type Window } from "@/lib/medications";
 import { cn } from "@/lib/utils";
 import { useDateScrub } from "./date-slider";
@@ -47,8 +47,8 @@ export function NaShade({ spans }: { spans: [number, number][] }) {
 }
 
 /**
- * A chart on the timeline's date axis, with its title and legend in the label
- * column. The date line of the timeline is the crosshair and the value on that
+ * A chart on the timeline's date axis, with its title in the label column. The
+ * legend is shared, see ExposureLegend. The date line of the timeline is the crosshair and the value on that
  * date is in the label column, so there is no tooltip; dragging on the chart
  * moves the date.
  */
@@ -62,7 +62,7 @@ export function Strip({
   max,
   ticks,
   height,
-  legend,
+  takenSame,
   readout,
   overlay,
   className,
@@ -75,7 +75,8 @@ export function Strip({
   ticks: number[];
   /** Height of the plot in rem. */
   height: number;
-  legend: React.ReactNode;
+  /** The dose taken is the one prescribed all along: its line or fill can't be seen as one of its own. */
+  takenSame: boolean;
   /** The value on the selected date: the panel with the measures can be out of view. */
   readout: React.ReactNode;
   /** HTML over the plot: SVG text would be stretched. */
@@ -98,7 +99,7 @@ export function Strip({
             {readout}
           </span>
         </div>
-        <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 pr-10">{legend}</div>
+        {takenSame && <div className="mt-0.5">taken = prescribed</div>}
         {ticks.map((v) => (
           <span
             key={v}
@@ -208,14 +209,8 @@ export function ExposureCurve({
       measure={from ? "cumulative dose since range start" : "cumulative dose"}
       max={max}
       ticks={[max, max / 2, 0]}
-      height={5.5}
-      legend={
-        <>
-          <LegendLine color={color} label="prescribed" />
-          <LegendLine color={color} dash="4 3" label="taken" />
-          {gaps.length > 0 && <LegendLine color="var(--viz-other)" label="NA: known part" shaded />}
-        </>
-      }
+      height={4.5}
+      takenSame={takenAsPrescribed(points, "total", fmtTotal)}
       readout={
         <DoseReadout
           prescribed={e.cumulativePrescribed}
@@ -239,17 +234,5 @@ export function ExposureCurve({
       <path d={path("prescribed")} {...LINE} stroke={color} strokeWidth={2} />
       <path d={path("taken")} {...LINE} stroke={color} strokeWidth={2} strokeDasharray="4 3" />
     </Strip>
-  );
-}
-
-export function LegendLine({ color, dash, label, shaded }: { color: string; dash?: string; label: string; shaded?: boolean }) {
-  return (
-    <div className="flex items-center gap-1.5">
-      <svg width={18} height={8} aria-hidden>
-        {shaded && <rect width={18} height={8} fill="var(--viz-other)" opacity={0.2} />}
-        <line x1={0} x2={18} y1={4} y2={4} stroke={color} strokeWidth={2} strokeDasharray={dash} />
-      </svg>
-      {label}
-    </div>
   );
 }

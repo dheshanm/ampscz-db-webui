@@ -794,6 +794,17 @@ export function doseSteps(points: CurvePoint[]): DoseStep[] {
   return steps;
 }
 
+/**
+ * Whether the dose taken is the one prescribed on every point, as shown (`format`). False without
+ * any dose, where there is nothing to compare, and where the dose taken is NA.
+ */
+export function takenAsPrescribed(points: CurvePoint[], dose: "total" | "day", format: (n: number) => string): boolean {
+  const pairs = points
+    .map((p) => (dose === "total" ? [p.prescribed, p.taken] : [p.prescribedOnDay, p.takenOnDay]))
+    .filter(([prescribed]) => prescribed !== null && prescribed !== 0);
+  return pairs.length > 0 && pairs.every(([prescribed, taken]) => taken !== null && format(taken) === format(prescribed!));
+}
+
 /* ------------------------------------------------------------------ text */
 
 const CAUSE_TEXT: Record<Cause, (m: MedRow) => string> = {

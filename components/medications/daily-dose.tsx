@@ -1,9 +1,9 @@
 "use client";
 
 import { fmtDayDose } from "@/lib/format";
-import { type CurvePoint, type DoseStep, doseSteps } from "@/lib/medication-exposure";
+import { type CurvePoint, type DoseStep, doseSteps, takenAsPrescribed } from "@/lib/medication-exposure";
 import { positionPct } from "@/lib/medications";
-import { DoseReadout, LegendLine, LINE, NaShade, niceMax, ranges, Strip, type StripProps } from "./exposure-curve";
+import { DoseReadout, LINE, NaShade, niceMax, ranges, Strip, type StripProps } from "./exposure-curve";
 import { TrackLabels } from "./track-labels";
 
 /** "1.33", and "· 1.2 taken" if that differs as shown. Nothing for a dose of 0: the line on the baseline says so. */
@@ -45,8 +45,6 @@ export function DailyDose({ points, exposure: e, ...strip }: StripProps) {
   };
 
   const gaps = ranges(points, w, (p) => p.prescribedOnDay === null);
-  // Without this, an unknown dose taken would look like none taken.
-  const takenUnknown = points.some((p) => p.prescribedOnDay !== null && p.takenOnDay === null);
 
   return (
     <Strip
@@ -55,14 +53,7 @@ export function DailyDose({ points, exposure: e, ...strip }: StripProps) {
       max={max}
       ticks={[max, 0]}
       height={3}
-      legend={
-        <>
-          <LegendLine color={color} label="prescribed" />
-          <LegendFill color={color} opacity={0.35} label="taken" />
-          {takenUnknown && <LegendFill color="var(--viz-other)" opacity={0.35} label="taken: NA" />}
-          {gaps.length > 0 && <LegendLine color="var(--viz-other)" label="NA: known part" shaded />}
-        </>
-      }
+      takenSame={takenAsPrescribed(points, "day", fmtDayDose)}
       readout={
         <DoseReadout
           prescribed={e.prescribedOnDay}
@@ -87,6 +78,7 @@ export function DailyDose({ points, exposure: e, ...strip }: StripProps) {
       })}
     >
       <NaShade spans={gaps} />
+      {/* Without this, an unknown dose taken would look like none taken. */}
       <path d={steps((p) => (p.takenOnDay === null ? p.prescribedOnDay : null), true)} fill="var(--viz-other)" opacity={0.35} />
       <path d={steps((p) => p.takenOnDay, true)} fill={color} opacity={0.35} />
       <path
@@ -97,14 +89,5 @@ export function DailyDose({ points, exposure: e, ...strip }: StripProps) {
       />
       <path d={steps((p) => p.prescribedOnDay)} {...LINE} stroke={color} strokeWidth={2} />
     </Strip>
-  );
-}
-
-function LegendFill({ color, opacity, label }: { color: string; opacity: number; label: string }) {
-  return (
-    <div className="flex items-center gap-1.5">
-      <span className="h-2 w-4.5" style={{ background: color, opacity }} aria-hidden />
-      {label}
-    </div>
   );
 }

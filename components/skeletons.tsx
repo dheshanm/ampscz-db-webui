@@ -103,16 +103,20 @@ export function MedicationsSkeleton() {
           </div>
           <div className="grid divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0">
             {range(2).map((i) => (
-              <div key={i} className="space-y-3 p-3">
-                <Skeleton className="h-6 w-56" />
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {range(6).map((j) => (
-                    <div key={j} className="space-y-1.5">
-                      <Skeleton className="h-3 w-28 max-w-full" />
-                      <Skeleton className="h-4 w-14" />
+              <div key={i} className="px-3 py-2">
+                <div className="max-w-lg space-y-3">
+                  <Skeleton className="h-5 w-48" />
+                  <Skeleton className="h-4 w-36" />
+                  {range(2).map((j) => (
+                    <div key={j} className="grid grid-cols-4 justify-items-end gap-3">
+                      <Skeleton className="h-3 w-16 justify-self-start" />
+                      {range(j === 0 ? 3 : 2).map((k) => (
+                        <Skeleton key={k} className="h-4 w-14" />
+                      ))}
                     </div>
                   ))}
                 </div>
+                <div className="h-5" />
               </div>
             ))}
           </div>

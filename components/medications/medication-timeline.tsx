@@ -83,6 +83,7 @@ import { DailyDose } from "./daily-dose";
 import { DateSlider } from "./date-slider";
 import { EquivalentIcon, equivalentText } from "./equivalent-icon";
 import { ExposureCurve } from "./exposure-curve";
+import { ExposureLegend } from "./exposure-legend";
 import { ExposurePanel, type Jump, type RangeLength } from "./exposure-panel";
 import { barFill, countGaps, FieldCell, FILLS, GapSummary, isUnknownMed, MissingChip, TOOLTIP_WARN } from "./gaps";
 import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
@@ -418,7 +419,15 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
             ))}
             {curves.length > 0 && (
               <section>
-                <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">Exposure over time</div>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-0.5 border-t bg-muted/50 px-3 py-1 text-xs font-medium">
+                  Exposure over time
+                  <ExposureLegend
+                    curves={curves.map((c) => ({
+                      color: classFamily(c.medClass).color,
+                      points: from ? c.points.filter((p) => p.date >= from) : c.points,
+                    }))}
+                  />
+                </div>
                 {curves.map((s) => {
                   const { key, color } = classFamily(s.medClass);
                   const unit = `${s.reference}-eq. mg`;

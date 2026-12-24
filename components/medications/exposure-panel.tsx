@@ -141,7 +141,7 @@ export function ExposurePanel({
           {shown.map((c) => (
             <ClassCard
               key={c.key}
-              title={`${c.label} exposure`}
+              label={c.label}
               unit={`${c.reference}-equivalent mg`}
               tableNote={c.key === "ap" ? (table === "leucht" ? "Leucht table" : "standard table") : undefined}
               color={classFamily(c.medClass).color}
@@ -284,7 +284,11 @@ function Value<T>({
         ) : (
           <>
             <span className={cn("font-medium text-amber-700 dark:text-amber-400", UNDERLINE)}>NA</span>
-            {known !== undefined && <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{known}</span>}
+            {known !== undefined && (
+              <span className="text-[10px] whitespace-nowrap text-muted-foreground tabular-nums @xs:text-[11px] @md:text-xs">
+                {known}
+              </span>
+            )}
           </>
         )
       }
@@ -295,7 +299,7 @@ function Value<T>({
 }
 
 function ClassCard({
-  title,
+  label,
   unit,
   tableNote,
   color,
@@ -307,7 +311,8 @@ function ClassCard({
   inPipeline,
   children,
 }: {
-  title: string;
+  /** Of the medication class. */
+  label: string;
   unit: string;
   /** Equivalence table in use, if there is a choice. */
   tableNote?: string;
@@ -344,90 +349,119 @@ function ClassCard({
   const blocking = new Set(e.history.reasons.map((r) => r.med));
   const listed = uses.filter((u) => !blocking.has(u.med));
 
+  /** The known part of an NA goes below it in a narrow card. The rows are tall enough for both: the page must not jump. */
+  const cell = "flex-col items-end gap-0.5 align-middle leading-none @md:flex-row @md:items-baseline @md:gap-1.5";
   const dose = (s: (typeof doses)[number]) => {
     const fmt = s.from === cumulative ? fmtTotal : fmtDayDose;
     return (
-      <Stat key={s.label} label={s.label}>
-        <Value
-          title={s.label}
-          when={s.from === cumulative ? over : on}
-          unit={tableNote ? `${unit}, ${tableNote}` : unit}
-          color={color}
-          measure={s.measure}
-          format={fmt}
-          known={s.known === null ? "none known" : `${fmt(s.known)} known`}
-        >
-          {s.from.length > 0 &&
-            (s.from === cumulative ? (
-              <DoseBreakdown contributions={cumulative} kind={s.kind} measure={s.measure} known={s.known} />
-            ) : (
-              <DayDoseBreakdown contributions={onDay} kind={s.kind} measure={s.measure} known={s.known} />
-            ))}
-        </Value>
-      </Stat>
+      <Value
+        title={s.label}
+        when={s.from === cumulative ? over : on}
+        unit={tableNote ? `${unit}, ${tableNote}` : unit}
+        color={color}
+        measure={s.measure}
+        format={fmt}
+        className={cell}
+        known={s.known === null ? "none known" : `${fmt(s.known)} known`}
+      >
+        {s.from.length > 0 &&
+          (s.from === cumulative ? (
+            <DoseBreakdown contributions={cumulative} kind={s.kind} measure={s.measure} known={s.known} />
+          ) : (
+            <DayDoseBreakdown contributions={onDay} kind={s.kind} measure={s.measure} known={s.known} />
+          ))}
+      </Value>
     );
   };
+  const [cumulativePrescribed, cumulativeTaken, prescribedOnDay, takenOnDay] = doses;
 
   return (
     <div className="@container px-3 py-2">
-      <div className="flex min-h-7 flex-wrap items-center gap-x-2">
-        <span className="size-2.5 rounded-sm" style={{ background: color }} />
-        <h3 className="font-medium">{title}</h3>
-        <span className="text-xs text-muted-foreground">{unit}</span>
-        <div className="ml-auto">{children}</div>
+      {/* In a wide card, a wider table would pull the values apart. */}
+      <div className="max-w-lg">
+        <div className="flex h-6 items-center gap-x-2 whitespace-nowrap">
+          <span className="size-2.5 shrink-0 rounded-sm" style={{ background: color }} />
+          <h3 className="font-medium">
+            {label}
+            <span className="hidden @xs:inline"> exposure</span>
+          </h3>
+          <div className="ml-auto flex items-baseline gap-x-1.5">
+            <span className="hidden text-[11px] text-muted-foreground @xs:inline">History</span>
+            <Value
+              title="History"
+              when={on}
+              color={color}
+              measure={e.history}
+              format={(v) => v}
+              known={d.used ? "prior use known" : "none known"}
+            >
+              {listed.length > 0 && <UseList uses={listed} />}
+            </Value>
+          </div>
+        </div>
+        {/* As tall as the choice of table, which only one card has. */}
+        <div className="flex h-7 items-center justify-between gap-x-2 text-xs whitespace-nowrap text-muted-foreground">
+          <span>
+            {unit}
+            {!inPipeline && (
+              <span title="Computed in the web UI only: medication_derived has no doses for this class."> · web UI only</span>
+            )}
+          </span>
+          {children}
+        </div>
+        <table className="mt-1 w-full table-fixed text-right">
+          <thead className="text-[11px] text-muted-foreground">
+            <tr className="*:pb-0.5 *:font-normal">
+              <td className="w-16 @xs:w-18" />
+              <th scope="col">Prescribed</th>
+              <th scope="col">Taken</th>
+              <th scope="col" className="w-17 @xs:w-auto" title="Days with this class in the range">
+                Days taken
+              </th>
+            </tr>
+          </thead>
+          <tbody className="text-base leading-none *:h-8 *:border-t *:border-border/60 @md:*:h-7">
+            <tr>
+              <RowLabel>Cumulative</RowLabel>
+              <td>{dose(cumulativePrescribed)}</td>
+              <td>{dose(cumulativeTaken)}</td>
+              <td>
+                <Value
+                  title="Days taken"
+                  when={over}
+                  color={color}
+                  measure={e.days}
+                  format={fmtTotal}
+                  className={cell}
+                  known={d.days ? `${fmtTotal(d.days)} known` : "none known"}
+                >
+                  {cumulative.length > 0 && <DaysBreakdown contributions={cumulative} measure={e.days} known={d.days} />}
+                </Value>
+              </td>
+            </tr>
+            <tr>
+              <RowLabel>That day</RowLabel>
+              <td>{dose(prescribedOnDay)}</td>
+              <td>{dose(takenOnDay)}</td>
+              <td />
+            </tr>
+          </tbody>
+        </table>
       </div>
-      {/* 2 columns in a narrow card, so a known value never wraps (and changes the height). */}
-      <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 @md:grid-cols-3 @4xl:grid-cols-6">
-        {doses.slice(0, 2).map(dose)}
-        <Stat label="Days taken">
-          <Value
-            title="Days taken"
-            when={over}
-            color={color}
-            measure={e.days}
-            format={fmtTotal}
-            known={d.days ? `${fmtTotal(d.days)} known` : "none known"}
-          >
-            {cumulative.length > 0 && <DaysBreakdown contributions={cumulative} measure={e.days} known={d.days} />}
-          </Value>
-        </Stat>
-        {doses.slice(2).map(dose)}
-        <Stat label="History">
-          <Value
-            title="History"
-            when={on}
-            color={color}
-            measure={e.history}
-            format={(v) => v}
-            known={d.used ? "prior use known" : "none known"}
-          >
-            {listed.length > 0 && <UseList uses={listed} />}
-          </Value>
-        </Stat>
-      </dl>
       {/* Fixed height: the page must not jump while the slider is dragged. */}
-      <div className="mt-2 flex h-4 gap-x-3 text-[11px] leading-4 text-muted-foreground">
+      <div className="mt-1 flex h-4 gap-x-3 text-[11px] leading-4 text-muted-foreground">
         {texts.length > 0 && (
           <div className="truncate" title={texts.join("\n")}>
             <span className="font-medium text-amber-700 dark:text-amber-400">NA</span> {texts[0]}
             {texts.length > 1 && ` (+${texts.length - 1} more)`}
           </div>
         )}
-        {inPipeline ? (
-          ranged && (
-            <div
-              className="ml-auto shrink-0"
-              title={`Cumulative doses and days taken: ${over}. The measures in medication_derived count from the first record on.`}
-            >
-              Totals within the range, not as in medication_derived
-            </div>
-          )
-        ) : (
+        {ranged && (
           <div
             className="ml-auto shrink-0"
-            title={`${ranged ? `Cumulative doses and days taken: ${over}. ` : ""}Computed in the web UI only: medication_derived has no doses for this class.`}
+            title={`Cumulative doses and days taken: ${over}.${inPipeline ? " The measures in medication_derived count from the first record on." : ""}`}
           >
-            {ranged ? "Totals within the range · web UI only" : "Web UI only, not in medication_derived"}
+            Totals within the range{inPipeline && ", not as in medication_derived"}
           </div>
         )}
       </div>
@@ -435,11 +469,8 @@ function ClassCard({
   );
 }
 
-function Stat({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className="text-base leading-tight">{children}</dd>
-    </div>
-  );
-}
+const RowLabel = ({ children }: { children: React.ReactNode }) => (
+  <th scope="row" className="text-left text-xs font-normal text-muted-foreground">
+    {children}
+  </th>
+);

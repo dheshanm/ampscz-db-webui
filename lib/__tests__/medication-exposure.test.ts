@@ -12,6 +12,7 @@ import {
   prepareMeds,
   reasonTexts,
   recordState,
+  takenAsPrescribed,
 } from "../medication-exposure";
 import { addDays, clampDate, dateAtPct, daysBetween, formatPeriod, type MedRow, positionPct } from "../medications";
 
@@ -717,6 +718,26 @@ describe("doseSteps", () => {
 
   it("keeps a missing dose apart from 0", () => {
     expect(stepsOf([med({ dosage: null })])[1]).toEqual(["2024-01-01", "2024-01-11", null, null]);
+  });
+});
+
+describe("takenAsPrescribed", () => {
+  const w = { start: "2023-12-20", end: "2024-03-01" };
+  const same = (over: Partial<MedRow>, format: (n: number) => string = String) => {
+    const points = exposureCurve(prepareMeds([med(over)]), "ap", w, "standard", strict);
+    return [takenAsPrescribed(points, "total", format), takenAsPrescribed(points, "day", format)];
+  };
+
+  it("compares the doses as they are shown", () => {
+    expect(same({ compliance: 100 })).toEqual([true, true]);
+    expect(same({ compliance: 50 })).toEqual([false, false]);
+    expect(same({ compliance: 99 })).toEqual([false, false]);
+    expect(same({ compliance: 99, dosage: 1 }, (n) => n.toFixed(0))).toEqual([true, true]);
+  });
+
+  it("is false for an unknown dose taken, and without any dose", () => {
+    expect(same({ compliance: null })).toEqual([false, false]);
+    expect(same({ start: "2025-01-01", end: "2025-02-01" })).toEqual([false, false]);
   });
 });
 
