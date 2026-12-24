@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ClassSwatch } from "@/components/class-swatch";
 import { SourceName } from "@/components/equivalents/citation";
+import { SubjectCount } from "@/components/equivalents/subject-count";
 import { splitDrugName, type TableUsage, type Usage } from "@/lib/equivalents-usage";
 import { type EquivalenceTable, tableDisplay } from "@/lib/medication-equivalents";
 import { classFamily } from "@/lib/medications";
@@ -129,7 +130,9 @@ function DrugRow({ row, tableClass }: { row: Row; tableClass: string }) {
           </span>
         </span>
       </td>
-      {count(row.subjects)}
+      <td className="px-3 py-1.5 text-right font-mono tabular-nums">
+        <SubjectCount id={row.id} name={name} n={row.subjects} />
+      </td>
       {count(row.entries)}
       <td className="px-3 py-1.5 text-right font-mono tabular-nums">
         {row.candidate?.toLocaleString("en-US") ?? <span className="text-muted-foreground/60">—</span>}

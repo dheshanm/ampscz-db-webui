@@ -50,7 +50,7 @@ export function cleanNumber(v: number | null): number | null {
 
 /** med_use code: PRN, other non-daily use, depot. */
 const USE_INTERMITTENT = 2;
-export const isIntermittent = (med: MedRow) => med.use === USE_INTERMITTENT;
+export const isIntermittent = (med: Pick<MedRow, "use">) => med.use === USE_INTERMITTENT;
 
 /**
  * notAsked: REDCap only asks for compliance with daily use, and for the
@@ -76,6 +76,9 @@ export function fieldStates(med: MedRow): FieldStates {
   };
 }
 
+/** The fields that make up a dose. */
+export type DoseFields = Pick<MedRow, "dosage" | "use" | "frequencyPerMonth">;
+
 /** Average month length: med_frequency_per_month -> doses per day. */
 const DAYS_PER_MONTH = 365.25 / 12;
 
@@ -88,7 +91,10 @@ const DAYS_PER_MONTH = 365.25 / 12;
  * Intermittent use: the dosage is the dose per intake, and the frequency the
  * number of doses taken per month. That is what was taken: compliance is 100.
  */
-export function effectiveDailyDose(med: MedRow): { mg: number | null; compliance: number | null } {
+export function effectiveDailyDose(med: DoseFields & Pick<MedRow, "compliance">): {
+  mg: number | null;
+  compliance: number | null;
+} {
   const dosage = cleanNumber(med.dosage);
   if (!isIntermittent(med)) return { mg: dosage, compliance: cleanNumber(med.compliance) };
   const frequency = cleanNumber(med.frequencyPerMonth);

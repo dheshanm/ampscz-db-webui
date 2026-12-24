@@ -5,9 +5,9 @@ import { isInconclusive } from "./medication-exposure";
 import {
   cleanNumber,
   compareByStart,
+  type DoseFields,
   effectiveDailyDose,
   isIntermittent,
-  type MedRow,
   positionPct,
   type TimelineRow,
   type Window,
@@ -117,7 +117,7 @@ export function rowExtent(r: TimelineRow, w: Window): Extent {
 }
 
 /** Identifies a dose. With intermittent use the frequency is part of it. */
-export const doseKey = (med: MedRow) =>
+export const doseKey = (med: DoseFields) =>
   `${cleanNumber(med.dosage) ?? "?"} mg${isIntermittent(med) ? ` × ${cleanNumber(med.frequencyPerMonth) ?? "?"}/mo` : ""}`;
 
 /** The different doses (doseKey) of a lane, highest per day first, unknown last. */

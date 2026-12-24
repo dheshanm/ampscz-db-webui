@@ -5,6 +5,7 @@ import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { ClassSwatch } from "@/components/class-swatch";
 import { Citation, SourceName } from "@/components/equivalents/citation";
 import { parseStatuses, STATUS_META, STATUS_ORDER, StatusBadge } from "@/components/equivalents/status";
+import { SubjectCount } from "@/components/equivalents/subject-count";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -245,7 +246,9 @@ function DrugRows({ row, table, open, onToggle }: { row: Row; table: Equivalence
             </span>
           </button>
         </td>
-        <Count n={usage.subjects} />
+        <td className="px-3 py-1.5 text-right font-mono tabular-nums">
+          <SubjectCount id={row.id} name={row.name} n={usage.subjects} />
+        </td>
         <Count n={usage.entries} />
         <td className="px-3 py-1.5 text-right font-mono tabular-nums">{fmt(entry.value)}</td>
         <td

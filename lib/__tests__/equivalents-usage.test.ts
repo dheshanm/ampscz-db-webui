@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitDrugName, tableUsage, type UsageRow } from "../equivalents-usage";
+import { type DrugEntry, splitDrugName, subjectDoses, tableUsage, type UsageRow } from "../equivalents-usage";
 import {
   AD_TABLE,
   AP_CPZ_TABLE,
@@ -87,6 +87,52 @@ describe("tableUsage", () => {
       row("A", 276, "diazepam/Valium", "BENZODIAZEPINE"),
     ]);
     expect(u.byStatus).toMatchObject({ outlier: 1, verified: 1, defect: 0 });
+  });
+});
+
+describe("subjectDoses", () => {
+  const entry = (subject: string, over: Partial<DrugEntry> = {}): DrugEntry => ({
+    subject,
+    medId: 305,
+    medName: "aripiprazole/Abilify",
+    medClass: "ANTIPSYCHOTIC",
+    dosage: 10,
+    use: 1,
+    frequencyPerMonth: null,
+    ...over,
+  });
+
+  it("lists each dose once, highest per day first and missing last", () => {
+    const entries = [
+      entry("B", { dosage: -9 }),
+      entry("B", { dosage: 5 }),
+      entry("B", { dosage: 20, use: 2, frequencyPerMonth: 3 }),
+      entry("B"),
+      entry("B"),
+      entry("A"),
+    ];
+    expect(subjectDoses(AP_CPZ_TABLE, "305", entries)).toEqual([
+      { subject: "A", entries: 1, doses: ["10 mg"] },
+      { subject: "B", entries: 5, doses: ["10 mg", "5 mg", "20 mg × 3/mo", null] },
+    ]);
+  });
+
+  it("lists whom the count counted", () => {
+    const entries = [
+      entry("A", { medId: 732, medName: "Puberty blockers", medClass: "UNCATEGORIZED" }),
+      entry("B", { medId: 75, medName: "prochlorperazine/Compazine" }),
+      entry("C", { medId: 735, medName: "xanomeline+trospium-chloride/Cobenfy" }),
+      entry("D"),
+    ];
+    const usage = tableUsage(
+      AP_CPZ_TABLE,
+      entries.map((e) => ({ ...e, entries: 1 })),
+    );
+    const listed = (id: string) => subjectDoses(AP_CPZ_TABLE, id, entries).map((s) => s.subject);
+    for (const [id, { subjects }] of Object.entries(usage.drugs)) expect(listed(id)).toHaveLength(subjects);
+    expect(listed("732")).toEqual([]);
+    // Not listed in the table: found by med_id.
+    expect(listed("75")).toEqual(["B"]);
   });
 });
 

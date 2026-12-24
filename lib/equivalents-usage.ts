@@ -5,6 +5,8 @@
  * same key (see `doseFactor`). Matching on med_id alone would credit the asenapine patch with the
  * subjects on puberty blockers, whose med_id the table holds by mistake.
  */
+import { doseKey } from "./medication-lanes";
+import { cleanNumber, type DoseFields, effectiveDailyDose } from "./medications";
 import { drugNameKey, type EquivalenceStatus, type EquivalenceTable } from "./medication-equivalents";
 
 /** One subject's records of one medication. */
@@ -47,17 +49,47 @@ export interface TableUsage {
 /** Spellings in the REDCap dictionary that differ from ours. */
 const ALIASES: Record<string, string> = { dardiorexant: "daridorexant" };
 
+/** What a record is matched to a drug by. */
+type Medication = Pick<UsageRow, "medId" | "medName" | "medClass">;
+
 /** The key the dose conversion looks the medication up by. */
-const lookupKey = (t: EquivalenceTable, r: UsageRow) => (t.keyedBy === "med_id" ? String(r.medId) : drugNameKey(r.medName));
+const lookupKey = (t: EquivalenceTable, r: Medication) => (t.keyedBy === "med_id" ? String(r.medId) : drugNameKey(r.medName));
 
 /**
  * Names an excluded drug can be listed under. More lenient than the lookup: combinations are listed
  * by their full name, which the lookup cuts at the first space.
  */
-function excludedKeys(t: EquivalenceTable, r: UsageRow): string[] {
+function excludedKeys(t: EquivalenceTable, r: Medication): string[] {
   const key = lookupKey(t, r);
   if (t.keyedBy === "med_id") return [key];
   return [ALIASES[key] ?? key, r.medName.split("/")[0].toLowerCase().trim()];
+}
+
+interface Match {
+  /** Key of the drug in the table; the med_id of an unlisted one. */
+  id: string;
+  kind: "value" | "pending" | "excluded" | "unlisted";
+}
+
+/**
+ * Finds the drug of the table that a record belongs to. null: it has nothing to do with the table.
+ * Both the counts and the lists of subjects behind them use it, so that they can't disagree.
+ */
+export function drugMatcher(t: EquivalenceTable): (r: Medication) => Match | null {
+  const keys = (list: { key: string | number }[]) => new Set(list.map((e) => String(e.key)));
+  const values = keys(t.entries);
+  const pending = keys(t.pending);
+  const excluded = keys(t.excluded);
+  return (r) => {
+    const inClass = r.medClass === t.medClass;
+    const key = lookupKey(t, r);
+    if (inClass && values.has(key)) return { id: key, kind: "value" };
+    // Excluded drugs count in every class: some are excluded because they belong to another one.
+    const out = excludedKeys(t, r).find((k) => excluded.has(k));
+    if (out) return { id: out, kind: "excluded" };
+    if (!inClass) return null;
+    return pending.has(key) ? { id: key, kind: "pending" } : { id: String(r.medId), kind: "unlisted" };
+  };
 }
 
 class Tally {
@@ -73,11 +105,9 @@ class Tally {
 }
 
 export function tableUsage(t: EquivalenceTable, rows: UsageRow[]): TableUsage {
+  const match = drugMatcher(t);
   const status = new Map(t.entries.map((e) => [String(e.key), e.status]));
-  const pending = new Set(t.pending.map((p) => String(p.key)));
-  const excluded = new Set(t.excluded.map((e) => String(e.key)));
-
-  const drugs = new Map([...status.keys(), ...pending, ...excluded].map((k) => [k, new Tally()]));
+  const drugs = new Map([...t.entries, ...t.pending, ...t.excluded].map((e) => [String(e.key), new Tally()]));
   const unlisted = new Map<number, { drug: string; tally: Tally }>();
   const excludedClass: Record<string, string> = {};
   const classSubjects = new Set<string>();
@@ -92,27 +122,17 @@ export function tableUsage(t: EquivalenceTable, rows: UsageRow[]): TableUsage {
 
   for (const r of rows) {
     const inClass = r.medClass === t.medClass;
-    const key = lookupKey(t, r);
     if (inClass) classSubjects.add(r.subject);
+    const m = match(r);
+    if (m?.kind === "value") byStatus[status.get(m.id)!].add(r.subject);
+    else if (inClass) withoutValue.add(r.subject);
 
-    const s = inClass ? status.get(key) : undefined;
-    if (s) {
-      drugs.get(key)!.add(r);
-      byStatus[s].add(r.subject);
-      continue;
-    }
-    if (inClass) withoutValue.add(r.subject);
-
-    // Excluded drugs count in every class: some are excluded because they belong to another one.
-    const out = excludedKeys(t, r).find((k) => excluded.has(k));
-    if (out) {
-      drugs.get(out)!.add(r);
-      excludedClass[out] = r.medClass;
-    } else if (inClass && pending.has(key)) drugs.get(key)!.add(r);
-    else if (inClass) {
+    if (!m) continue;
+    if (m.kind === "excluded") excludedClass[m.id] = r.medClass;
+    if (m.kind === "unlisted") {
       if (!unlisted.has(r.medId)) unlisted.set(r.medId, { drug: r.medName.trim(), tally: new Tally() });
       unlisted.get(r.medId)!.tally.add(r);
-    }
+    } else drugs.get(m.id)!.add(r);
   }
 
   return {
@@ -131,6 +151,39 @@ export function tableUsage(t: EquivalenceTable, rows: UsageRow[]): TableUsage {
       verified: byStatus.verified.size,
     },
   };
+}
+
+/** One record of a medication, with its dose. */
+export interface DrugEntry extends Omit<UsageRow, "entries">, DoseFields {}
+
+export interface SubjectDoses {
+  subject: string;
+  entries: number;
+  /** The different doses, highest per day first, as on the medication timeline. null: a dose is missing. */
+  doses: (string | null)[];
+}
+
+/** The records of one drug (see `Match.id`), by subject. */
+export function subjectDoses(t: EquivalenceTable, id: string, entries: DrugEntry[]): SubjectDoses[] {
+  const match = drugMatcher(t);
+  const bySubject = new Map<string, DrugEntry[]>();
+  for (const e of entries) {
+    if (match(e)?.id !== id) continue;
+    if (!bySubject.has(e.subject)) bySubject.set(e.subject, []);
+    bySubject.get(e.subject)!.push(e);
+  }
+  return [...bySubject]
+    .map(([subject, own]) => {
+      // Without a dosage, the frequency of intermittent use says little: all of these are one "missing".
+      const perDay = new Map(
+        own.map((e) => {
+          const known = cleanNumber(e.dosage) !== null;
+          return [known ? doseKey(e) : null, known ? (effectiveDailyDose({ ...e, compliance: null }).mg ?? 0) : -1];
+        }),
+      );
+      return { subject, entries: own.length, doses: [...perDay].sort((a, b) => b[1] - a[1]).map(([dose]) => dose) };
+    })
+    .sort((a, b) => a.subject.localeCompare(b.subject));
 }
 
 const INJECTION = / ACUTE INJECTION$/i;
