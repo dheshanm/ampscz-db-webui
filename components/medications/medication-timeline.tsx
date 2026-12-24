@@ -1,7 +1,8 @@
 "use client";
 
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, X } from "lucide-react";
-import { type CSSProperties, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type PointerEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "@/components/nav/app-link";
 import { PressButton } from "@/components/press-button";
 import { Button } from "@/components/ui/button";
@@ -162,7 +163,9 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const onDate = (d: string) => update({ to: d === consent ? null : d });
   const onFrom = (d: string | null) => update({ from: d });
   const [gap, setGap] = useState<Gap | null>(null);
-  const [family, setFamily] = useState<string | null>(null);
+  const [families, setFamilies] = useState<string[]>([]);
+  /** Class under the pointer in the legend. */
+  const [hovered, setHovered] = useState<string | null>(null);
   const [noMedsInTable, setNoMedsInTable] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const [trackRef, trackPx] = useTrackWidth();
@@ -186,13 +189,15 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
     () => (noMedsInTable ? [...data.rows, ...data.noMeds].sort(compareByTimeline) : data.rows),
     [data, noMedsInTable],
   );
-  const families = FAMILY_ORDER.filter((f) => data.rows.some((r) => r.family.key === f.key));
+  const ownFamilies = FAMILY_ORDER.filter((f) => data.rows.some((r) => r.family.key === f.key));
   const ongoing = placed.filter((r) => r.ongoing).length;
   const gapCounts = countGaps(data.rows);
   const toCheck = data.rows.filter((r) => isUnknownMed(r) || r.flags.length > 0).length;
   // Each is ignored for a subject without that gap or class, or every entry would be dimmed.
-  const selectedFamily = families.find((f) => f.key === family) ?? null;
-  const highlight: Highlight = { gap: gap && gapCounts[gap].n > 0 ? gap : null, family: selectedFamily?.key ?? null };
+  const selectedFamilies = ownFamilies.filter((f) => families.includes(f.key));
+  const selection: Highlight = { gap: gap && gapCounts[gap].n > 0 ? gap : null, families: selectedFamilies.map((f) => f.key) };
+  // Pointing at a class only dims the others: what is selected, and so the place of every row, stays.
+  const highlight: Highlight = hovered ? { ...selection, families: [hovered] } : selection;
   const isDimmed = (r: TimelineRow) => !matchesHighlight(r, highlight);
 
   // Derived measures on the selected date (consent, study day 1, until one is picked).
@@ -238,15 +243,20 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   // With a 777 / 888 record, the measures of a class without records can still be NA.
   const neverUsed = (cls: ExposureClass) => prepared.byClass[cls].length === 0 && prepared.inconclusive.length === 0;
   // Full history (all there is without a consent date) has the bars of past entries, so a drug is followed in one row.
-  const sections = toSections(placed, zoomable);
+  const sections = toSections(placed, zoomable, selection.families);
+  const pinned = sections.filter((s) => s.key === "selected");
   // Judged on the merged rows, which need the most room: the columns must not change with the view.
   const labelLayout = LABEL_LAYOUT[toLanes(placed).some(needsWideColumns) ? "wide" : "narrow"];
 
   /** Dims every entry that doesn't match. A match can be far down, and the page would look all dimmed: goes to it. */
   const onHighlight = (next: Highlight) => {
-    setGap(next.gap);
-    setFamily(next.family);
-    if (!root.current || (!next.gap && !next.family)) return;
+    // Rendered before looking for the match: the rows of a class move when it is selected.
+    flushSync(() => {
+      setGap(next.gap);
+      setFamilies(next.families);
+      setHovered(null);
+    });
+    if (!root.current || (!next.gap && next.families.length === 0)) return;
     const matches = new Set(data.rows.filter((r) => matchesHighlight(r, next)).map((r) => r.key));
     const rows = [...root.current.querySelectorAll<HTMLElement>("[data-entries]")];
     revealFirst(
@@ -254,7 +264,36 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
       Math.max(APP_HEADER_PX, root.current.querySelector("[data-axis]")?.getBoundingClientRect().bottom ?? 0),
     );
   };
-  const highlightText = [selectedFamily?.label, highlight.gap && `missing ${highlight.gap}`].filter(Boolean).join(" · ");
+  const familyNames = selectedFamilies.map((f) => f.label).join(", ");
+  const highlightText = (classes: string) => [classes, selection.gap && `missing ${selection.gap}`].filter(Boolean).join(" · ");
+
+  const section = (g: LaneSection) => (
+    <section key={g.key}>
+      <div className={SECTION_HEADER}>
+        {g.key === "all" && pinned.length > 0 ? "Other medications (past and during study)" : SECTION_LABELS[g.key]}
+        {g.key === "selected" && `: ${familyNames}`}{" "}
+        <span className="font-normal text-muted-foreground">
+          ({entriesText(g.lanes.length, g.entries)}){g.key === "past" && updates.past && ` · last updated ${updates.past}`}
+          {(g.key === "all" || (g.key === "selected" && g.lanes.some((l) => l.rows.some((r) => r.group === "past")))) &&
+            updates.past &&
+            ` · past medications last updated ${updates.past}`}
+        </span>
+      </div>
+      {g.lanes.map((l) => (
+        <Lane
+          key={l.key}
+          lane={l}
+          w={w}
+          trackPx={trackPx}
+          consent={consent}
+          useLabels={useLabels}
+          hrefs={hrefs}
+          table={table}
+          isDimmed={isDimmed}
+        />
+      ))}
+    </section>
+  );
 
   return (
     <div ref={root} className="@container space-y-4">
@@ -280,8 +319,8 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
           <GapSummary
             counts={gapCounts}
             toCheck={toCheck}
-            selected={highlight.gap}
-            onSelect={(g) => onHighlight({ ...highlight, gap: g })}
+            selected={selection.gap}
+            onSelect={(g) => onHighlight({ ...selection, gap: g })}
           />
         )}
       </div>
@@ -304,18 +343,20 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
         />
       )}
 
-      {families.length > 0 && (
+      {ownFamilies.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <ClassLegend
-            families={families}
+            families={ownFamilies}
             rows={data.rows}
-            selected={highlight.family}
-            onSelect={(f) => onHighlight({ ...highlight, family: f })}
+            selected={selection.families}
+            onSelect={(keys) => onHighlight({ ...selection, families: keys })}
+            onHover={setHovered}
           />
           <Legend rows={data.rows} updated={updated} table={table} />
-          {selectedFamily && highlight.gap && data.rows.every(isDimmed) && (
+          {selectedFamilies.length > 0 && selection.gap && !data.rows.some((r) => matchesHighlight(r, selection)) && (
             <span role="status" className="ml-2.5 font-medium">
-              No {selectedFamily.label.toLowerCase()} entries with missing {highlight.gap}
+              No {selectedFamilies.length === 1 ? `${familyNames.toLowerCase()} entries` : "entries of the selected classes"} with
+              missing {selection.gap}
             </span>
           )}
         </div>
@@ -376,8 +417,9 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                 w={w}
                 consent={consent}
                 visits={shownVisitGroups}
-                highlight={highlightText}
-                onClearHighlight={() => onHighlight({ gap: null, family: null })}
+                highlight={highlightText(selectedFamilies.length > 2 ? `${selectedFamilies.length} classes` : familyNames)}
+                highlightTitle={highlightText(familyNames)}
+                onClearHighlight={() => onHighlight({ gap: null, families: [] })}
               >
                 <DateSlider
                   date={date}
@@ -389,42 +431,23 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                   onFrom={onFrom}
                 />
               </Axis>
+              {pinned.map(section)}
               {noMedsBars.length > 0 && (
-                <NoMedsRow
-                  periods={noMedsBars}
-                  meds={placed}
-                  w={w}
-                  trackPx={trackPx}
-                  consent={consent}
-                  hrefs={hrefs}
-                  dimmed={highlight.gap !== null || highlight.family !== null}
-                />
+                <>
+                  {/* Or it would look like one of the selected rows. */}
+                  {pinned.length > 0 && <div className={SECTION_HEADER}>Reported no medications</div>}
+                  <NoMedsRow
+                    periods={noMedsBars}
+                    meds={placed}
+                    w={w}
+                    trackPx={trackPx}
+                    consent={consent}
+                    hrefs={hrefs}
+                    dimmed={highlight.gap !== null || highlight.families.length > 0}
+                  />
+                </>
               )}
-              {sections.map((g) => (
-                <section key={g.key}>
-                  <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">
-                    {SECTION_LABELS[g.key]}{" "}
-                    <span className="font-normal text-muted-foreground">
-                      ({entriesText(g.lanes.length, g.entries)})
-                      {g.key === "past" && updates.past && ` · last updated ${updates.past}`}
-                      {g.key === "all" && updates.past && ` · past medications last updated ${updates.past}`}
-                    </span>
-                  </div>
-                  {g.lanes.map((l) => (
-                    <Lane
-                      key={l.key}
-                      lane={l}
-                      w={w}
-                      trackPx={trackPx}
-                      consent={consent}
-                      useLabels={useLabels}
-                      hrefs={hrefs}
-                      table={table}
-                      isDimmed={isDimmed}
-                    />
-                  ))}
-                </section>
-              ))}
+              {sections.filter((s) => s.key !== "selected").map(section)}
               {curves.length > 0 && (
                 <section>
                   <div className="border-t bg-muted/50 text-xs font-medium">
@@ -447,7 +470,10 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                     return (
                       <div
                         key={s.key}
-                        className={cn("transition-opacity", highlight.family && highlight.family !== key && "opacity-30")}
+                        className={cn(
+                          "transition-opacity",
+                          highlight.families.length > 0 && !highlight.families.includes(key) && "opacity-30",
+                        )}
                       >
                         <DailyDose
                           title={s.label}
@@ -530,7 +556,9 @@ function DateLine({ date, from, w }: { date: string; from: string | null; w: Win
   );
 }
 
+const SECTION_HEADER = "border-t bg-muted/50 px-3 py-1 text-xs font-medium";
 const SECTION_LABELS: Record<LaneSection["key"], string> = {
+  selected: "Selected classes",
   current: "During study (screening onward)",
   past: "Past (before screening)",
   all: "All medications (past and during study)",
@@ -540,32 +568,70 @@ const SECTION_LABELS: Record<LaneSection["key"], string> = {
 const entriesText = (rows: number, entries: number) =>
   rows === entries ? String(entries) : `${entries} entries in ${rows} ${rows === 1 ? "row" : "rows"}`;
 
-/** Class colors. Selecting a class dims every entry of the others. */
+/** The pointer has to rest on a class this long, so that the timeline doesn't flicker on the way across the legend. */
+const HOVER_DELAY_MS = 100;
+
+/**
+ * Class colors. Selecting classes moves their rows to the top and dims every other
+ * entry. Pointing at one highlights only that class for the moment.
+ */
 function ClassLegend({
   families,
   rows,
   selected,
   onSelect,
+  onHover,
 }: {
   families: ClassFamily[];
   rows: TimelineRow[];
-  selected: string | null;
-  onSelect: (family: string | null) => void;
+  /** ClassFamily keys */
+  selected: string[];
+  onSelect: (families: string[]) => void;
+  onHover: (family: string | null) => void;
 }) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Next.js keeps pages that were left (e.g. by a shortcut, with the pointer still on a class).
+  useLayoutEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      onHover(null);
+    },
+    [onHover],
+  );
+  // Not for touch, where a tap would leave the class highlighted.
+  const hover = (family: string | null) => (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => onHover(family), HOVER_DELAY_MS);
+  };
+  const select = (next: string[]) => {
+    clearTimeout(timer.current);
+    onSelect(next);
+  };
   return (
     // Its buttons wrap together with what follows them.
-    <div className="contents" role="group" aria-label="Highlight a medication class">
-      {families.map((f) => (
-        <PressButton
-          key={f.key}
-          pressed={selected === f.key}
-          title={selected === f.key ? "Clear the class highlight" : `Highlight the ${f.label.toLowerCase()} entries`}
-          onClick={() => onSelect(selected === f.key ? null : f.key)}
-        >
-          <span className="size-2.5 rounded-sm" style={FILLS[f.key === "unknown" ? "hatched" : "solid"](f.color)} aria-hidden />
-          {f.label} <span className="font-normal tabular-nums">{rows.filter((r) => r.family.key === f.key).length}</span>
-        </PressButton>
-      ))}
+    <div className="contents" role="group" aria-label="Medication classes to show first">
+      {families.map((f) => {
+        const pressed = selected.includes(f.key);
+        return (
+          <PressButton
+            key={f.key}
+            pressed={pressed}
+            title={pressed ? "Click to remove it from the selected classes" : "Click to move its entries to the top"}
+            onClick={() => select(pressed ? selected.filter((k) => k !== f.key) : [...selected, f.key])}
+            onPointerEnter={hover(f.key)}
+            onPointerLeave={hover(null)}
+          >
+            <span className="size-2.5 rounded-sm" style={FILLS[f.key === "unknown" ? "hatched" : "solid"](f.color)} aria-hidden />
+            {f.label} <span className="font-normal tabular-nums">{rows.filter((r) => r.family.key === f.key).length}</span>
+          </PressButton>
+        );
+      })}
+      {selected.length > 0 && (
+        <Button size="xs" variant="ghost" aria-label="Clear the selected classes" onClick={() => select([])}>
+          <X aria-hidden /> Clear
+        </Button>
+      )}
     </div>
   );
 }
@@ -594,6 +660,7 @@ function Axis({
   consent,
   visits,
   highlight,
+  highlightTitle,
   onClearHighlight,
   children,
 }: {
@@ -605,6 +672,8 @@ function Axis({
   visits: VisitGroup[];
   /** What is highlighted, as text. Empty = nothing. */
   highlight: string;
+  /** The same with every class by name. */
+  highlightTitle: string;
   onClearHighlight: () => void;
   children: React.ReactNode;
 }) {
@@ -663,8 +732,8 @@ function Axis({
               size="xs"
               variant="secondary"
               className="h-5 min-w-0 shrink font-normal"
-              aria-label={`Clear the highlight: ${highlight}`}
-              title="Show all entries"
+              aria-label={`Clear the highlight: ${highlightTitle}`}
+              title={`Clear the highlight: ${highlightTitle}`}
               onClick={onClearHighlight}
             >
               <span className="truncate">{highlight}</span>

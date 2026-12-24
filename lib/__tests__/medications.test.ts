@@ -97,21 +97,30 @@ describe("matchesHighlight", () => {
   const complete = row({ medClass: "ANTIPSYCHOTIC", dosage: 5, compliance: 100 });
 
   it("matches everything without a selection", () => {
-    expect(matchesHighlight(complete, { gap: null, family: null })).toBe(true);
+    expect(matchesHighlight(complete, { gap: null, families: [] })).toBe(true);
   });
 
   it("restricts by gap, by class, and by both together", () => {
-    expect(matchesHighlight(noDose, { gap: "dose", family: null })).toBe(true);
-    expect(matchesHighlight(complete, { gap: "dose", family: null })).toBe(false);
-    expect(matchesHighlight(complete, { gap: null, family: "antipsychotic" })).toBe(true);
-    expect(matchesHighlight(complete, { gap: null, family: "antidepressant" })).toBe(false);
-    expect(matchesHighlight(noDose, { gap: "dose", family: "antipsychotic" })).toBe(true);
-    expect(matchesHighlight(complete, { gap: "dose", family: "antipsychotic" })).toBe(false);
-    expect(matchesHighlight(noDose, { gap: "dose", family: "antidepressant" })).toBe(false);
+    expect(matchesHighlight(noDose, { gap: "dose", families: [] })).toBe(true);
+    expect(matchesHighlight(complete, { gap: "dose", families: [] })).toBe(false);
+    expect(matchesHighlight(complete, { gap: null, families: ["antipsychotic"] })).toBe(true);
+    expect(matchesHighlight(complete, { gap: null, families: ["antidepressant"] })).toBe(false);
+    expect(matchesHighlight(noDose, { gap: "dose", families: ["antipsychotic"] })).toBe(true);
+    expect(matchesHighlight(complete, { gap: "dose", families: ["antipsychotic"] })).toBe(false);
+    expect(matchesHighlight(noDose, { gap: "dose", families: ["antidepressant"] })).toBe(false);
+  });
+
+  it("matches any of several classes, and the gap as well", () => {
+    const families = ["antidepressant", "antipsychotic"];
+    expect(matchesHighlight(complete, { gap: null, families })).toBe(true);
+    expect(matchesHighlight(row({ medClass: "ANTIDEPRESSANT" }), { gap: null, families })).toBe(true);
+    expect(matchesHighlight(row({ medClass: "BENZODIAZEPINE" }), { gap: null, families })).toBe(false);
+    expect(matchesHighlight(noDose, { gap: "dose", families })).toBe(true);
+    expect(matchesHighlight(complete, { gap: "dose", families })).toBe(false);
   });
 
   it("goes by class family, as the legend does", () => {
-    const benzodiazepine = { gap: null, family: "benzodiazepine" };
+    const benzodiazepine = { gap: null, families: ["benzodiazepine"] };
     expect(matchesHighlight(row({ medClass: "BENZODIAZEPINE" }), benzodiazepine)).toBe(true);
     expect(matchesHighlight(row({ medClass: "NONBENZO ANXIOLYTIC" }), benzodiazepine)).toBe(false);
   });
@@ -383,9 +392,9 @@ describe("no meds", () => {
 
   it("never counts as a missing dose, nor as a class", () => {
     const [r] = split([none({})]).noMeds;
-    expect(matchesHighlight(r, { gap: null, family: null })).toBe(true);
-    expect(matchesHighlight(r, { gap: "dose", family: null })).toBe(false);
-    expect(matchesHighlight(r, { gap: null, family: "other" })).toBe(false);
+    expect(matchesHighlight(r, { gap: null, families: [] })).toBe(true);
+    expect(matchesHighlight(r, { gap: "dose", families: [] })).toBe(false);
+    expect(matchesHighlight(r, { gap: null, families: ["other"] })).toBe(false);
   });
 
   it("finds the medications taken in the period", () => {

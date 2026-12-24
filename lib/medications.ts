@@ -121,18 +121,19 @@ export function rowGaps(r: TimelineRow): Gap[] {
   return GAPS.filter((g) => missing[g]);
 }
 
-/** What is highlighted in the medication view. null = no restriction. */
+/** What is highlighted in the medication view. */
 export interface Highlight {
+  /** null = no restriction. */
   gap: Gap | null;
-  /** ClassFamily key. */
-  family: string | null;
+  /** ClassFamily keys. Empty = no restriction. */
+  families: string[];
 }
 
-export const matchesHighlight = (r: TimelineRow, { gap, family }: Highlight) =>
+export const matchesHighlight = (r: TimelineRow, { gap, families }: Highlight) =>
   // A "no meds" answer has no class, and no dose that could be missing.
   isNoMeds(r)
-    ? gap === null && family === null
-    : (gap === null || rowGaps(r).includes(gap)) && (family === null || r.family.key === family);
+    ? gap === null && families.length === 0
+    : (gap === null || rowGaps(r).includes(gap)) && (families.length === 0 || families.includes(r.family.key));
 
 /* ------------------------------------------------------------------ dates */
 

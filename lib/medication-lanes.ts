@@ -7,6 +7,7 @@ import {
   compareByStart,
   type DoseFields,
   effectiveDailyDose,
+  FAMILY_ORDER,
   isIntermittent,
   positionPct,
   type TimelineRow,
@@ -46,7 +47,7 @@ export function toLanes(rows: TimelineRow[]): Lane[] {
 }
 
 export interface LaneSection {
-  key: TimelineRow["group"] | "all";
+  key: TimelineRow["group"] | "all" | "selected";
   lanes: Lane[];
   /** Number of records. */
   entries: number;
@@ -56,18 +57,26 @@ export interface LaneSection {
  * Sections of the timeline that have records: current and past, or a single one
  * in start order when `merged`, so that a drug taken before and during the study
  * is one lane.
+ *
+ * Records of the `selected` classes (ClassFamily keys) come before these, in a section
+ * of their own: always merged, and class by class.
  */
-export function toSections(rows: TimelineRow[], merged: boolean): LaneSection[] {
+export function toSections(rows: TimelineRow[], merged: boolean, selected: string[] = []): LaneSection[] {
   const section = (key: LaneSection["key"], own: TimelineRow[]) => ({ key, lanes: toLanes(own), entries: own.length });
-  const sections = merged
-    ? [section("all", [...rows].sort(compareByStart))]
+  const byStart = [...rows].sort(compareByStart);
+  const pinned = FAMILY_ORDER.filter((f) => selected.includes(f.key)).flatMap((f) =>
+    byStart.filter((r) => r.family.key === f.key),
+  );
+  const isRest = (r: TimelineRow) => !selected.includes(r.family.key);
+  const rest = merged
+    ? [section("all", byStart.filter(isRest))]
     : (["current", "past"] as const).map((g) =>
         section(
           g,
-          rows.filter((r) => r.group === g),
+          rows.filter((r) => r.group === g && isRest(r)),
         ),
       );
-  return sections.filter((s) => s.entries > 0);
+  return [section("selected", pinned), ...rest].filter((s) => s.entries > 0);
 }
 
 /* ------------------------------------------------------------------ segments */

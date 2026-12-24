@@ -87,6 +87,46 @@ describe("toSections", () => {
     expect(sections(meds, true)).toEqual([["all", 4, [[4, 3, 1], [2]]]]);
   });
 
+  describe("with selected classes", () => {
+    const withSelected = (selected: string[], merged = false) =>
+      toSections(rowsOf([...meds, antidepressant, benzodiazepine]), merged, selected).map((s) => [
+        s.key,
+        s.entries,
+        s.lanes.map((l) => l.rows.map((r) => r.med.medIdx)),
+      ]);
+    // Starts first of all, so the order by class shows.
+    const antidepressant = med({ medIdx: 5, medId: 300, medClass: "ANTIDEPRESSANT", start: "2022-01-01" });
+    const benzodiazepine = med({ medIdx: 6, medId: 400, medClass: "BENZODIAZEPINE", start: "2024-01-05" });
+
+    it("puts them first, past and current merged, and leaves the rest where it was", () => {
+      expect(withSelected(["antipsychotic"])).toEqual([
+        ["selected", 4, [[4, 3, 1], [2]]],
+        ["current", 2, [[5], [6]]],
+      ]);
+      expect(withSelected(["benzodiazepine"])).toEqual([
+        ["selected", 1, [[6]]],
+        ["current", 3, [[5], [2], [1]]],
+        ["past", 2, [[4, 3]]],
+      ]);
+      expect(withSelected(["benzodiazepine"], true)).toEqual([
+        ["selected", 1, [[6]]],
+        ["all", 5, [[5], [4, 3, 1], [2]]],
+      ]);
+    });
+
+    it("goes class by class, whatever the order they were selected in", () => {
+      expect(withSelected(["antidepressant", "antipsychotic"])).toEqual([
+        ["selected", 5, [[4, 3, 1], [2], [5]]],
+        ["current", 1, [[6]]],
+      ]);
+    });
+
+    it("leaves no other section when all are selected, and adds none for a class without records", () => {
+      expect(withSelected(["antipsychotic", "antidepressant", "benzodiazepine"]).map(([key]) => key)).toEqual(["selected"]);
+      expect(withSelected(["stimulant"])).toEqual(withSelected([]));
+    });
+  });
+
   it("leaves out an empty section", () => {
     expect(sections(meds.slice(0, 1), false)).toEqual([["current", 1, [[1]]]]);
     expect(sections([], true)).toEqual([]);
