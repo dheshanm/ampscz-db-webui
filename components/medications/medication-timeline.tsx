@@ -419,14 +419,17 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
             ))}
             {curves.length > 0 && (
               <section>
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-0.5 border-t bg-muted/50 px-3 py-1 text-xs font-medium">
-                  Exposure over time
-                  <ExposureLegend
-                    curves={curves.map((c) => ({
-                      color: classFamily(c.medClass).color,
-                      points: from ? c.points.filter((p) => p.date >= from) : c.points,
-                    }))}
-                  />
+                <div className="border-t bg-muted/50 text-xs font-medium">
+                  {/* Only as wide as the label column: the lines through dates must not cross the legend. */}
+                  <div className="w-(--label-w) space-y-1 px-3 py-1.5">
+                    <div>Exposure over time</div>
+                    <ExposureLegend
+                      curves={curves.map((c) => ({
+                        color: classFamily(c.medClass).color,
+                        points: from ? c.points.filter((p) => p.date >= from) : c.points,
+                      }))}
+                    />
+                  </div>
                 </div>
                 {curves.map((s) => {
                   const { key, color } = classFamily(s.medClass);

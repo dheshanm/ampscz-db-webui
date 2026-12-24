@@ -18,10 +18,9 @@ export function ExposureLegend({ curves }: { curves: { color: string; points: Cu
   // Where both are the same, the solid line covers the dashed one.
   const dashed = points.some((p) => p.prescribed !== null && p.taken !== null && fmtTotal(p.prescribed) !== fmtTotal(p.taken));
   return (
-    // It reaches into the tracks: its box hides the lines through dates, in the color of the heading it is in.
-    <ul className="relative z-[1] flex flex-wrap items-center gap-x-4 gap-y-0.5 bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))] pr-2 text-[11px] font-normal text-muted-foreground">
+    <ul className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-normal text-muted-foreground">
       <Item label="prescribed" className="h-0.5" style={stripes(colors)} />
-      <Item label="taken, daily dose" className="h-2 opacity-35" style={stripes(colors)} />
+      <Item label="taken, daily" className="h-2 opacity-35" style={stripes(colors)} />
       {dashed && <Item label="taken, cumulative" className="h-0.5" style={{ ...stripes(colors), ...DASHED }} />}
       {points.some((p) => p.prescribedOnDay !== null && p.takenOnDay === null) && (
         <Item label="taken: NA" className="h-2 opacity-35" style={{ background: NA }} />
@@ -35,8 +34,8 @@ export function ExposureLegend({ curves }: { curves: { color: string; points: Cu
 
 function Item({ label, className, style, shaded }: { label: string; className: string; style: CSSProperties; shaded?: boolean }) {
   return (
-    <li className="flex items-center gap-1.5">
-      <span className={cn("flex h-2 w-6 items-center", shaded && "bg-(--viz-other)/20")} aria-hidden>
+    <li className="flex items-center gap-1.5 whitespace-nowrap">
+      <span className={cn("flex h-2 w-4.5 items-center", shaded && "bg-(--viz-other)/20")} aria-hidden>
         <span className={cn("w-full", className)} style={style} />
       </span>
       {label}
