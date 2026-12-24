@@ -1,12 +1,28 @@
 # Where the dose-equivalence tables come from
 
-Provenance audit of the equivalence tables in `ampscz-formsdb/formsdb/constants.py`, copied into
-`lib/medication-equivalents.ts`. Written 2026-12-24. It is the evidence for a set of proposed changes,
-listed at the end. **Nothing here has been applied to the code**, except for the antidepressant table:
-the web UI now uses it, and its `maprotiline` key is spelled correctly (section 5).
+Provenance audit of the dose-equivalence tables. Written 2026-12-24. It is the evidence for a set of
+proposed changes, listed at the end.
 
 Before this audit none of the five tables carried a citation; the main antipsychotic table was
 commented `# Antipsychotic medication equivalent doses to ?`.
+
+**The live record is the data, not this document.** Every factor now lives in `lib/equivalents/*.json`
+(mirrored to `ampscz-formsdb/formsdb/equivalents/`), each entry carrying its own source id, status,
+note and published alternatives, with the citations in `sources.json`. Both repos read those files,
+`pnpm equivalents:check` fails if the two copies diverge, and `/equivalents` in the web UI renders
+them for review. This document explains how the numbers were traced and what is still open; where the
+two disagree, the JSON is what runs.
+
+**No equivalence value has been changed.** Everything held in the list at the end is waiting on the
+PIs and the pharmacologist. What has shipped is the apparatus around the numbers, all on 2026-12-24:
+
+- Constants extracted to cited JSON data files; `constants.py` and `medication-equivalents.ts`
+  became loaders, with `pnpm equivalents:check` guarding the two copies.
+- `/equivalents` review page: every factor with its source, the published alternatives beside it, a
+  status filter, a defects panel and a coverage panel.
+- Antidepressant exposure wired up in the web UI (section 5), and `matprotiline` → `maprotiline`,
+  a verified no-op.
+- The orphan `public.data_dictionary` dropped (section 7).
 
 ## Summary of the five tables
 
@@ -306,7 +322,7 @@ Korean table; Korean work imports the Japanese values.
 **No published equivalent exists** for xanomeline/trospium (Cobenfy, 1 subject) — conceptually
 incoherent, it has no D2 affinity — or olanzapine/samidorphan. Leave null.
 
-## 7. The data dictionary: a false alarm, and an orphan table
+## 7. The data dictionary: a false alarm, and an orphan table (now dropped)
 
 **Correction.** An earlier version of this audit reported the loaded data dictionary as stale,
 missing 40 medications. That was measured against **`public.data_dictionary`**, which turns out to be
@@ -315,12 +331,12 @@ an orphan: nothing reads it. The pipeline (`data.get_dictionary_choices`) and th
 `medication_data` holds names and classes for all 197 `med_id`s it contains, including the newest
 ones, which it could only have obtained from a dictionary that already listed them.
 
-Two tables with the same name, 10 MB each, in different schemas:
+There were two tables with the same name, 10 MB each, in different schemas:
 
 | Table | Medications | Read by |
 | --- | --- | --- |
-| `forms.data_dictionary` | **321** | `import_data_dictionary.py`, `data.get_dictionary_choices`, `lib/dictionary.ts` |
-| `public.data_dictionary` | 281 | **nothing** — 4 references in the pipeline and 1 in the web UI, all `forms.` |
+| `forms.data_dictionary` | **321** | the Python and Rust importers, `data.get_dictionary_choices`, `lib/dictionary.ts` |
+| `public.data_dictionary` (dropped) | 281 | **nothing** — every reference in either repo is `forms.` |
 
 The reimport of 2026-12-24 was verified against the source CSV and is clean:
 
@@ -338,8 +354,28 @@ That last one matters because `lib/dictionary.ts` orders the form view by `field
 physical row order is not insertion order; a truncate-and-reload is exactly where it could have been
 lost.
 
-**Recommendation: drop `public.data_dictionary`.** It is a stale duplicate that no code path reads,
-and it has already produced one false finding in this audit.
+### Dropped, 2026-12-24
+
+`public.data_dictionary` was dropped from `ampscz_db`. What was checked first:
+
+- **Zero readers, zero writers.** No reference to `public.data_dictionary` anywhere in
+  ampscz-formsdb, ampscz-db-webui or **formsdb-rust**. The Rust importer that the v2 Airflow DAGs
+  invoke (`crates/ampscz/src/import_data_dictionary.rs`) writes to `forms.data_dictionary` like the
+  Python one, and nothing in that workspace names the `public` schema at all. Worth checking
+  explicitly: a second importer is the likeliest way a duplicate table comes into being.
+- **Backed up first**, with `pg_dump --table` to
+  `ampscz-formsdb/data/backups/public_data_dictionary_2026-12-24.sql` (12 MB, 24,882 rows). That
+  path is under the repo's gitignored `data/`, so the dump is on the box, not in git.
+- **Afterwards:** `forms.data_dictionary` intact at 24,644 rows, `field_order` complete, 321
+  medications; `/`, `/forms`, `/explore`, `/equivalents` and a subject's medications page all 200;
+  unit tests and `test:parity` pass.
+
+**One correction to an earlier claim in this document.** The old copy was *not* a strict subset of
+the live one. That held for the medication choice list (281 of 321), but across the whole dictionary
+it carried **249 `(field_name, form_name)` pairs that `forms.data_dictionary` no longer has** — 240
+of them in `family_interview_for_genetic_studies_figs`, 4 each in `psychs_p9ac32_fu` and
+`psychs_p9ac32_fu_hc`, and 1 in `psychs_p1p8`. They are field definitions from an older REDCap
+export that no code reads. The backup is now the only place they exist.
 
 Seven ids exist in the dictionary but have no records yet — `762` ciprofloxacin, `763` ketamine/Ketalar
 (ANTIDEPRESSANT), `764` serdexmethylphenidate+dexmethylphenidate/Azstarys (STIMULANT), `765`
@@ -374,7 +410,9 @@ to, so that half of the dict can be folded into the main table. Pericyazine, the
 
 ## Proposed changes, in priority order
 
-Nothing below has been applied, except for the antidepressant part of item 21.
+Items marked **Done** have shipped; the date says when. Everything else is unapplied, and every
+remaining P0 and P1 item changes a number, so they wait for the PIs and the pharmacologist and then
+move together.
 
 **P0 — correctness bugs**
 
@@ -383,8 +421,7 @@ Nothing below has been applied, except for the antidepressant part of item 21.
 3. Decide how LAIs should be converted at all; at minimum stop reusing the oral per-mg factor, and
    record the injection interval rather than relying on `med_frequency_per_month`.
 4. Fix the four LAI data-entry errors at source, or add a validation rule.
-5. Drop the orphan `public.data_dictionary`. Nothing reads it; it is 40 medications behind
-   `forms.data_dictionary` and already caused one false "stale dictionary" finding.
+5. **Done 2026-12-24** — dropped the orphan `public.data_dictionary`, backed up first. Section 7.
 6. Discard the `0.45` bromazepam candidate — it matches no source under any anchor.
 
 **P1 — values to correct or document**
@@ -402,16 +439,23 @@ Nothing below has been applied, except for the antidepressant part of item 21.
 
 **P2 — structure**
 
-17. Add a `source` / `method` field per row. Every table here mixes methods; the provenance should
-    travel with the number so sensitivity analyses can subset by it.
-18. Rename the UI toggle: "Leucht" is a spreadsheet blending five methods, and "Standard" is a
-    Woods-2003 composite. Put the citation in the tooltip.
+17. **Done 2026-12-24** — every entry in `lib/equivalents/*.json` carries `source`, `status`, a note
+    and the published `alternatives`, with citations in `sources.json`. Sensitivity analyses can
+    subset on those fields.
+18. **Done 2026-12-24** — `/equivalents` names each table ("Leucht conversion calculator (five
+    methods)", "Chlorpromazine-based (composite)") and shows every citation with its own authors'
+    caveat.
 19. Add a coverage test: every `med_id` of class ANTIPSYCHOTIC in the dictionary has a factor in both
-    tables, or is listed in an explicit "deliberately absent" set with a reason.
+    tables, or is listed in an explicit "deliberately absent" set with a reason. Half of this exists —
+    the data files carry `excluded` lists — but nothing enforces them, so a new `med_id` can still
+    arrive unfactored and unnoticed. **Not done.**
 20. Add a Z-drug-only exposure term alongside the pooled benzodiazepine total, and report the
     cohort total under Ashton and under VA/DoD. 18 subjects are benzodiazepine-exposed via Z-drugs
     alone, and Ashton runs ~2× VA/DoD for the four most-prescribed drugs.
-21. Delete or wire up the dead table `drug_equivalent_dose`. The other one,
-    `antidepressant_fluoxetine_40mg_...`, is used by the web UI since 2026-12-24 but not by the pipeline.
-    Antidepressants are the most-prescribed class in the cohort (sertraline 631 subjects, fluoxetine
-    576, escitalopram 469).
+21. `antidepressant_fluoxetine_40mg_...`: **Done 2026-12-24** — the web UI computes
+    fluoxetine-equivalent exposure from it, live, with no pipeline column and so no effect on
+    `test:parity`. Antidepressants are the most-prescribed class in the cohort (sertraline 631
+    subjects, fluoxetine 576, escitalopram 469); duloxetine (84), desvenlafaxine (66), vortioxetine
+    (29), vilazodone (7) and esketamine (2) read NA, because Hayasaka covers none of them and the
+    DDD-derived candidates are held. `drug_equivalent_dose` is **still dead**: its sulpiride value
+    now has a `med_id` to attach to (767, section 7), its pericyazine value has none.

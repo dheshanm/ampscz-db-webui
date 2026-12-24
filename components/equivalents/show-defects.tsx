@@ -12,7 +12,7 @@ export function ShowDefects() {
       onClick={() => set({ status: on ? null : "defect", taken: null, q: null })}
       className="underline underline-offset-2 hover:text-muted-foreground"
     >
-      {on ? "Show all values" : "Show them"}
+      {on ? "View all" : "Show them"}
     </button>
   );
 }

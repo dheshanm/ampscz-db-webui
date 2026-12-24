@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { STATUS_ORDER } from "@/lib/equivalents-status";
 import { cn } from "@/lib/utils";
 import type { EquivalenceStatus } from "@/lib/medication-equivalents";
 
@@ -33,18 +34,6 @@ export const STATUS_META: Record<EquivalenceStatus, { label: string; blurb: stri
     className: "bg-transparent text-muted-foreground border-border",
   },
 };
-
-/** The order a reviewer wants: what needs a decision first, settled values last. */
-export const STATUS_ORDER: EquivalenceStatus[] = ["defect", "disputed", "unsourced", "outlier", "verified"];
-
-/**
- * `?status=defect,disputed` -> the statuses to show. Empty means all of them, which is also what
- * anything unrecognised gives, so a truncated link degrades to the full table.
- */
-export function parseStatuses(raw: string | null | undefined): EquivalenceStatus[] {
-  const wanted = (raw ?? "").split(",").map((s) => s.trim());
-  return STATUS_ORDER.filter((s) => wanted.includes(s));
-}
 
 export function StatusBadge({ status, className }: { status: EquivalenceStatus; className?: string }) {
   const meta = STATUS_META[status];

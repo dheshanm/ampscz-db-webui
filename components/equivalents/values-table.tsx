@@ -1,15 +1,16 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronRight, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, Search } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { ClassSwatch } from "@/components/class-swatch";
 import { Citation, SourceName } from "@/components/equivalents/citation";
-import { parseStatuses, STATUS_META, STATUS_ORDER, StatusBadge } from "@/components/equivalents/status";
+import { STATUS_META, StatusBadge } from "@/components/equivalents/status";
 import { SubjectCount } from "@/components/equivalents/subject-count";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { formatStatuses, parseStatuses, STATUS_ORDER } from "@/lib/equivalents-status";
 import { splitDrugName, type Usage } from "@/lib/equivalents-usage";
 import {
   type EquivalenceEntry,
@@ -83,7 +84,7 @@ export function ValuesTable({ tableId, usage }: { tableId: string; usage: Record
   const rows = all
     .filter(
       (r) =>
-        (statuses.length === 0 || statuses.includes(r.entry.status)) &&
+        statuses.includes(r.entry.status) &&
         (!takenOnly || r.usage.subjects > 0) &&
         (!q || r.entry.drug.toLowerCase().includes(q) || r.id === q),
     )
@@ -102,7 +103,11 @@ export function ValuesTable({ tableId, usage }: { tableId: string; usage: Record
     const value = (desc ? "-" : "") + key;
     set({ sort: value === DEFAULT_SORT ? null : value });
   };
-  const filtered = statuses.length > 0 || takenOnly || q !== "";
+  // Only the statuses this table has: the others have no box to tick.
+  const present = STATUS_ORDER.filter((s) => table.entries.some((e) => e.status === s));
+  const noneTicked = !present.some((s) => statuses.includes(s));
+  const filtered = !present.every((s) => statuses.includes(s)) || takenOnly || q !== "";
+  const viewAll = <TextButton onClick={() => set({ status: null, taken: null, q: null })}>View all</TextButton>;
 
   return (
     <section aria-label="Values" className="space-y-2">
@@ -119,15 +124,27 @@ export function ValuesTable({ tableId, usage }: { tableId: string; usage: Record
           variant="outline"
           spacing={0}
           value={statuses}
-          onValueChange={(v) => set({ status: v.join(",") || null })}
-          aria-label="Show only these statuses"
+          onValueChange={(v) => set({ status: formatStatuses(v) })}
+          aria-label="Statuses shown"
         >
-          {STATUS_ORDER.map((s) => {
+          {present.map((s) => {
             const n = table.entries.filter((e) => e.status === s).length;
-            if (n === 0 && !statuses.includes(s)) return null;
             return (
-              <ToggleGroupItem key={s} value={s} title={STATUS_META[s].blurb}>
-                {STATUS_META[s].label} <span className="font-normal text-muted-foreground tabular-nums">{n}</span>
+              <ToggleGroupItem
+                key={s}
+                value={s}
+                title={STATUS_META[s].blurb}
+                // No fill: all are ticked by default, and the ticks say it.
+                className="data-[state=on]:bg-transparent data-[state=on]:hover:bg-muted dark:data-[state=on]:bg-transparent dark:data-[state=on]:hover:bg-muted"
+              >
+                {/* Always there, so a click moves nothing. Ticked means shown. */}
+                <span
+                  className="flex size-3.5 items-center justify-center rounded-[4px] border border-muted-foreground/80 text-transparent group-data-[state=on]/toggle:border-foreground/70 group-data-[state=on]/toggle:bg-foreground/70 group-data-[state=on]/toggle:text-background"
+                  aria-hidden
+                >
+                  <Check className="size-2.5" strokeWidth={3.5} />
+                </span>
+                {STATUS_META[s].label} <span className="font-normal tabular-nums">{n}</span>
               </ToggleGroupItem>
             );
           })}
@@ -135,8 +152,8 @@ export function ValuesTable({ tableId, usage }: { tableId: string; usage: Record
         <Button
           variant="outline"
           size="sm"
-          title="Every status except Verified"
-          onClick={() => set({ status: NEEDS_REVIEW.join(",") })}
+          title="Tick every status except Verified"
+          onClick={() => set({ status: formatStatuses(NEEDS_REVIEW) })}
         >
           Needs a decision
         </Button>
@@ -150,7 +167,8 @@ export function ValuesTable({ tableId, usage }: { tableId: string; usage: Record
         <span aria-live="polite" className="tabular-nums">
           {rows.length === all.length ? `${all.length} values` : `${rows.length} of ${all.length} values`}
         </span>
-        {filtered && <TextButton onClick={() => set({ status: null, taken: null, q: null })}>Clear filters</TextButton>}
+        {/* From nothing ticked, one more click shows a single status. */}
+        {filtered ? viewAll : <TextButton onClick={() => set({ status: formatStatuses([]) })}>Untick all</TextButton>}
         {rows.length > 0 && (
           <TextButton onClick={() => setOpen(allOpen ? new Set() : new Set(rows.map((r) => r.id)))}>
             {allOpen ? "Collapse all" : "Expand all"}
@@ -202,7 +220,7 @@ export function ValuesTable({ tableId, usage }: { tableId: string; usage: Record
             {rows.length === 0 && (
               <tr className="border-t">
                 <td colSpan={compared ? 8 : 7} className="px-3 py-6 text-center text-muted-foreground">
-                  No value matches these filters.
+                  {noneTicked ? "No status is ticked." : "No value matches these filters."} {viewAll}
                 </td>
               </tr>
             )}
@@ -400,7 +418,7 @@ function TextButton({ onClick, children }: { onClick: () => void; children: Reac
 /** Typing shows at once; the URL, and with it the table, follows after a short pause. */
 function SearchBox({ placeholder, value, onChange }: { placeholder: string; value: string; onChange: (value: string) => void }) {
   const [text, setText] = useState(value);
-  /** The value the text was last in step with, to notice when it is changed from elsewhere ("Clear filters"). */
+  /** The value the text was last in step with, to notice when it is changed from elsewhere ("View all"). */
   const [synced, setSynced] = useState(value);
   if (value !== synced) {
     setSynced(value);
