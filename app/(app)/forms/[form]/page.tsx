@@ -5,7 +5,6 @@ import { FormDetailSkeleton } from "@/components/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { getFormFields } from "@/lib/dictionary";
 import { eventLabel, parseEvent } from "@/lib/events";
-import { humanize } from "@/lib/format";
 import { getFormEventCounts } from "@/lib/queries/forms";
 import { routes } from "@/lib/routes";
 import { requireUser } from "@/lib/session";
@@ -27,12 +26,9 @@ async function FormDetail({ params }: Pick<PageProps<"/forms/[form]">, "params">
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{humanize(form)}</h1>
-        <p className="text-sm text-muted-foreground">
-          <code>{form}</code> · {dataFields.length} variables ({fields.length - dataFields.length} descriptive)
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        <code>{form}</code> · {dataFields.length} variables ({fields.length - dataFields.length} descriptive)
+      </p>
 
       <section>
         <h2 className="mb-2 text-sm font-medium">Records per timepoint</h2>

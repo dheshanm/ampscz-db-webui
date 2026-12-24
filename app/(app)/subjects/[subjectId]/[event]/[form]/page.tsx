@@ -8,12 +8,11 @@ import Link from "@/components/nav/app-link";
 import { KeyboardNav } from "@/components/nav/keyboard-nav";
 import { Reveal } from "@/components/reveal";
 import { FormSkeleton } from "@/components/skeletons";
-import { SubjectHeader, subjectNavBindings } from "@/components/subject/subject-header";
+import { SubjectTabs } from "@/components/subject/subject-header";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { type BranchResult, evaluateBranching } from "@/lib/branching";
-import { checkboxFieldName } from "@/lib/choices";
-import { type Field, getDictionaryFormOrder, getField, getFormFields, getReferencedFields } from "@/lib/dictionary";
+import { findField, getDictionaryFormOrder, getFormFields, getLinkedField, getReferencedFields } from "@/lib/dictionary";
 import { eventLabel, parseEvent } from "@/lib/events";
 import { humanize } from "@/lib/format";
 import { refKey, refsIn, resolveRefs } from "@/lib/piping";
@@ -33,17 +32,13 @@ export default function FormPage({ params, searchParams }: Props) {
   );
 }
 
-/** Accepts the exported name of a checkbox option too (`var___1`). */
-const findField = async (name: string): Promise<Field | null> =>
-  (await getField(name)) ?? (await getField(checkboxFieldName(name)));
-
 async function FormContent({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   await requireUser();
   const { subjectId, event, form } = await params;
   const query = await searchParams;
   const scope = pickScope(query);
   const wanted = pickField(query);
-  const [fields, wantedField] = await Promise.all([getFormFields(form), wanted ? findField(wanted) : null]);
+  const [fields, { field: wantedField, carried }] = await Promise.all([getFormFields(form), getLinkedField(form, wanted)]);
 
   // `/subjects/<id>/<event>/<variable>`: go to the variable's form.
   if (fields.length === 0) {
@@ -51,16 +46,11 @@ async function FormContent({ params, searchParams }: Pick<Props, "params" | "sea
     if (target) redirect(routes.form(subjectId, event, target.form, scope, target.name));
   }
 
-  // Kept when moving between timepoints and subjects, unless it belongs to another form.
-  const carried = wantedField ? (wantedField.form === form ? wantedField.name : null) : wanted;
-  const hrefFor = (id: string) => routes.form(id, event, form, scope, carried);
-
-  const [records, record, referenced, formOrder, subjectBindings, values] = await Promise.all([
+  const [records, record, referenced, formOrder, values] = await Promise.all([
     getSubjectRecords(subjectId),
     getFormRecord(subjectId, event, form),
     getReferencedFields(form),
     getDictionaryFormOrder(),
-    subjectNavBindings(subjectId, scope, hrefFor),
     getSubjectValues(subjectId),
   ]);
 
@@ -116,7 +106,6 @@ async function FormContent({ params, searchParams }: Pick<Props, "params" | "sea
     }));
 
   const bindings = {
-    ...subjectBindings,
     "[": prevEvent ? routes.form(subjectId, prevEvent, form, scope, carried) : null,
     "]": nextEvent ? routes.form(subjectId, nextEvent, form, scope, carried) : null,
     g: routes.subject(subjectId, scope),
@@ -126,9 +115,9 @@ async function FormContent({ params, searchParams }: Pick<Props, "params" | "sea
 
   return (
     <>
-      <SubjectHeader subjectId={subjectId} scope={scope} hrefFor={hrefFor} activeView="records">
+      <SubjectTabs subjectId={subjectId} scope={scope} activeView="records">
         <TimepointBar items={timepoints} current={event} />
-      </SubjectHeader>
+      </SubjectTabs>
       <KeyboardNav bindings={bindings} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">

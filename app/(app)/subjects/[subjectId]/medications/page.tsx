@@ -2,7 +2,7 @@ import { MedicationTimeline } from "@/components/medications/medication-timeline
 import { KeyboardNav } from "@/components/nav/keyboard-nav";
 import { Reveal } from "@/components/reveal";
 import { MedicationsSkeleton } from "@/components/skeletons";
-import { SubjectHeader, subjectNavBindings } from "@/components/subject/subject-header";
+import { SubjectTabs } from "@/components/subject/subject-header";
 import { getField } from "@/lib/dictionary";
 import { lastUpdates, medKey, medNameVariable, toTimelineRows } from "@/lib/medications";
 import {
@@ -31,10 +31,9 @@ async function MedicationsContent({ params, searchParams }: Pick<Props, "params"
   await requireUser();
   const { subjectId } = await params;
   const scope = pickScope(await searchParams);
-  const hrefFor = (id: string) => routes.medications(id, scope);
 
   const consentDate = getSubjectConsentDate(subjectId);
-  const [meds, formUpdates, consent, age, visits, subject, useField, today, bindings] = await Promise.all([
+  const [meds, formUpdates, consent, age, visits, subject, useField, today] = await Promise.all([
     getSubjectMedications(subjectId),
     getMedicationFormUpdates(subjectId),
     consentDate,
@@ -43,7 +42,6 @@ async function MedicationsContent({ params, searchParams }: Pick<Props, "params"
     getSubject(subjectId),
     getField("chrpharm_med1_use"),
     getToday(),
-    subjectNavBindings(subjectId, scope, hrefFor),
   ]);
 
   const data = toTimelineRows(meds, consent, today);
@@ -61,8 +59,8 @@ async function MedicationsContent({ params, searchParams }: Pick<Props, "params"
 
   return (
     <>
-      <SubjectHeader subjectId={subjectId} scope={scope} hrefFor={hrefFor} activeView="medications" />
-      <KeyboardNav bindings={{ ...bindings, g: routes.subject(subjectId, scope) }} />
+      <SubjectTabs subjectId={subjectId} scope={scope} activeView="medications" />
+      <KeyboardNav bindings={{ g: routes.subject(subjectId, scope) }} />
       <MedicationTimeline
         data={data}
         updates={lastUpdates(formUpdates, today)}

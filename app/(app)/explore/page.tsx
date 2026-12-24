@@ -35,13 +35,10 @@ const one = (sp: SP, k: string) => {
 export default function ExplorePage({ searchParams }: PageProps<"/explore">) {
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Explore</h1>
-        <p className="text-sm text-muted-foreground">
-          Chart one variable across subjects: when it was done, what was answered, how it changes. Click a bar for the
-          records behind it.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Chart one variable across subjects: when it was done, what was answered, how it changes. Click a bar for the records
+        behind it.
+      </p>
       <Reveal fallback={<ExploreSkeleton />}>
         <ExploreContent searchParams={searchParams} />
       </Reveal>
@@ -57,7 +54,9 @@ async function ExploreContent({ searchParams }: Pick<PageProps<"/explore">, "sea
 
   const subjects = await listSubjects();
   const networks = [...new Set(subjects.map((s) => s.network))].sort().map((n) => ({ value: n, label: n }));
-  const siteMap = new Map(subjects.map((s) => [s.siteId, { value: s.siteId, label: `${s.siteId} · ${s.siteName}`, network: s.network }]));
+  const siteMap = new Map(
+    subjects.map((s) => [s.siteId, { value: s.siteId, label: `${s.siteId} · ${s.siteName}`, network: s.network }]),
+  );
   const sites = [...siteMap.values()].sort((a, b) => a.value.localeCompare(b.value));
   const events = field
     ? (await getFormEventCounts(field.form)).map((e) => ({
@@ -145,8 +144,8 @@ async function ExploreContent({ searchParams }: Pick<PageProps<"/explore">, "sea
       ) : (
         by && (
           <p className="max-w-3xl text-xs text-muted-foreground">
-            Color: <span className="text-foreground">{by.label || by.name}</span> at the same visit, or the subject’s only
-            answer if it was recorded once. “Not recorded” is everything else, including missing-data codes.
+            Color: <span className="text-foreground">{by.label || by.name}</span> at the same visit, or the subject’s only answer
+            if it was recorded once. “Not recorded” is everything else, including missing-data codes.
           </p>
         )
       )}
@@ -203,7 +202,15 @@ async function DistributionResult({ field, filter }: { field: Field; filter: Exp
       {result.distribution.kind === "date" && (
         <OtherDates
           field={field}
-          params={{ split: split === "none" ? undefined : split, by, axis: axis === "day" ? axis : undefined, unit, cohort, network, site }}
+          params={{
+            split: split === "none" ? undefined : split,
+            by,
+            axis: axis === "day" ? axis : undefined,
+            unit,
+            cohort,
+            network,
+            site,
+          }}
         />
       )}
       <DistributionView distribution={result.distribution} />

@@ -30,26 +30,32 @@ function Loading({ className, children }: { className?: string; children: ReactN
 
 /* ------------------------------------------------------------- subject pages */
 
-/** Mirrors SubjectHeader. */
-function SubjectHeaderSkeleton({ activeView, children }: { activeView: string; children?: ReactNode }) {
+/** Mirrors SubjectBar, in the app header. */
+export function SubjectBarSkeleton() {
+  return (
+    <div aria-hidden className="flex items-center gap-2 whitespace-nowrap">
+      <span className="font-mono text-base font-semibold tracking-tight">
+        {/* The URL is unknown while the shell is prerendered, but not on navigation. */}
+        <Suspense fallback={<Skeleton className="h-5 w-18" />}>
+          <SubjectId />
+        </Suspense>
+      </span>
+      <Skeleton className="hidden h-5 w-16 rounded-full @min-[44rem]/header:block" />
+      <Skeleton className="hidden h-5 w-9 rounded-full @min-[44rem]/header:block @min-[52rem]/header:w-24" />
+      <Skeleton className="h-5 w-11 rounded-full" />
+      <div className="ml-auto flex items-center gap-1">
+        <Skeleton className="mr-2 hidden h-4 w-20 @min-[38rem]/header:block @min-[60rem]/header:w-44" />
+        <Skeleton className="h-7 w-9 @min-[30rem]/header:w-15" />
+        <Skeleton className="h-7 w-9 @min-[30rem]/header:w-15" />
+      </div>
+    </div>
+  );
+}
+
+/** Mirrors SubjectTabs. */
+function SubjectTabsSkeleton({ activeView, children }: { activeView: string; children?: ReactNode }) {
   return (
     <div className="mb-4 space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="font-mono text-2xl font-semibold tracking-tight">
-          {/* The URL is unknown while the shell is prerendered, but not on navigation. */}
-          <Suspense fallback={<Skeleton className="h-8 w-28" />}>
-            <SubjectId />
-          </Suspense>
-        </span>
-        <Skeleton className="h-5 w-16 rounded-full" />
-        <Skeleton className="h-5 w-36 rounded-full" />
-        <Skeleton className="h-5 w-12 rounded-full" />
-        <div className="ml-auto flex items-center gap-1">
-          <Skeleton className="mr-2 hidden h-4 w-40 sm:block" />
-          <Skeleton className="h-7 w-14" />
-          <Skeleton className="h-7 w-14" />
-        </div>
-      </div>
       {SUBJECT_VIEWS.length > 1 && (
         <div className="flex gap-1 border-b">
           {SUBJECT_VIEWS.map((v) => (
@@ -84,7 +90,7 @@ export function MedicationsSkeleton() {
   ];
   return (
     <Loading>
-      <SubjectHeaderSkeleton activeView="medications" />
+      <SubjectTabsSkeleton activeView="medications" />
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border bg-muted/30 px-3 py-2">
           <Skeleton className="h-5 w-28" />
@@ -171,7 +177,7 @@ export function RecordGridSkeleton() {
   const columns = range(14);
   return (
     <Loading>
-      <SubjectHeaderSkeleton activeView="records" />
+      <SubjectTabsSkeleton activeView="records" />
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-4">
           {range(4).map((i) => (
@@ -204,13 +210,13 @@ export function RecordGridSkeleton() {
 export function FormSkeleton() {
   return (
     <Loading>
-      <SubjectHeaderSkeleton activeView="records">
+      <SubjectTabsSkeleton activeView="records">
         <div className="flex gap-1 overflow-hidden pb-1">
           {range(10).map((i) => (
             <Skeleton key={i} className="h-[26px] w-24 shrink-0" />
           ))}
         </div>
-      </SubjectHeaderSkeleton>
+      </SubjectTabsSkeleton>
       <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
         <div className="hidden space-y-3 px-2 pt-1 lg:block">
           {range(16).map((i) => (
@@ -244,7 +250,7 @@ export function FormSkeleton() {
 export function LongitudinalSkeleton() {
   return (
     <Loading>
-      <SubjectHeaderSkeleton activeView="records" />
+      <SubjectTabsSkeleton activeView="records" />
       <div className="mb-3 flex items-end gap-3">
         <TitleSkeleton />
         <Skeleton className="ml-auto h-7 w-16" />
@@ -264,6 +270,11 @@ function TitleSkeleton() {
 }
 
 /* --------------------------------------------------------------- other pages */
+
+/** Mirrors PageTitle, in the app header. */
+export function PageTitleSkeleton() {
+  return <Skeleton className="h-5 w-48 max-w-full" />;
+}
 
 /** A table with its real column headers, where they are known (null = unknown). */
 function Rows({ columns, rows }: { columns: (string | null)[]; rows: number }) {
@@ -349,7 +360,7 @@ export function EquivalentsSkeleton() {
 export function FormDetailSkeleton() {
   return (
     <Loading className="space-y-6">
-      <TitleSkeleton />
+      <Skeleton className="h-5 w-80 max-w-full" />
       <div className="grid max-w-2xl gap-1">
         <h2 className="mb-1 text-sm font-medium">Records per timepoint</h2>
         {range(8).map((i) => (

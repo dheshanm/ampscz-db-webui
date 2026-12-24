@@ -80,6 +80,7 @@ Each page renders a static shell, and the data streams in behind `<Reveal>` (`<S
 Loading states:
 
 - Skeletons mirror their page (`components/skeletons.tsx`). A new page or subject view needs its own.
+- The app header shows the page's title or subject from a parallel route, `app/(app)/@header`. Every page needs a `page.tsx` at the same path in there: without one, the header keeps showing the previous page's after a client navigation.
 - Prefetched pages skip the skeleton, but a prefetch stops at the first request-time read. On subject pages, don't call `connection()`; for today's date use the cached `getToday()`. Once a skeleton shows, it stays for about 300 ms even if the data is ready sooner.
 - Link with `components/nav/app-link`, not `next/link`: it shows a progress bar when a navigation isn't instant.
 
@@ -106,8 +107,9 @@ Loading states:
 Subject-level views are registered in `lib/subject-views.ts` (Medications is the reference example):
 
 1. `lib/queries/<module>.ts`: a cached query by `subject_id` (see `lib/queries/medications.ts`).
-2. `app/(app)/subjects/[subjectId]/<module>/page.tsx`: follow the `medications` page next to it (`requireUser()` + Suspense + `SubjectHeader` + `KeyboardNav`).
-3. Register it in `SUBJECT_VIEWS` so it appears in the subject tab bar.
+2. `app/(app)/subjects/[subjectId]/<module>/page.tsx`: follow the `medications` page next to it (`requireUser()` + Suspense + `SubjectTabs` + `KeyboardNav`).
+3. `app/(app)/@header/subjects/[subjectId]/<module>/page.tsx`: the `SubjectBar` for the app header. Its `hrefFor` is where previous / next subject lands.
+4. Register it in `SUBJECT_VIEWS` so it appears in the subject tab bar.
 
 Top-level sections go in `NAV` in `components/nav/app-sidebar.tsx`.
 

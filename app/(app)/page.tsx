@@ -9,13 +9,10 @@ import { requireUser } from "@/lib/session";
 export default function OverviewPage() {
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">AMPSCZ forms data</h1>
-        <p className="text-sm text-muted-foreground">
-          Read-only view of <code>forms.forms</code> as loaded by the ampscz-formsdb pipeline. Press{" "}
-          <kbd className="rounded border px-1 font-mono text-xs">⌘K</kbd> to jump to a subject, form or variable.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Read-only view of <code>forms.forms</code> as loaded by the ampscz-formsdb pipeline. Press{" "}
+        <kbd className="rounded border px-1 font-mono text-xs">⌘K</kbd> to jump to a subject, form or variable.
+      </p>
       <Reveal fallback={<OverviewSkeleton />}>
         <OverviewContent />
       </Reveal>

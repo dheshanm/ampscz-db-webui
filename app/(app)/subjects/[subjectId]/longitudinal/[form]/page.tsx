@@ -3,7 +3,7 @@ import Link from "@/components/nav/app-link";
 import { KeyboardNav } from "@/components/nav/keyboard-nav";
 import { Reveal } from "@/components/reveal";
 import { LongitudinalSkeleton } from "@/components/skeletons";
-import { SubjectHeader, subjectNavBindings } from "@/components/subject/subject-header";
+import { SubjectTabs } from "@/components/subject/subject-header";
 import { Button } from "@/components/ui/button";
 import { getFormFields } from "@/lib/dictionary";
 import { displayValue, fieldHasValue, type FieldDef } from "@/lib/display";
@@ -28,13 +28,8 @@ async function LongitudinalContent({ params, searchParams }: Pick<Props, "params
   await requireUser();
   const { subjectId, form } = await params;
   const scope = pickScope(await searchParams);
-  const hrefFor = (id: string) => routes.longitudinal(id, form, scope);
 
-  const [records, fields, bindings] = await Promise.all([
-    getFormAcrossEvents(subjectId, form),
-    getFormFields(form),
-    subjectNavBindings(subjectId, scope, hrefFor),
-  ]);
+  const [records, fields] = await Promise.all([getFormAcrossEvents(subjectId, form), getFormFields(form)]);
 
   // Dictionary fields that have data at any event; fall back to raw keys for undocumented forms.
   const dataFields: FieldDef[] = fields.length
@@ -58,15 +53,15 @@ async function LongitudinalContent({ params, searchParams }: Pick<Props, "params
 
   return (
     <>
-      <SubjectHeader subjectId={subjectId} scope={scope} hrefFor={hrefFor} activeView="records" />
-      <KeyboardNav bindings={{ ...bindings, g: routes.subject(subjectId, scope) }} />
+      <SubjectTabs subjectId={subjectId} scope={scope} activeView="records" />
+      <KeyboardNav bindings={{ g: routes.subject(subjectId, scope) }} />
 
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <div>
           <h1 className="text-xl font-semibold">{humanize(form)}: across timepoints</h1>
           <p className="text-sm text-muted-foreground">
-            <code>{form}</code> · {records.length} timepoints · {dataFields.length} variables with data. Highlighted cells
-            changed since the previous timepoint.
+            <code>{form}</code> · {records.length} timepoints · {dataFields.length} variables with data. Highlighted cells changed
+            since the previous timepoint.
           </p>
         </div>
         <Button variant="outline" size="sm" asChild className="ml-auto">
@@ -85,9 +80,7 @@ async function LongitudinalContent({ params, searchParams }: Pick<Props, "params
           <table className="border-separate border-spacing-0 text-xs">
             <thead className="sticky top-0 z-10 bg-background">
               <tr>
-                <th className="sticky left-0 z-20 min-w-64 border-b bg-background px-3 py-2 text-left font-medium">
-                  Variable
-                </th>
+                <th className="sticky left-0 z-20 min-w-64 border-b bg-background px-3 py-2 text-left font-medium">Variable</th>
                 {records.map((r) => (
                   <th key={r.event} className="border-b border-l px-2 py-2 text-left font-medium whitespace-nowrap">
                     <Link href={routes.form(subjectId, r.event, form, scope)} className="hover:underline" title={r.event}>

@@ -13,10 +13,7 @@ export const metadata: Metadata = { title: "Forms" };
 export default function FormsPage() {
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Forms</h1>
-        <p className="text-sm text-muted-foreground">Instruments in the data dictionary and how many records each has.</p>
-      </div>
+      <p className="text-sm text-muted-foreground">Instruments in the data dictionary and how many records each has.</p>
       <Reveal fallback={<FormsSkeleton />}>
         <FormsContent />
       </Reveal>

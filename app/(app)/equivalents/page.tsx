@@ -21,13 +21,10 @@ export const metadata: Metadata = { title: "Dose equivalents" };
 export default function EquivalentsPage({ searchParams }: PageProps<"/equivalents">) {
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Dose equivalents</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          The values the pipeline and this site convert doses with, where each comes from, and how many subjects take the drug.
-          Click a drug for its notes and what other sources say, or its number of subjects for the list.
-        </p>
-      </div>
+      <p className="max-w-3xl text-sm text-muted-foreground">
+        The values the pipeline and this site convert doses with, where each comes from, and how many subjects take the drug.
+        Click a drug for its notes and what other sources say, or its number of subjects for the list.
+      </p>
       <Reveal fallback={<EquivalentsSkeleton />}>
         <EquivalentsContent searchParams={searchParams} />
       </Reveal>

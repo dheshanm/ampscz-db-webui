@@ -5,7 +5,7 @@ import { UserCard } from "@/components/nav/user-card";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { getViewer } from "@/lib/session";
 
-export default function AppLayout({ children }: LayoutProps<"/">) {
+export default function AppLayout({ children, header }: LayoutProps<"/">) {
   return (
     <SidebarProvider>
       <AppSidebar
@@ -16,11 +16,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         }
       />
       <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur">
+        <header className="@container/header sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur">
           <SidebarTrigger />
-          <div className="ml-auto flex min-w-0 flex-1 justify-end">
-            <CommandMenu />
-          </div>
+          {/* The page's title or subject: every route has its own page in @header. */}
+          <div className="min-w-0 flex-1">{header}</div>
+          <CommandMenu />
         </header>
         <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
       </SidebarInset>

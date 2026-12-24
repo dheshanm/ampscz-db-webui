@@ -93,13 +93,13 @@ export function CommandMenu() {
       <Button
         variant="outline"
         size="sm"
-        className="w-full max-w-72 min-w-0 shrink justify-start gap-2 overflow-hidden text-muted-foreground"
+        className="w-7 shrink-0 gap-2 overflow-hidden px-0 text-muted-foreground @min-[30rem]/header:w-44 @min-[30rem]/header:justify-start @min-[30rem]/header:px-2.5 @min-[68rem]/header:w-72"
         onClick={() => setOpen(true)}
         aria-label="Jump to subject, form or variable"
       >
         <Search className="size-4" />
-        <span className="min-w-0 truncate">Jump to subject, form, variable…</span>
-        <Kbd className="ml-auto max-sm:hidden">⌘K</Kbd>
+        <span className="hidden min-w-0 truncate @min-[30rem]/header:inline">Jump to subject, form, variable…</span>
+        <Kbd className="ml-auto hidden @min-[30rem]/header:inline-flex">⌘K</Kbd>
       </Button>
       <CommandDialog open={open} onOpenChange={setOpen} title="Jump to" description="Search subjects, forms and variables">
         <Command shouldFilter={false}>

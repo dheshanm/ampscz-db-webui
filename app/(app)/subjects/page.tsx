@@ -16,12 +16,9 @@ const PAGE = 300;
 export default function SubjectsPage({ searchParams }: PageProps<"/subjects">) {
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Subjects</h1>
-        <p className="text-sm text-muted-foreground">
-          Filters carry over to subject pages: <kbd>j</kbd>/<kbd>k</kbd> step through this filtered list.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Filters carry over to subject pages: <kbd>j</kbd>/<kbd>k</kbd> step through this filtered list.
+      </p>
       <Reveal fallback={<SubjectsSkeleton />}>
         <SubjectsContent searchParams={searchParams} />
       </Reveal>
@@ -40,7 +37,9 @@ async function SubjectsContent({ searchParams }: Pick<PageProps<"/subjects">, "s
   const subjects = scopeSubjects(all, { ...scope, q });
 
   const networks = [...new Set(all.map((s) => s.network))].sort().map((n) => ({ value: n, label: n }));
-  const siteMap = new Map(all.map((s) => [s.siteId, { value: s.siteId, label: `${s.siteId} · ${s.siteName}`, network: s.network }]));
+  const siteMap = new Map(
+    all.map((s) => [s.siteId, { value: s.siteId, label: `${s.siteId} · ${s.siteName}`, network: s.network }]),
+  );
   const sites = [...siteMap.values()].sort((a, b) => a.value.localeCompare(b.value));
 
   const moreParams = new URLSearchParams(

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cacheLife } from "next/cache";
-import { isChoiceType, parseChoices } from "./choices";
+import { checkboxFieldName, isChoiceType, parseChoices } from "./choices";
 import type { FieldDef } from "./display";
 import { db } from "./db";
 import { cleanLabel } from "./format";
@@ -88,6 +88,20 @@ export async function getField(name: string): Promise<Field | null> {
   "use cache";
   cacheLife("hours");
   return (await getDictionary()).byName.get(name) ?? null;
+}
+
+/** Accepts the exported name of a checkbox option too (`var___1`). */
+export const findField = async (name: string): Promise<Field | null> =>
+  (await getField(name)) ?? (await getField(checkboxFieldName(name)));
+
+/**
+ * The variable that `?field=` points to on a form page. `carried` is the name
+ * to keep when moving between timepoints and subjects: none if the variable
+ * belongs to another form.
+ */
+export async function getLinkedField(form: string, wanted: string | undefined) {
+  const field = wanted ? await findField(wanted) : null;
+  return { field, carried: field ? (field.form === form ? field.name : null) : wanted };
 }
 
 /** Fields that the form's labels, section headers and branching logic refer to, from any form. */
