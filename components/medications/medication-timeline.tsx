@@ -8,14 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventShortLabel } from "@/lib/events";
 import { fmtNum, humanize } from "@/lib/format";
-import {
-  type AgeReference,
-  type DoseTable,
-  exposureCurve,
-  isInconclusive,
-  measuresAt,
-  prepareMeds,
-} from "@/lib/medication-exposure";
+import { type AgeReference, exposureCurve, isInconclusive, measuresAt, prepareMeds } from "@/lib/medication-exposure";
 import {
   complianceRange,
   doseKey,
@@ -82,6 +75,7 @@ import { Legend } from "./legend";
 import { NoMedsList, NoMedsRow } from "./no-meds-row";
 import { LANE_REM, LINE_REM, TRACK_LABEL, TRACK_LABEL_TEXT, TrackLabels } from "./track-labels";
 import { useTrackWidth } from "./use-track-width";
+import { useViewState } from "./use-view-state";
 import { ViewRange } from "./view-range";
 
 /**
@@ -143,13 +137,10 @@ function rangeLength(rows: TimelineRow[], from: string | null, date: string): Ra
 
 export function MedicationTimeline({ data, updates, today, consent, visits, age, useLabels, hrefs }: Props) {
   const updated = updates.current;
-  const [full, setFull] = useState(false);
-  /** The part of the full history that is shown. null = all of it. */
-  const [view, setView] = useState<Window | null>(null);
-  /** The selected range: what the measures are computed for. Independent of what is shown. */
-  const [picked, setPicked] = useState<string | null>(null);
-  const [pickedFrom, setPickedFrom] = useState<string | null>(null);
-  const [table, setTable] = useState<DoseTable>("standard");
+  // The selected range (`from`, `to`) is what the measures are computed for, independent of what is shown.
+  const [{ from: pickedFrom, to: picked, full, view, table }, update] = useViewState();
+  const onDate = (d: string) => update({ to: d === consent ? null : d });
+  const onFrom = (d: string | null) => update({ from: d });
   const [gap, setGap] = useState<Gap | null>(null);
   const [family, setFamily] = useState<string | null>(null);
   const [noMedsInTable, setNoMedsInTable] = useState(false);
@@ -243,7 +234,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
         {/* Without a timeline or a study window, it would do nothing. */}
         {placed.length > 0 && consent && (
           <label className="flex cursor-pointer items-center gap-2">
-            <Switch checked={full} onCheckedChange={setFull} />
+            <Switch checked={full} onCheckedChange={(on) => update({ full: on })} />
             Full history
           </label>
         )}
@@ -272,9 +263,9 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
           neverUsed={{ ap: neverUsed("ap"), bzd: neverUsed("bzd") }}
           measures={measures}
           table={table}
-          onDate={setPicked}
-          onFrom={setPickedFrom}
-          onTable={setTable}
+          onDate={onDate}
+          onFrom={onFrom}
+          onTable={(t) => update({ table: t })}
         />
       )}
 
@@ -305,7 +296,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
               consent={consent}
               date={date}
               from={from}
-              onView={setView}
+              onView={(v) => update({ view: v })}
             />
           )}
           {/* The margin keeps a focused link clear of the header and the axis. */}
@@ -337,7 +328,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
               ))}
             </div>
             <Axis date={date} from={from} length={length} w={w} consent={consent} visits={shownVisitGroups}>
-              <DateSlider date={date} from={from} w={w} consent={consent} onChange={setPicked} onFrom={setPickedFrom} />
+              <DateSlider date={date} from={from} w={w} consent={consent} onChange={onDate} onFrom={onFrom} />
             </Axis>
             {noMedsBars.length > 0 && (
               <NoMedsRow
@@ -381,7 +372,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                         points={curves[s.key]}
                         exposure={s.exposure}
                         w={w}
-                        onDate={setPicked}
+                        onDate={onDate}
                       />
                       <ExposureCurve
                         title={s.title}
@@ -392,7 +383,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                         date={date}
                         from={from}
                         w={w}
-                        onDate={setPicked}
+                        onDate={onDate}
                       />
                     </div>
                   );
