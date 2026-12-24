@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
-import { type CSSProperties, type RefCallback, useCallback, useMemo, useState } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
 import Link from "@/components/nav/app-link";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -57,6 +57,7 @@ import {
   placeChip,
   placeChips,
   type SortDir,
+  shortIndication,
   sortMedRows,
   spanDays,
   positionPct,
@@ -75,10 +76,12 @@ import { DailyDose } from "./daily-dose";
 import { DateSlider } from "./date-slider";
 import { ExposureCurve } from "./exposure-curve";
 import { ExposurePanel, type Jump, type RangeLength } from "./exposure-panel";
-import { barFill, countGaps, FieldCell, type Fill, FILLS, GapSummary, isUnknownMed, MissingChip, TOOLTIP_WARN } from "./gaps";
+import { barFill, countGaps, FieldCell, FILLS, GapSummary, isUnknownMed, MissingChip, TOOLTIP_WARN } from "./gaps";
 import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
+import { Legend } from "./legend";
 import { NoMedsList, NoMedsRow } from "./no-meds-row";
 import { LANE_REM, LINE_REM, TRACK_LABEL, TRACK_LABEL_TEXT, TrackLabels } from "./track-labels";
+import { useTrackWidth } from "./use-track-width";
 import { ViewRange } from "./view-range";
 
 /**
@@ -106,7 +109,7 @@ const DATE_CHIP_PX = 76;
 const DAY_CHIP_PX = 66;
 /** Added to a chip by the arrow for a date outside the window. */
 const ARROW_PX = 14;
-const TICK_PX = 20;
+const TICK_PX = 22;
 
 const visitLabel = (g: VisitGroup) => g.events.map(eventShortLabel).join(" · ");
 
@@ -138,17 +141,6 @@ function rangeLength(rows: TimelineRow[], from: string | null, date: string): Ra
   return { text: formatDays(spanDays({ start, end: date })), title };
 }
 
-/** Width of the track in px, which decides which labels a chip covers. The ref goes on any element that spans the track. */
-function useTrackWidth(): [RefCallback<HTMLDivElement>, number] {
-  const [width, setWidth] = useState(1000);
-  const ref = useCallback((el: HTMLDivElement) => {
-    const observer = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width];
-}
-
 export function MedicationTimeline({ data, updates, today, consent, visits, age, useLabels, hrefs }: Props) {
   const updated = updates.current;
   const [full, setFull] = useState(false);
@@ -170,7 +162,6 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
     return [false, true].map((all) => timeWindow(data.rows, consent, dates, all));
   }, [data.rows, consent, visits, updated]);
   const w = useMemo(() => (!zoomable ? study : view ? clampRange(view, bounds) : bounds), [zoomable, study, view, bounds]);
-  const ticks = useMemo(() => timeTicks(w), [w]);
   /** On the timeline, or listed when undated or when there is no timeline. */
   const [noMedsBars, noMedsListed] = useMemo(() => {
     const periods = noMedsPeriods(data.noMeds);
@@ -249,14 +240,21 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   return (
     <div className="@container space-y-4">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-        <label className="flex cursor-pointer items-center gap-2">
-          <Switch checked={full} onCheckedChange={setFull} />
-          Full history
-        </label>
+        {/* Without a timeline or a study window, it would do nothing. */}
+        {placed.length > 0 && consent && (
+          <label className="flex cursor-pointer items-center gap-2">
+            <Switch checked={full} onCheckedChange={setFull} />
+            Full history
+          </label>
+        )}
         <span className="text-xs text-muted-foreground">
-          {placed.length} on timeline · {ongoing} ongoing
-          {undated.length > 0 && ` · ${undated.length} undated`}
-          {consent ? ` · consent ${consent} (day 1)` : " · no consent date"}
+          {[
+            placed.length > 0 && `${placed.length} on timeline · ${ongoing} ongoing`,
+            undated.length > 0 && `${undated.length} undated`,
+            consent ? `consent ${consent} (day 1)` : "no consent date",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
         <LastUpdated updates={updates} consent={consent} visits={visits.map((v) => v.date)} today={today} />
         {data.rows.length > 0 && <GapSummary counts={gapCounts} toCheck={toCheck} selected={highlight.gap} onSelect={setGap} />}
@@ -281,34 +279,14 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
       )}
 
       {families.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <ClassLegend families={families} selected={highlight.family} onSelect={setFamily} />
+          <Legend rows={data.rows} updated={updated} />
           {selectedFamily && highlight.gap && data.rows.every(isDimmed) && (
-            <span role="status" className="font-medium">
+            <span role="status" className="ml-2.5 font-medium">
               No {selectedFamily.label.toLowerCase()} entries with missing {highlight.gap}
             </span>
           )}
-          {ongoing > 0 && (
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <ChevronRight className="size-3" /> ongoing (as of last form update)
-            </span>
-          )}
-          {placed.some((r) => r.startUnknown || r.endUnknown) && (
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <span
-                className="h-2.5 w-5 rounded-sm"
-                style={{ background: "linear-gradient(to right, transparent, var(--viz-other))" }}
-              />
-              unknown start / end
-            </span>
-          )}
-          {updated && placed.length > 0 && (
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <span className={cn("h-2.5 w-5 border-l border-foreground/60", NO_DATA_SHADE)} />
-              after the last update ({updated}): nothing recorded yet
-            </span>
-          )}
-          <GapLegend rows={data.rows} />
         </div>
       )}
 
@@ -358,7 +336,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                 />
               ))}
             </div>
-            <Axis date={date} from={from} length={length} w={w} ticks={ticks} consent={consent} visits={shownVisitGroups}>
+            <Axis date={date} from={from} length={length} w={w} consent={consent} visits={shownVisitGroups}>
               <DateSlider date={date} from={from} w={w} consent={consent} onChange={setPicked} onFrom={setPickedFrom} />
             </Axis>
             {noMedsBars.length > 0 && (
@@ -497,7 +475,8 @@ function ClassLegend({
   onSelect: (family: string | null) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Highlight a medication class">
+    // Its buttons wrap together with what follows them.
+    <div className="contents" role="group" aria-label="Highlight a medication class">
       {families.map((f) => (
         <Button
           key={f.key}
@@ -512,41 +491,6 @@ function ClassLegend({
         </Button>
       ))}
     </div>
-  );
-}
-
-/** Explains the fills and "?" / "n/a" marks, but only the ones in use. */
-function GapLegend({ rows }: { rows: TimelineRow[] }) {
-  const fills = new Set(rows.filter((r) => r.kind !== "undated").map(barFill));
-  const fields = rows.map((r) => ({ f: fieldStates(r.med), strong: affectsDoseMeasures(r.med) }));
-  const missing = fields.filter(({ f }) => [f.dose, f.frequency, f.compliance].includes("missing"));
-  const bars: [Fill, string][] = [
-    ["pale", "compliance or frequency missing"],
-    ["hollow", "dose missing"],
-  ];
-  const item = "flex items-center gap-1.5 text-muted-foreground";
-  return (
-    <>
-      {bars
-        .filter(([fill]) => fills.has(fill))
-        .map(([fill, label]) => (
-          <span key={fill} className={item}>
-            <span className="h-2.5 w-5 rounded-sm" style={FILLS[fill]("var(--viz-other)")} />
-            {label}
-          </span>
-        ))}
-      {missing.some((m) => m.strong) && (
-        <span className={item}>
-          <MissingChip label="Value" strong /> missing, makes dose measures NA
-        </span>
-      )}
-      {missing.some((m) => !m.strong) && (
-        <span className={item}>
-          <MissingChip label="Value" strong={false} /> missing
-        </span>
-      )}
-      {fields.some(({ f }) => f.compliance === "notAsked") && <span className={item}>n/a: not asked for intermittent use</span>}
-    </>
   );
 }
 
@@ -571,7 +515,6 @@ function Axis({
   from,
   length,
   w,
-  ticks,
   consent,
   visits,
   children,
@@ -580,12 +523,12 @@ function Axis({
   from: string | null;
   length: RangeLength | null;
   w: Window;
-  ticks: ReturnType<typeof timeTicks>;
   consent: string | null;
   visits: VisitGroup[];
   children: React.ReactNode;
 }) {
   const [trackRef, trackPx] = useTrackWidth();
+  const ticks = timeTicks(w, trackPx);
   const toPct = (px: number) => (px / trackPx) * 100;
   /** Whether a tick label would touch one of the chips. */
   const covered = (chips: (Chip | null)[], d: string) => {
@@ -995,7 +938,8 @@ function Lane({
   const name = rowName(latest);
   const flags = unique(rows.flatMap((r) => r.flags));
   const sub = [
-    isUnknownMed(latest) ? "Unknown medication" : humanize(latest.med.medClass.toLowerCase()),
+    // Without a name, what it was taken for says the most.
+    isUnknownMed(latest) ? (shortIndication(latest.med) ?? "Unknown medication") : humanize(latest.med.medClass.toLowerCase()),
     unique(rows.map((r) => medUseLabel(r, useLabels) ?? "use missing")).join(", "),
   ].join(" · ");
 
@@ -1020,7 +964,9 @@ function Lane({
             >
               {name}
             </Link>
-            <div className="truncate text-[11px] text-muted-foreground">{sub}</div>
+            <div className="truncate text-[11px] text-muted-foreground" title={sub}>
+              {sub}
+            </div>
           </div>
           {flags.length > 0 && (
             <span title={flags.join("\n")} className="ml-auto shrink-0 text-amber-600 dark:text-amber-400">
@@ -1184,13 +1130,13 @@ function Segment({
           {/* single block child: TooltipContent is inline-flex */}
           <div className="min-w-0">
             <div className="mb-1 font-medium">{name}</div>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5">
               {info.map((d) => (
                 <div key={d.label} className="contents">
                   <dt className="opacity-70">{d.label}</dt>
                   <dd
                     className={cn(
-                      "break-words",
+                      "wrap-anywhere",
                       d.state === "missing" && (strong && MEASURE_FIELDS.has(d.label) ? TOOLTIP_WARN : "italic opacity-80"),
                       d.state === "notAsked" && "opacity-60",
                     )}

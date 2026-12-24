@@ -142,6 +142,7 @@
   --viz-grid: #e5e5e5;
   --viz-context: #c4c4c4; /* recessive per-subject lines */
   --viz-other: #8c8c8c; /* folded "other" category (neutral) */
+  --viz-edge: 25%; /* black in the outline of a bar: gives every slot at least 3:1 on white */
   --viz-1: #257de0;
   --viz-2: #f47230;
   --viz-3: #00b894;
@@ -171,6 +172,7 @@
   --viz-grid: #333333;
   --viz-context: #4a4a4a;
   --viz-other: #7a7a7a;
+  --viz-edge: 0%;
   --viz-1: #338ced;
   --viz-2: #e76624;
   --viz-3: #00a888;

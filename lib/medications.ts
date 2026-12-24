@@ -35,6 +35,10 @@ export const medKey = (med: MedRow) => `${med.sourceForm}:${med.medIdx}`;
 /** The source form's variable with the entry's medication (as read by compute_medication.py). */
 export const medNameVariable = (med: MedRow) => `chrpharm_med${med.medIdx}_name${isPast(med) ? "_past" : ""}`;
 
+/** What it was taken for, in a few words: the comment, or the choice unless that is only "Other". */
+export const shortIndication = ({ indication, indicationComment }: MedRow): string | null =>
+  indicationComment?.trim() || (indication && indication !== "Other" ? indication : null);
+
 /* ------------------------------------------------------------------ missing fields */
 
 const MISSING_NUMBERS = new Set([-9, -3, 99999, 999999]);
@@ -606,21 +610,42 @@ const WEEKLY_TICKS_MAX = 75;
 /** About a week apart, and the same in every month: the ticks don't shift while the window is moved. */
 const TICK_DAYS = [1, 8, 15, 22];
 
-/** Calendar ticks aligned to month starts; step grows with the span. */
-export function timeTicks(w: Window): Tick[] {
+/** Months between ticks, each with the longest span it is the first choice for, in days (0 = never). All start in January. */
+const TICK_MONTHS: [months: number, maxDays: number][] = [
+  [1, 365 * 1.5],
+  [3, 365 * 4],
+  [6, 0],
+  [12, 365 * 8],
+  [24, 365 * 16],
+  [60, 365 * 40],
+  [120, Infinity],
+];
+/** Width of a label and the gap to the next: "Oct ’24", and "2024". */
+const TICK_LABEL_PX = 52;
+const YEAR_LABEL_PX = 40;
+/** The gap in these widths, and the margin beside a track. */
+const LABEL_GAP_PX = 8;
+const TRACK_MARGIN_PX = 8;
+
+/**
+ * Calendar ticks aligned to month starts. The step grows with the span, and
+ * further while the labels don't fit in `px`, the width of the track. A tick too
+ * close to an edge for its label is left out.
+ */
+export function timeTicks(w: Window, px = Infinity): Tick[] {
   const spanDays = (toUtcMs(w.end) - toUtcMs(w.start)) / DAY_MS;
-  const stepMonths =
-    spanDays > 365 * 40
-      ? 120
-      : spanDays > 365 * 16
-        ? 60
-        : spanDays > 365 * 8
-          ? 24
-          : spanDays > 365 * 4
-            ? 12
-            : spanDays > 365 * 1.5
-              ? 3
-              : 1;
+  const fits = (stepDays: number, labelPx: number) => (stepDays / spanDays) * px >= labelPx;
+  const weekly = spanDays <= WEEKLY_TICKS_MAX && fits(7, TICK_LABEL_PX);
+  const smallest = TICK_MONTHS.findIndex(([, maxDays]) => spanDays <= maxDays);
+  const [stepMonths] =
+    TICK_MONTHS.slice(smallest).find(([months]) => fits(months * 30, months >= 12 ? YEAR_LABEL_PX : TICK_LABEL_PX)) ??
+    TICK_MONTHS[TICK_MONTHS.length - 1];
+  const labelPx = !weekly && stepMonths >= 12 ? YEAR_LABEL_PX : TICK_LABEL_PX;
+  const margin = (Math.max(0, (labelPx - LABEL_GAP_PX) / 2 - TRACK_MARGIN_PX) / px) * 100;
+  const add = (date: string, label: string) => {
+    const pct = positionPct(date, w);
+    if (pct >= margin && pct <= 100 - margin) ticks.push({ date, label });
+  };
   let y = Number(w.start.slice(0, 4));
   let m = Number(w.start.slice(5, 7)) - 1;
   // Advance to the first month boundary inside the window that is a multiple of the step.
@@ -630,13 +655,12 @@ export function timeTicks(w: Window): Tick[] {
   for (let guard = 0; guard < 2000; guard++) {
     const date = `${y}-${String(m + 1).padStart(2, "0")}-01`;
     if (date > w.end) break;
-    if (spanDays <= WEEKLY_TICKS_MAX) {
+    if (weekly) {
       for (const day of TICK_DAYS) {
-        const d = addDays(date, day - 1);
-        if (d >= w.start && d <= w.end) ticks.push({ date: d, label: `${MONTHS[m]} ${day}` });
+        add(addDays(date, day - 1), `${MONTHS[m]} ${day}`);
       }
-    } else if (date >= w.start && aligned(total())) {
-      ticks.push({ date, label: stepMonths >= 12 ? String(y) : `${MONTHS[m]} ${String(y).slice(2)}` });
+    } else if (aligned(total())) {
+      add(date, stepMonths >= 12 ? String(y) : `${MONTHS[m]} ’${String(y).slice(2)}`);
     }
     m++;
     if (m === 12) {

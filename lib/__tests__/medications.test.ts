@@ -22,6 +22,7 @@ import {
   positionPct,
   resizeRange,
   rowGaps,
+  shortIndication,
   sortMedRows,
   spanDays,
   studyDay,
@@ -54,6 +55,14 @@ const med = (over: Partial<MedRow>): MedRow => ({
   durationSource: null,
   startSource: null,
   ...over,
+});
+
+describe("shortIndication", () => {
+  it('prefers the comment, and says nothing for a bare "Other"', () => {
+    expect(shortIndication(med({ indication: "Other", indicationComment: "Acne" }))).toBe("Acne");
+    expect(shortIndication(med({ indication: "Sleep problems" }))).toBe("Sleep problems");
+    expect(shortIndication(med({ indication: "Other" }))).toBeNull();
+  });
 });
 
 describe("medNameVariable", () => {
@@ -431,10 +440,28 @@ describe("timeWindow / ticks", () => {
   it("scales tick spacing with the span", () => {
     const short = timeTicks({ start: "2024-01-15", end: "2024-12-20" });
     expect(short.length).toBeGreaterThanOrEqual(10);
-    expect(short[0]).toEqual({ date: "2024-02-01", label: "Feb 24" });
+    expect(short[0]).toEqual({ date: "2024-02-01", label: "Feb ’24" });
     const long = timeTicks({ start: "1994-06-01", end: "2025-06-01" });
     expect(long.length).toBeLessThan(10);
     expect(long.every((t) => /^\d{4}$/.test(t.label))).toBe(true);
+  });
+
+  it("takes a larger tick step when the labels don't fit", () => {
+    const labels = (w: { start: string; end: string }, px?: number) => timeTicks(w, px).map((t) => t.label);
+    const year = { start: "2024-01-01", end: "2024-12-31" };
+    // January is at the edge, where its label would be cut off.
+    expect(labels(year, 1000)).toHaveLength(11);
+    expect(labels(year)).toHaveLength(12);
+    expect(labels(year, 400)).toEqual(["Apr ’24", "Jul ’24", "Oct ’24"]);
+    expect(labels(year, 150)).toEqual(["Jul ’24"]);
+    // From about one per week to one per month.
+    const twoMonths = { start: "2024-03-01", end: "2024-04-30" };
+    expect(labels(twoMonths, 1000).slice(0, 2)).toEqual(["Mar 8", "Mar 15"]);
+    expect(labels(twoMonths, 300)).toEqual(["Apr ’24"]);
+    // Wide enough: the span alone decides.
+    expect(timeTicks({ start: "1994-06-01", end: "2025-06-01" }, 2000)).toEqual(
+      timeTicks({ start: "1994-06-01", end: "2025-06-01" }),
+    );
   });
 });
 

@@ -13,16 +13,19 @@ export const isUnknownMed = (r: TimelineRow) => r.family.key === "unknown";
 export const hatch = (color: string) =>
   `repeating-linear-gradient(135deg, ${color} 0 3px, color-mix(in srgb, ${color} 25%, transparent) 3px 6px)`;
 
+/** Outline of a bar: darker than its fill in the light theme, where amber and pink hardly show on white. */
+const edge = (color: string) => `color-mix(in srgb, ${color}, black var(--viz-edge))`;
+
 /** Bar fills: the more of the fill is gone, the less is known about the amount taken. */
 export const FILLS = {
-  solid: (color: string): CSSProperties => ({ background: color }),
+  solid: (color: string): CSSProperties => ({ background: color, border: `1px solid ${edge(color)}` }),
   /** Compliance or (intermittent use) frequency missing. */
   pale: (color: string): CSSProperties => ({
     background: `color-mix(in srgb, ${color} 25%, transparent)`,
-    border: `1.5px solid ${color}`,
+    border: `1.5px solid ${edge(color)}`,
   }),
   /** Dose missing. */
-  hollow: (color: string): CSSProperties => ({ border: `1.5px solid ${color}` }),
+  hollow: (color: string): CSSProperties => ({ border: `1.5px solid ${edge(color)}` }),
   hatched: (color: string): CSSProperties => ({ background: hatch(color) }),
 };
 export type Fill = keyof typeof FILLS;

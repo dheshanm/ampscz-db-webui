@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { DateInput } from "./date-input";
 import { dateSliderProps, onDateKey } from "./date-slider";
+import { useTrackWidth } from "./use-track-width";
 
 type Edge = "start" | "end";
 
@@ -58,6 +59,8 @@ export function ViewRange({
 }) {
   /** What is being dragged, and where it was when grabbed. */
   const drag = useRef<{ what: Edge | "range"; x: number; view: Window } | null>(null);
+
+  const [trackRef, trackPx] = useTrackWidth();
 
   const all = view.start === bounds.start && view.end === bounds.end;
   const x = (d: string) => positionPct(d, bounds);
@@ -206,8 +209,8 @@ export function ViewRange({
           {grip("start")}
           {grip("end")}
         </div>
-        <div className="relative h-4 text-[10px] leading-4 text-muted-foreground" aria-hidden>
-          {timeTicks(bounds).map((t) => (
+        <div ref={trackRef} className="relative h-4 text-[10px] leading-4 text-muted-foreground" aria-hidden>
+          {timeTicks(bounds, trackPx).map((t) => (
             <span key={t.date} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${x(t.date)}%` }}>
               {t.label}
             </span>

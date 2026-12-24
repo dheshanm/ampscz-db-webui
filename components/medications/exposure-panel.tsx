@@ -114,7 +114,8 @@ export function ExposurePanel({
             <Button
               key={j.key}
               size="xs"
-              variant={j.date === date ? "secondary" : "outline"}
+              variant={j.date === date ? "default" : "outline"}
+              aria-pressed={j.date === date}
               title={`${j.key}: ${j.date}`}
               onClick={() => onDate(j.date)}
             >
