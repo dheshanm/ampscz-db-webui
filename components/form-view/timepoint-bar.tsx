@@ -2,7 +2,7 @@ import Link from "@/components/nav/app-link";
 import { StatusDot } from "@/components/subject/record-grid";
 import { eventLabel, parseEvent } from "@/lib/events";
 import { type StatusKey } from "@/lib/status";
-import { cn } from "@/lib/utils";
+import { cn, SELECTED } from "@/lib/utils";
 
 export interface TimepointItem {
   event: string;
@@ -23,13 +23,14 @@ export function TimepointBar({ items, current }: { items: TimepointItem[]; curre
             href={it.href}
             prefetch={!empty}
             title={it.event}
+            aria-current={active ? "page" : undefined}
             className={cn(
               "flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs whitespace-nowrap transition-colors",
-              active ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+              active ? cn(SELECTED, "font-medium") : "text-muted-foreground hover:bg-muted hover:text-foreground",
               empty && !active && "border-dashed text-muted-foreground/60",
             )}
           >
-            {!empty && <StatusDot status={it.status} className={cn(active && "ring-1 ring-primary-foreground")} />}
+            {!empty && <StatusDot status={it.status} />}
             {eventLabel(it.event)}
             {parseEvent(it.event).cohort === "HC" && <span className="opacity-70">HC</span>}
           </Link>

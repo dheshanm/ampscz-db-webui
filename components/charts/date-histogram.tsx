@@ -7,7 +7,6 @@ import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { UNIT_LABELS, unitsFor } from "@/lib/date-bins";
 import { type Distribution, MISSING, NO_CONSENT, total, UNREADABLE } from "@/lib/explore-analysis";
-import { formatDay } from "@/lib/medications";
 import { CountGrid } from "./count-grid";
 import { CLICKABLE_CHART, CountTable, Empty, Legend, PickButton, StatsTable, TooltipBox } from "./chart-parts";
 
@@ -38,7 +37,10 @@ export function DateHistogram({ d }: { d: DateDistribution }) {
         <FilterSelect
           placeholder={`Automatic (${UNIT_LABELS[d.unit].toLowerCase()})`}
           value={requested}
-          options={unitsFor(d.axis).map((u) => ({ value: u, label: d.axis === "day" ? UNIT_LABELS[u] : `By ${UNIT_LABELS[u].toLowerCase()}` }))}
+          options={unitsFor(d.axis).map((u) => ({
+            value: u,
+            label: d.axis === "day" ? UNIT_LABELS[u] : `By ${UNIT_LABELS[u].toLowerCase()}`,
+          }))}
           onChange={(v) => update({ unit: v })}
           className="w-44"
         />
@@ -57,7 +59,7 @@ export function DateHistogram({ d }: { d: DateDistribution }) {
         )}
         <span className="text-xs text-muted-foreground">
           {d.shown.toLocaleString()} records
-          {d.range && `, ${formatDay(d.range[0])} to ${formatDay(d.range[1])}`}
+          {d.range && `, ${d.range[0]} to ${d.range[1]}`}
         </span>
       </div>
 
@@ -146,7 +148,12 @@ function Bars({ d }: { d: DateDistribution }) {
                     ? []
                     : d.groups
                         .filter((g) => b.counts[g.key])
-                        .map((g) => ({ label: g.label, value: b.counts[g.key].toLocaleString(), color: g.color, strong: g === focused }))),
+                        .map((g) => ({
+                          label: g.label,
+                          value: b.counts[g.key].toLocaleString(),
+                          color: g.color,
+                          strong: g === focused,
+                        }))),
                   { label: single ? "Records" : "Total", value: total(b.counts).toLocaleString() },
                 ]}
                 hint="Click for the records"
@@ -193,9 +200,7 @@ function NotShown({ d }: { d: DateDistribution }) {
           <PickButton bar={MISSING}>{missing.toLocaleString()} missing-data codes</PickButton> ({codes})
         </span>
       )}
-      {d.noConsent > 0 && (
-        <PickButton bar={NO_CONSENT}>{d.noConsent.toLocaleString()} without a consent date</PickButton>
-      )}
+      {d.noConsent > 0 && <PickButton bar={NO_CONSENT}>{d.noConsent.toLocaleString()} without a consent date</PickButton>}
       {d.unreadable > 0 && <PickButton bar={UNREADABLE}>{d.unreadable.toLocaleString()} not a valid date</PickButton>}
     </p>
   );

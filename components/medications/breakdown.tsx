@@ -18,7 +18,7 @@ import {
   reasonTexts,
   type Use,
 } from "@/lib/medication-exposure";
-import { cleanMedDate, formatDay, formatDays, formatPeriod, isIntermittent } from "@/lib/medications";
+import { cleanMedDate, formatDays, formatPeriod, isIntermittent } from "@/lib/medications";
 import { cn } from "@/lib/utils";
 import { MissingChip, NotAsked } from "./gaps";
 
@@ -385,9 +385,8 @@ export function DaysBreakdown({
 function periodOfUse({ med, state }: Use): string {
   const start = cleanMedDate(med.start).date;
   const end = cleanMedDate(med.end).date;
-  if (start && state.active) return `since ${formatDay(start)}`;
-  if (state.cause)
-    return `${causeText(state.cause, med)}${state.cause === "startUnknown" && end ? `, ended ${formatDay(end)}` : ""}`;
+  if (start && state.active) return `since ${start}`;
+  if (state.cause) return `${causeText(state.cause, med)}${state.cause === "startUnknown" && end ? `, ended ${end}` : ""}`;
   return start && end ? formatPeriod({ start, end }) : `undated, ${formatDays(state.days ?? 0)}`;
 }
 

@@ -117,6 +117,10 @@ export function ViewRange({
         className={cn(
           "absolute inset-y-0 z-[1] flex w-2 cursor-ew-resize items-center justify-center border border-foreground/60 bg-background outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
           edge === "start" ? "-translate-x-full rounded-l-sm" : "rounded-r-sm",
+          // Easier to grab than it is wide, on both sides if that leaves enough of the range to drag.
+          "before:absolute before:inset-y-0",
+          edge === "start" ? "before:-left-2" : "before:-right-2",
+          ((right - left) / 100) * trackPx > 48 ? "before:-inset-x-2" : edge === "start" ? "before:right-0" : "before:left-0",
         )}
         style={{ left: `${edge === "start" ? left : right}%` }}
       >

@@ -191,16 +191,15 @@ export function formatStudyDay(day: number): string {
   return day > 0 ? `day ${day}` : `day −${Math.abs(day)}`;
 }
 
-const dayFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+/** "2024-05-21 – 2024-05-24", or one date for a single day. */
+export const formatPeriod = ({ start, end }: Window) => (start === end ? start : `${start} – ${end}`);
 
-/** "2024-05-21" -> "May 21, 2024" */
-export const formatDay = (date: string) => dayFormat.format(toUtcMs(date));
-
-/** "May 21 – May 24, 2024". Both years when they differ, one date for a single day. */
-export function formatPeriod({ start, end }: Window): string {
-  if (start === end) return formatDay(start);
-  const from = formatDay(start);
-  return `${start.slice(0, 4) === end.slice(0, 4) ? from.replace(/, \d+$/, "") : from} – ${formatDay(end)}`;
+/** A date typed as YYYY-MM-DD. null = not complete, or not in the calendar (2025-02-31). */
+export function parseDate(text: string): string | null {
+  const date = text.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const ms = toUtcMs(date);
+  return !Number.isNaN(ms) && fromUtcMs(ms) === date ? date : null;
 }
 
 /** Whole days from one date to a later one. */

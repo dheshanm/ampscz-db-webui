@@ -1,6 +1,6 @@
 import { BadgeCheck } from "lucide-react";
 import type { CSSProperties } from "react";
-import { Button } from "@/components/ui/button";
+import { PressButton } from "@/components/press-button";
 import { affectsDoseMeasures, type FieldState, fieldStates, type Gap, GAPS, rowGaps, type TimelineRow } from "@/lib/medications";
 import { cn } from "@/lib/utils";
 
@@ -118,17 +118,15 @@ export function GapSummary({
     <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Entries with missing information">
       <span className="text-muted-foreground">Missing:</span>
       {shown.map((g) => (
-        <Button
+        <PressButton
           key={g}
-          size="xs"
-          variant={selected === g ? "default" : "outline"}
-          aria-pressed={selected === g}
+          pressed={selected === g}
           title={`${selected === g ? "Show all entries" : `Highlight the entries with missing ${g}`}${counts[g].strong ? "\n● includes antipsychotics / benzodiazepines / antidepressants: makes dose measures NA" : ""}`}
           onClick={() => onSelect(selected === g ? null : g)}
         >
           {counts[g].strong && <span className="size-1.5 rounded-full bg-amber-500" aria-hidden />}
           {g} <span className="tabular-nums">{counts[g].n}</span>
-        </Button>
+        </PressButton>
       ))}
     </div>
   );

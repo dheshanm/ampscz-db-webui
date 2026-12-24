@@ -1,7 +1,7 @@
 /** Histogram bins for date variables: calendar periods, or days since consent. */
 
 import { isMissingCode } from "./choices";
-import { addDays, cleanMedDate, daysBetween, formatDay, fromUtcMs, toUtcMs } from "./medications";
+import { addDays, cleanMedDate, daysBetween, fromUtcMs, toUtcMs } from "./medications";
 
 export type DateAxis = "calendar" | "day";
 
@@ -86,7 +86,7 @@ function calendarBin(key: string, unit: CalendarUnit): DateBin {
   const year = key.slice(0, 4);
   switch (unit) {
     case "week":
-      return { key, label: `Week of ${formatDay(key)}`, tick: formatDay(key) };
+      return { key, label: `Week of ${key}`, tick: key };
     case "month": {
       const label = monthFormat.format(toUtcMs(key));
       return { key, label, tick: label };
@@ -147,8 +147,7 @@ export function makeDateBins(
   const wanted = units.findIndex((u) => u === requested);
   const limit = wanted === -1 ? AUTO_BINS : MAX_BINS;
   const unit =
-    units.slice(Math.max(wanted, 0)).find((u) => countBins(String(min), String(max), u) <= limit) ??
-    units[units.length - 1];
+    units.slice(Math.max(wanted, 0)).find((u) => countBins(String(min), String(max), u) <= limit) ?? units[units.length - 1];
 
   const bins: DateBin[] = [];
   if (axis === "day") {

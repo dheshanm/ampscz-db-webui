@@ -156,6 +156,28 @@ export function packLines(boxes: Box[], levels: string[]): number[] {
   return lines;
 }
 
+/** Smallest size of a target for the pointer, in px. */
+const HIT_PX = 24;
+
+/**
+ * By how much (in px) the hit area of box `i` has to extend beyond it on each side to be HIT_PX
+ * wide. It stays in the track, and takes at most half of the gap to the next box on its line, so
+ * that it covers neither that box nor its hit area.
+ */
+export function hitPadding(boxes: Omit<Box, "level">[], lines: number[], i: number, trackPx: number) {
+  const px = (pct: number) => (pct / 100) * trackPx;
+  const { left, right } = boxes[i];
+  const missing = Math.max(0, HIT_PX - px(right - left));
+  const others = boxes.filter((_, k) => k !== i && lines[k] === lines[i]);
+  const before = others.filter((b) => b.left < left).map((b) => px(left - b.right) / 2);
+  const after = others.filter((b) => b.left >= left).map((b) => px(b.left - right) / 2);
+  const freeLeft = Math.max(0, Math.min(px(left), ...before));
+  const freeRight = Math.max(0, Math.min(px(100 - right), ...after));
+  // Even on both sides, unless one has no room for its half.
+  const padLeft = Math.min(freeLeft, Math.max(missing / 2, missing - freeRight));
+  return { left: padLeft, right: Math.min(freeRight, missing - padLeft) };
+}
+
 /* ------------------------------------------------------------------ compliance */
 
 /** Lowest and highest known compliance (%). null = none known. */

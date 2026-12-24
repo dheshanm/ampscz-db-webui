@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { PressButton } from "@/components/press-button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   CLASS_KEYS,
@@ -16,7 +16,7 @@ import {
   reasonTexts,
   type Use,
 } from "@/lib/medication-exposure";
-import { classFamily, formatDay, formatPeriod, formatStudyDay, studyDay, type Window } from "@/lib/medications";
+import { classFamily, formatPeriod, formatStudyDay, studyDay, type Window } from "@/lib/medications";
 import { fmtDayDose, fmtTotal } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { BreakdownTooltip, DayDoseBreakdown, DaysBreakdown, DoseBreakdown, FirstUse, UseList } from "./breakdown";
@@ -87,7 +87,7 @@ export function ExposurePanel({
   onFrom: (date: string | null) => void;
   onTable: (table: DoseTable) => void;
 }) {
-  const on = `${formatDay(date)}${consent ? ` (${formatStudyDay(studyDay(date, consent))})` : ""}`;
+  const on = `${date}${consent ? ` (${formatStudyDay(studyDay(date, consent))})` : ""}`;
   const over = from ? formatPeriod({ start: from, end: date }) : `Up to ${on}`;
   // A class the subject never took gets one line below, not a card of zeros.
   const shown = EXPOSURE_CLASSES.filter((c) => !neverUsed[c.key]);
@@ -98,15 +98,13 @@ export function ExposurePanel({
         <div className="flex flex-wrap items-center gap-2 font-medium" role="group" aria-label="Selected range">
           From
           {/* Always there: the page must not jump when a start is set. */}
-          <Button
-            size="xs"
-            variant={from ? "outline" : "secondary"}
-            aria-pressed={!from}
+          <PressButton
+            pressed={!from}
             title="Count the cumulative measures from the first record on, as in medication_derived"
             onClick={() => onFrom(null)}
           >
             First record
-          </Button>
+          </PressButton>
           <DateInput label="Start of the selected range" date={from} w={{ start: bounds.start, end: date }} onDate={onFrom} />
           to
           <DateInput label="End of the selected range" date={date} w={bounds} onDate={onDate} />
@@ -122,16 +120,9 @@ export function ExposurePanel({
         </span>
         <div className="flex flex-wrap gap-1">
           {jumps.map((j) => (
-            <Button
-              key={j.key}
-              size="xs"
-              variant={j.date === date ? "default" : "outline"}
-              aria-pressed={j.date === date}
-              title={`${j.key}: ${j.date}`}
-              onClick={() => onDate(j.date)}
-            >
+            <PressButton key={j.key} pressed={j.date === date} title={`${j.key}: ${j.date}`} onClick={() => onDate(j.date)}>
               {j.label}
-            </Button>
+            </PressButton>
           ))}
         </div>
       </div>
@@ -376,9 +367,9 @@ function ClassCard({
   const [cumulativePrescribed, cumulativeTaken, prescribedOnDay, takenOnDay] = doses;
 
   return (
-    <div className="@container px-3 py-2">
-      {/* In a wide card, a wider table would pull the values apart. */}
-      <div className="max-w-lg">
+    <div className="group/card @container px-3 py-2">
+      {/* A card on its own is as wide as the page, which would pull the values apart. */}
+      <div className="group-only/card:max-w-lg">
         <div className="flex h-6 items-center gap-x-2 whitespace-nowrap">
           <span className="size-2.5 shrink-0 rounded-sm" style={{ background: color }} />
           <h3 className="font-medium">

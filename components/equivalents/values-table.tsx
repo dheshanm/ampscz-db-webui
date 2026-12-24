@@ -20,7 +20,7 @@ import {
   NEEDS_REVIEW,
   tableDisplay,
 } from "@/lib/medication-equivalents";
-import { cn } from "@/lib/utils";
+import { cn, HIT_AREA } from "@/lib/utils";
 import { useArrival } from "./linked-row";
 import { LINKED_ROW, ROW_SCROLL_MARGIN, rowId } from "./row-id";
 import { useTableParams } from "./use-table-params";
@@ -206,7 +206,7 @@ export function ValuesTable({ tableId, usage, linked }: { tableId: string; usage
                 title="Entries on the medication forms. A change of dose is a new entry, so this is not the number of courses."
               />
               <th className="text-right" title={table.valueMeaning}>
-                {usedBy ? "In use" : "Value"}
+                {usedBy ? "Value used" : "Value"}
               </th>
               <th className="text-right" title={`mg of ${reference} that 1 mg of the drug counts as`}>
                 1 mg equals
@@ -429,7 +429,8 @@ function SortHeader({
         title={title}
         onClick={() => onSort(sortKey)}
         className={cn(
-          "inline-flex items-center gap-1 rounded-sm font-medium outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+          HIT_AREA,
+          "relative inline-flex items-center gap-1 rounded-sm font-medium outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
           active && "text-foreground",
         )}
       >
@@ -444,7 +445,11 @@ function SortHeader({
 
 function TextButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="underline underline-offset-2 hover:text-foreground">
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn("relative underline underline-offset-2 hover:text-foreground", HIT_AREA)}
+    >
       {children}
     </button>
   );

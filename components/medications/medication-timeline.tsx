@@ -3,9 +3,10 @@
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, X } from "lucide-react";
 import { type CSSProperties, useMemo, useRef, useState } from "react";
 import Link from "@/components/nav/app-link";
+import { PressButton } from "@/components/press-button";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { findDrug } from "@/lib/equivalents-usage";
 import { eventShortLabel } from "@/lib/events";
 import { fmtNum, humanize } from "@/lib/format";
@@ -25,6 +26,7 @@ import {
   doseKey,
   doseLevels,
   type Extent,
+  hitPadding,
   type Lane as LaneData,
   packLines,
   rowExtent,
@@ -78,13 +80,14 @@ import {
 import type { VisitDate } from "@/lib/queries/medications";
 import { routes } from "@/lib/routes";
 import { revealFirst } from "@/lib/scroll-to";
-import { cn } from "@/lib/utils";
+import { cn, HIT_AREA } from "@/lib/utils";
 import { DailyDose } from "./daily-dose";
 import { DateSlider } from "./date-slider";
 import { EquivalentIcon, equivalentText } from "./equivalent-icon";
 import { ExposureCurve } from "./exposure-curve";
 import { ExposureLegend } from "./exposure-legend";
 import { ExposurePanel, type Jump, type RangeLength } from "./exposure-panel";
+import { HitArea } from "./hit-area";
 import { barFill, countGaps, FieldCell, FILLS, GapSummary, isUnknownMed, MissingChip, TOOLTIP_WARN } from "./gaps";
 import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
 import { Legend } from "./legend";
@@ -162,6 +165,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const [family, setFamily] = useState<string | null>(null);
   const [noMedsInTable, setNoMedsInTable] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const [trackRef, trackPx] = useTrackWidth();
   const placed = data.rows.filter((r) => r.kind !== "undated");
   const undated = data.rows.filter((r) => r.kind === "undated");
   // Without a consent date there is no study window.
@@ -318,157 +322,162 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
       )}
 
       {placed.length > 0 && (
-        <div
-          className={cn("overflow-x-auto rounded-lg border *:min-w-[calc(var(--label-w)+32rem)]", labelLayout.fits)}
-          style={labelLayout.vars as CSSProperties}
-        >
-          {/* Not in the box below: its scale is another one, so the guides and the date line must not cross it. */}
-          {zoomable && (
-            <ViewRange
-              view={w}
-              bounds={bounds}
-              lanes={sections.flatMap((s) => s.lanes)}
-              isDimmed={isDimmed}
-              consent={consent}
-              date={date}
-              countedFrom={rangeStart}
-              onView={(v) => update({ view: v })}
-            />
-          )}
-          {/* The margin keeps a focused link clear of the header and the axis. */}
-          <div className="relative [&_[data-entries]]:scroll-mt-44 [&_[data-entries]]:scroll-mb-4 [&_a]:scroll-mt-44">
-            {/* Before the rows, so that the bars are drawn over them. Same box as the bar tracks, which have mx-2. */}
-            <div className={GUIDES} style={GUIDES_LEFT} aria-hidden>
-              {updated && updated < w.end && (
-                <div
-                  className={cn(
-                    "absolute inset-y-0 right-0",
-                    inWindow(updated) && "border-l border-foreground/60",
-                    NO_DATA_SHADE,
-                  )}
-                  style={{ left: `${Math.max(0, positionPct(updated, w))}%` }}
-                />
-              )}
-              {consent && inWindow(consent) && (
-                <div
-                  className="absolute inset-y-0 border-l-2 border-foreground/60"
-                  style={{ left: `${positionPct(consent, w)}%` }}
-                />
-              )}
-              {shownVisitGroups.map((g) => (
-                <div
-                  key={g.date}
-                  className="absolute inset-y-0 border-l border-dashed border-foreground/20"
-                  style={{ left: `${positionPct(g.date, w)}%` }}
-                />
-              ))}
-            </div>
-            <Axis
-              date={date}
-              from={from}
-              length={length}
-              w={w}
-              consent={consent}
-              visits={shownVisitGroups}
-              highlight={highlightText}
-              onClearHighlight={() => onHighlight({ gap: null, family: null })}
-            >
-              <DateSlider
+        // Its tooltips cover rows: only on a bar that the pointer rests on, not on each one it passes.
+        <TooltipProvider delayDuration={300} skipDelayDuration={0}>
+          <div
+            className={cn("overflow-x-auto rounded-lg border *:min-w-[calc(var(--label-w)+32rem)]", labelLayout.fits)}
+            style={labelLayout.vars as CSSProperties}
+          >
+            {/* Not in the box below: its scale is another one, so the guides and the date line must not cross it. */}
+            {zoomable && (
+              <ViewRange
+                view={w}
+                bounds={bounds}
+                lanes={sections.flatMap((s) => s.lanes)}
+                isDimmed={isDimmed}
+                consent={consent}
                 date={date}
-                from={from}
                 countedFrom={rangeStart}
-                w={w}
-                consent={consent}
-                onChange={onDate}
-                onFrom={onFrom}
-              />
-            </Axis>
-            {noMedsBars.length > 0 && (
-              <NoMedsRow
-                periods={noMedsBars}
-                meds={placed}
-                w={w}
-                consent={consent}
-                hrefs={hrefs}
-                dimmed={highlight.gap !== null || highlight.family !== null}
+                onView={(v) => update({ view: v })}
               />
             )}
-            {sections.map((g) => (
-              <section key={g.key}>
-                <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">
-                  {SECTION_LABELS[g.key]}{" "}
-                  <span className="font-normal text-muted-foreground">
-                    ({entriesText(g.lanes.length, g.entries)})
-                    {g.key === "past" && updates.past && ` · last updated ${updates.past}`}
-                    {g.key === "all" && updates.past && ` · past medications last updated ${updates.past}`}
-                  </span>
-                </div>
-                {g.lanes.map((l) => (
-                  <Lane
-                    key={l.key}
-                    lane={l}
-                    w={w}
-                    consent={consent}
-                    useLabels={useLabels}
-                    hrefs={hrefs}
-                    table={table}
-                    isDimmed={isDimmed}
+            {/* The margin keeps a focused link clear of the header and the axis. */}
+            <div className="relative [&_[data-entries]]:scroll-mt-44 [&_[data-entries]]:scroll-mb-4 [&_a]:scroll-mt-44">
+              {/* Before the rows, so that the bars are drawn over them. Same box as the bar tracks, which have mx-2. */}
+              <div ref={trackRef} className={GUIDES} style={GUIDES_LEFT} aria-hidden>
+                {updated && updated < w.end && (
+                  <div
+                    className={cn(
+                      "absolute inset-y-0 right-0",
+                      inWindow(updated) && "border-l border-foreground/60",
+                      NO_DATA_SHADE,
+                    )}
+                    style={{ left: `${Math.max(0, positionPct(updated, w))}%` }}
+                  />
+                )}
+                {consent && inWindow(consent) && (
+                  <div
+                    className="absolute inset-y-0 border-l-2 border-foreground/60"
+                    style={{ left: `${positionPct(consent, w)}%` }}
+                  />
+                )}
+                {shownVisitGroups.map((g) => (
+                  <div
+                    key={g.date}
+                    className="absolute inset-y-0 border-l border-dashed border-foreground/20"
+                    style={{ left: `${positionPct(g.date, w)}%` }}
                   />
                 ))}
-              </section>
-            ))}
-            {curves.length > 0 && (
-              <section>
-                <div className="border-t bg-muted/50 text-xs font-medium">
-                  {/* Only as wide as the label column: the lines through dates must not cross the legend. */}
-                  <div className="w-(--label-w) space-y-1 px-3 py-1.5">
-                    <div>Exposure over time</div>
-                    <ExposureLegend
-                      curves={curves.map((c) => ({
-                        color: classFamily(c.medClass).color,
-                        points: from ? c.points.filter((p) => p.date >= from) : c.points,
-                      }))}
-                    />
+              </div>
+              <Axis
+                date={date}
+                from={from}
+                length={length}
+                w={w}
+                consent={consent}
+                visits={shownVisitGroups}
+                highlight={highlightText}
+                onClearHighlight={() => onHighlight({ gap: null, family: null })}
+              >
+                <DateSlider
+                  date={date}
+                  from={from}
+                  countedFrom={rangeStart}
+                  w={w}
+                  consent={consent}
+                  onChange={onDate}
+                  onFrom={onFrom}
+                />
+              </Axis>
+              {noMedsBars.length > 0 && (
+                <NoMedsRow
+                  periods={noMedsBars}
+                  meds={placed}
+                  w={w}
+                  trackPx={trackPx}
+                  consent={consent}
+                  hrefs={hrefs}
+                  dimmed={highlight.gap !== null || highlight.family !== null}
+                />
+              )}
+              {sections.map((g) => (
+                <section key={g.key}>
+                  <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">
+                    {SECTION_LABELS[g.key]}{" "}
+                    <span className="font-normal text-muted-foreground">
+                      ({entriesText(g.lanes.length, g.entries)})
+                      {g.key === "past" && updates.past && ` · last updated ${updates.past}`}
+                      {g.key === "all" && updates.past && ` · past medications last updated ${updates.past}`}
+                    </span>
                   </div>
-                </div>
-                {curves.map((s) => {
-                  const { key, color } = classFamily(s.medClass);
-                  const unit = `${s.reference}-eq. mg`;
-                  const note = s.key !== "ap" ? "" : table === "leucht" ? " (Leucht)" : " (standard)";
-                  const exposure = exposureOf(measures, s.key, table);
-                  return (
-                    <div
-                      key={s.key}
-                      className={cn("transition-opacity", highlight.family && highlight.family !== key && "opacity-30")}
-                    >
-                      <DailyDose
-                        title={s.label}
-                        unit={`${unit} / day${note}`}
-                        color={color}
-                        points={s.points}
-                        exposure={exposure}
-                        w={w}
-                        onDate={onDate}
-                      />
-                      <ExposureCurve
-                        title={s.label}
-                        unit={`${unit}${note}`}
-                        color={color}
-                        points={s.points}
-                        exposure={exposure}
-                        date={date}
-                        from={from}
-                        w={w}
-                        onDate={onDate}
+                  {g.lanes.map((l) => (
+                    <Lane
+                      key={l.key}
+                      lane={l}
+                      w={w}
+                      trackPx={trackPx}
+                      consent={consent}
+                      useLabels={useLabels}
+                      hrefs={hrefs}
+                      table={table}
+                      isDimmed={isDimmed}
+                    />
+                  ))}
+                </section>
+              ))}
+              {curves.length > 0 && (
+                <section>
+                  <div className="border-t bg-muted/50 text-xs font-medium">
+                    {/* Only as wide as the label column: the lines through dates must not cross the legend. */}
+                    <div className="w-(--label-w) space-y-1 px-3 py-1.5">
+                      <div>Exposure over time</div>
+                      <ExposureLegend
+                        curves={curves.map((c) => ({
+                          color: classFamily(c.medClass).color,
+                          points: from ? c.points.filter((p) => p.date >= from) : c.points,
+                        }))}
                       />
                     </div>
-                  );
-                })}
-              </section>
-            )}
-            <DateLine date={date} from={from} w={w} />
+                  </div>
+                  {curves.map((s) => {
+                    const { key, color } = classFamily(s.medClass);
+                    const unit = `${s.reference}-eq. mg`;
+                    const note = s.key !== "ap" ? "" : table === "leucht" ? " (Leucht)" : " (standard)";
+                    const exposure = exposureOf(measures, s.key, table);
+                    return (
+                      <div
+                        key={s.key}
+                        className={cn("transition-opacity", highlight.family && highlight.family !== key && "opacity-30")}
+                      >
+                        <DailyDose
+                          title={s.label}
+                          unit={`${unit} / day${note}`}
+                          color={color}
+                          points={s.points}
+                          exposure={exposure}
+                          w={w}
+                          onDate={onDate}
+                        />
+                        <ExposureCurve
+                          title={s.label}
+                          unit={`${unit}${note}`}
+                          color={color}
+                          points={s.points}
+                          exposure={exposure}
+                          date={date}
+                          from={from}
+                          w={w}
+                          onDate={onDate}
+                        />
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+              <DateLine date={date} from={from} w={w} />
+            </div>
           </div>
-        </div>
+        </TooltipProvider>
       )}
 
       {undated.length > 0 && (
@@ -488,7 +497,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
 
       {placed.length > 0 && (
         <details className="text-sm">
-          <summary className="cursor-pointer text-xs text-muted-foreground">Table view</summary>
+          <summary className={cn("relative w-fit cursor-pointer text-xs text-muted-foreground", HIT_AREA)}>Table view</summary>
           <div className="mt-2 space-y-2">
             {data.noMeds.length > 0 && (
               <label className="flex w-fit cursor-pointer items-center gap-2 text-xs">
@@ -547,17 +556,15 @@ function ClassLegend({
     // Its buttons wrap together with what follows them.
     <div className="contents" role="group" aria-label="Highlight a medication class">
       {families.map((f) => (
-        <Button
+        <PressButton
           key={f.key}
-          size="xs"
-          variant={selected === f.key ? "default" : "outline"}
-          aria-pressed={selected === f.key}
+          pressed={selected === f.key}
           title={selected === f.key ? "Clear the class highlight" : `Highlight the ${f.label.toLowerCase()} entries`}
           onClick={() => onSelect(selected === f.key ? null : f.key)}
         >
           <span className="size-2.5 rounded-sm" style={FILLS[f.key === "unknown" ? "hatched" : "solid"](f.color)} aria-hidden />
           {f.label} <span className="font-normal tabular-nums">{rows.filter((r) => r.family.key === f.key).length}</span>
-        </Button>
+        </PressButton>
       ))}
     </div>
   );
@@ -984,6 +991,7 @@ const NOTE_PCT = 9;
 function Lane({
   lane,
   w,
+  trackPx,
   consent,
   useLabels,
   hrefs,
@@ -992,6 +1000,8 @@ function Lane({
 }: {
   lane: LaneData;
   w: Window;
+  /** Width of the track in px. */
+  trackPx: number;
   consent: string | null;
   useLabels: Record<string, string>;
   hrefs: Record<string, string>;
@@ -1106,6 +1116,7 @@ function Lane({
             extent={extent}
             line={lines[i]}
             room={room(i)}
+            hit={hitPadding(boxes, lines, i, trackPx)}
             showValues={rows.length > 1}
             consent={consent}
             useLabels={useLabels}
@@ -1160,6 +1171,8 @@ function OutsideNote({
       title={`Outside the window:\n${rows.map((r) => [datesText(r), ...entryValues(r)].join(", ")).join("\n")}`}
       className={cn(
         "absolute transition-opacity hover:underline",
+        HIT_AREA,
+        "before:-inset-y-1.5",
         TRACK_LABEL,
         TRACK_LABEL_TEXT,
         before ? "left-0" : "right-0",
@@ -1178,6 +1191,7 @@ function Segment({
   extent: { left, right, clippedLeft, clippedRight },
   line,
   room,
+  hit,
   showValues,
   consent,
   useLabels,
@@ -1189,6 +1203,8 @@ function Segment({
   line: number;
   /** Width available to the label, in % of the track. */
   room: number;
+  /** See hitPadding. */
+  hit: { left: number; right: number };
   /** The entry shares its lane, so the columns don't say which values are its own. */
   showValues: boolean;
   consent: string | null;
@@ -1234,6 +1250,7 @@ function Segment({
             // 1px short, so a gap separates it from an entry that starts where it ends.
             style={{ left: `${left}%`, width: `max(2px, ${right - left}% - 1px)` }}
           >
+            <HitArea {...hit} />
             {/* The fill is a child: a mask on the link would also clip its ring and outline. */}
             <span
               // No border where the window cuts the bar off: it doesn't end there. As classes: React can't undo a
@@ -1319,7 +1336,7 @@ function SortHeader({
         type="button"
         onClick={() => onToggle(column.key)}
         aria-label={`Sort by ${column.label}, ${next}`}
-        className={cn("inline-flex items-center gap-1 hover:text-foreground", active && "text-foreground")}
+        className={cn("relative inline-flex items-center gap-1 hover:text-foreground", HIT_AREA, active && "text-foreground")}
       >
         {column.label}
         <Icon className={cn("size-3", !active && "opacity-40")} />

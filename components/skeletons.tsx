@@ -104,7 +104,7 @@ export function MedicationsSkeleton() {
           <div className="grid divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0">
             {range(2).map((i) => (
               <div key={i} className="px-3 py-2">
-                <div className="max-w-lg space-y-3">
+                <div className="space-y-3">
                   <Skeleton className="h-5 w-48" />
                   <Skeleton className="h-4 w-36" />
                   {range(2).map((j) => (
@@ -338,7 +338,10 @@ export function EquivalentsSkeleton() {
         <Skeleton className="h-4 w-md max-w-full" />
       </div>
       <Controls widths={["w-44", "w-96", "w-32", "w-36"]} />
-      <Rows columns={["Drug", "Subjects", "Entries", "In use", "1 mg equals", "Status", "Source", "Other sources"]} rows={18} />
+      <Rows
+        columns={["Drug", "Subjects", "Entries", "Value used", "1 mg equals", "Status", "Source", "Other sources"]}
+        rows={18}
+      />
     </Loading>
   );
 }

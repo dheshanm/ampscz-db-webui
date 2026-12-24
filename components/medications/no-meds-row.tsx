@@ -3,7 +3,7 @@
 import Link from "@/components/nav/app-link";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { drugName } from "@/lib/medication-exposure";
-import { packLines, rowExtent } from "@/lib/medication-lanes";
+import { hitPadding, packLines, rowExtent } from "@/lib/medication-lanes";
 import {
   formatStudyDay,
   type MedRow,
@@ -14,7 +14,8 @@ import {
   type TimelineRow,
   type Window,
 } from "@/lib/medications";
-import { cn } from "@/lib/utils";
+import { cn, HIT_AREA } from "@/lib/utils";
+import { HitArea } from "./hit-area";
 import { LANE_REM, LINE_REM, TRACK_LABEL, TRACK_LABEL_TEXT } from "./track-labels";
 
 /** Width kept free for the note on periods outside the window, in % of the track. */
@@ -46,6 +47,7 @@ export function NoMedsRow({
   periods,
   meds,
   w,
+  trackPx,
   consent,
   hrefs,
   dimmed,
@@ -55,6 +57,8 @@ export function NoMedsRow({
   /** The medications on the timeline. */
   meds: TimelineRow[];
   w: Window;
+  /** Width of the track in px. */
+  trackPx: number;
   consent: string | null;
   hrefs: Record<string, string>;
   dimmed: boolean;
@@ -65,17 +69,15 @@ export function NoMedsRow({
     .map((side) => ({ side, periods: placed.filter((p) => p.extent.outside === side).map((p) => p.period) }))
     .filter((n) => n.periods.length > 0);
   // The notes are laid out like bars, so that none covers them.
-  const lines = packLines(
-    [
-      ...bars.map(({ extent: { left, right } }) => ({ left, right, level: "" })),
-      ...notes.map(({ side }) => ({
-        left: side === "before" ? 0 : 100 - NOTE_PCT,
-        right: side === "before" ? NOTE_PCT : 100,
-        level: "",
-      })),
-    ],
-    [""],
-  );
+  const boxes = [
+    ...bars.map(({ extent: { left, right } }) => ({ left, right, level: "" })),
+    ...notes.map(({ side }) => ({
+      left: side === "before" ? 0 : 100 - NOTE_PCT,
+      right: side === "before" ? NOTE_PCT : 100,
+      level: "",
+    })),
+  ];
+  const lines = packLines(boxes, [""]);
   const forms = new Set(periods.flatMap((p) => p.rows.map((r) => r.med.sourceForm))).size;
 
   return (
@@ -100,6 +102,7 @@ export function NoMedsRow({
             period={period}
             extent={extent}
             line={lines[i]}
+            hit={hitPadding(boxes, lines, i, trackPx)}
             meds={meds}
             consent={consent}
             hrefs={hrefs}
@@ -114,7 +117,14 @@ export function NoMedsRow({
               <Link
                 href={hrefs[outside[outside.length - 1].rows[0].key]}
                 prefetch={false}
-                className={cn("absolute hover:underline", TRACK_LABEL, TRACK_LABEL_TEXT, before ? "left-0" : "right-0")}
+                className={cn(
+                  "absolute hover:underline",
+                  HIT_AREA,
+                  "before:-inset-y-1.5",
+                  TRACK_LABEL,
+                  TRACK_LABEL_TEXT,
+                  before ? "left-0" : "right-0",
+                )}
                 style={{ top: `${0.9375 + lines[bars.length + i] * LINE_REM}rem` }}
               >
                 {before ? `← ${text}` : `${text} →`}
@@ -131,6 +141,7 @@ function PeriodBar({
   period,
   extent: { left, right, clippedLeft, clippedRight },
   line,
+  hit,
   meds,
   consent,
   hrefs,
@@ -138,6 +149,8 @@ function PeriodBar({
   period: NoMedsPeriod;
   extent: ReturnType<typeof rowExtent>;
   line: number;
+  /** See hitPadding. */
+  hit: { left: number; right: number };
   meds: TimelineRow[];
   consent: string | null;
   hrefs: Record<string, string>;
@@ -154,10 +167,10 @@ function PeriodBar({
         href={hrefs[r.key]}
         prefetch={false}
         aria-label={`No medications reported, ${periodText(r)}`}
-        // Taller than what is drawn, to be easier to hit.
         className="absolute flex h-3.5 items-center rounded-[4px] ring-offset-1 hover:ring-2 hover:ring-foreground/40"
         style={{ top: `${0.875 + line * LINE_REM}rem`, left: `${left}%`, width: `max(2px, ${right - left}% - 1px)` }}
       >
+        <HitArea {...hit} />
         <span
           className={cn(
             "h-1.5 w-full rounded-full border border-foreground/60",

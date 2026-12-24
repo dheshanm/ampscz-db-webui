@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { complianceRange, doseKey, doseLevels, packLines, rowExtent, toLanes, toSections } from "../medication-lanes";
+import { complianceRange, doseKey, doseLevels, hitPadding, packLines, rowExtent, toLanes, toSections } from "../medication-lanes";
 import { type MedRow, toTimelineRows } from "../medications";
 
 const PAST = "past_pharmaceutical_treatment";
@@ -154,5 +154,47 @@ describe("complianceRange", () => {
     expect(range([90, null, -9])).toEqual({ min: 90, max: 90 });
     expect(range([0, 50])).toEqual({ min: 0, max: 50 });
     expect(range([null, -3])).toBeNull();
+  });
+});
+
+describe("hitPadding", () => {
+  /** On a track of 1000 px: 1% = 10 px. */
+  const pad = (boxes: [number, number][], i = 0, lines = boxes.map(() => 0)) => {
+    const { left, right } = hitPadding(
+      boxes.map(([left, right]) => ({ left, right })),
+      lines,
+      i,
+      1000,
+    );
+    return { left: +left.toFixed(6), right: +right.toFixed(6) };
+  };
+
+  it("widens a short box evenly to 24 px, and leaves a long one", () => {
+    expect(pad([[50, 50.4]])).toEqual({ left: 10, right: 10 });
+    expect(pad([[50, 60]])).toEqual({ left: 0, right: 0 });
+  });
+
+  it("takes the rest from the other side at the edge of the track", () => {
+    expect(pad([[0, 0.4]])).toEqual({ left: 0, right: 20 });
+    expect(pad([[99.5, 100]])).toEqual({ left: 19, right: 0 });
+  });
+
+  it("shares a gap with the next box on its line, but not with other lines", () => {
+    const boxes: [number, number][] = [
+      [50, 50.5],
+      [51.5, 52],
+    ];
+    expect(pad(boxes, 0)).toEqual({ left: 14, right: 5 });
+    expect(pad(boxes, 1)).toEqual({ left: 5, right: 14 });
+    expect(pad(boxes, 0, [0, 1])).toEqual({ left: 9.5, right: 9.5 });
+  });
+
+  it("never overlaps when boxes touch", () => {
+    const touching: [number, number][] = [
+      [10, 40],
+      [40, 40.4],
+      [40.4, 70],
+    ];
+    expect(pad(touching, 1)).toEqual({ left: 0, right: 0 });
   });
 });

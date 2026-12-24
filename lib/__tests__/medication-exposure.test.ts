@@ -462,10 +462,10 @@ describe("contributions", () => {
     const e = ap(meds, "2024-11-20");
     const rows = dosePeriods(e.contributions.cumulative, "prescribed");
     expect(rows.map((r) => [formatPeriod(r.period!), r.contribution.mgPerDay, r.days])).toEqual([
-      ["May 21 – May 24, 2024", 50, 4],
-      ["May 25 – May 26, 2024", 200, 2],
-      ["May 27 – Oct 27, 2024", 500, 154],
-      ["Oct 28 – Nov 20, 2024", 100, 24],
+      ["2024-05-21 – 2024-05-24", 50, 4],
+      ["2024-05-25 – 2024-05-26", 200, 2],
+      ["2024-05-27 – 2024-10-27", 500, 154],
+      ["2024-10-28 – 2024-11-20", 100, 24],
     ]);
     expect(e.cumulativePrescribed.value).toBeCloseTo(2133.33, 2);
     expect(e.days.value).toBe(daysBetween("2024-05-21", "2024-11-20") + 1);
@@ -743,9 +743,9 @@ describe("takenAsPrescribed", () => {
 
 describe("formatPeriod", () => {
   it.each([
-    ["2024-05-21", "2024-05-24", "May 21 – May 24, 2024"],
-    ["2023-12-30", "2024-01-02", "Dec 30, 2023 – Jan 2, 2024"],
-    ["2024-02-29", "2024-02-29", "Feb 29, 2024"],
+    ["2024-05-21", "2024-05-24", "2024-05-21 – 2024-05-24"],
+    ["2023-12-30", "2024-01-02", "2023-12-30 – 2024-01-02"],
+    ["2024-02-29", "2024-02-29", "2024-02-29"],
   ])("%s to %s", (start, end, text) => expect(formatPeriod({ start, end })).toBe(text));
 });
 

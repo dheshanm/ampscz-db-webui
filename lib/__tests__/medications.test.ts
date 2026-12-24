@@ -29,6 +29,7 @@ import {
   spanDays,
   studyDay,
   noMedsPeriods,
+  parseDate,
   periodText,
   takenDuring,
   type TimelineRow,
@@ -511,6 +512,12 @@ describe("view range", () => {
     // Nothing to count yet: an empty range on the date
     expect(countedFrom(rows, null, "2020-01-01")).toBe("2020-01-01");
     expect(countedFrom(starts(null), null, "2023-01-01")).toBeNull();
+  });
+
+  it("reads only complete dates that exist", () => {
+    expect(["2024-02-29", " 2025-08-01 "].map(parseDate)).toEqual(["2024-02-29", "2025-08-01"]);
+    for (const text of ["", "2025-08", "2025-8-1", "2025-02-29", "2025-13-01", "2025-00-10", "08/01/2025"])
+      expect(parseDate(text)).toBeNull();
   });
 
   it("tells on which side a date lies", () => {
