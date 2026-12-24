@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { JumpToRow } from "@/components/equivalents/linked-row";
 import { Sources } from "@/components/equivalents/sources";
 import { SubjectsList } from "@/components/equivalents/subjects-list";
 import { SubjectsSheet } from "@/components/equivalents/subjects-sheet";
@@ -39,16 +40,24 @@ async function EquivalentsContent({ searchParams }: Pick<PageProps<"/equivalents
   const sp = await searchParams;
   const table = EQUIVALENCE_TABLES.find((t) => t.id === sp.table) ?? EQUIVALENCE_TABLES[0];
   const drug = typeof sp.drug === "string" ? sp.drug : undefined;
+  const row = typeof sp.row === "string" ? sp.row : undefined;
   const usage = tableUsage(table, await getMedicationUsage());
+  const hasRow = row !== undefined && (Object.hasOwn(usage.drugs, row) || usage.unlisted.some((d) => String(d.medId) === row));
 
   return (
     <div className="max-w-[100rem] space-y-4">
       <TableTabs active={table.id} />
+      {row && !hasRow && (
+        <p role="status" className="text-sm text-muted-foreground">
+          This table has no drug “{row}”.
+        </p>
+      )}
       <TableSummary table={table} usage={usage} />
       {/* The key starts another table with its rows collapsed. */}
-      <ValuesTable key={table.id} tableId={table.id} usage={usage.drugs} />
-      <WithoutValue table={table} usage={usage} />
+      <ValuesTable key={table.id} tableId={table.id} usage={usage.drugs} linked={row} />
+      <WithoutValue table={table} usage={usage} linked={row} />
       <Sources table={table} />
+      {row && hasRow && <JumpToRow tableId={table.id} row={row} />}
       {drug && <Subjects table={table} usage={usage} drug={drug} />}
     </div>
   );

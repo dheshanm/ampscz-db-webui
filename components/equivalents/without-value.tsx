@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ClassSwatch } from "@/components/class-swatch";
 import { SourceName } from "@/components/equivalents/citation";
+import { LINKED_ROW, ROW_SCROLL_MARGIN, rowId } from "@/components/equivalents/row-id";
 import { SubjectCount } from "@/components/equivalents/subject-count";
 import { splitDrugName, type TableUsage, type Usage } from "@/lib/equivalents-usage";
 import { type EquivalenceTable, tableDisplay } from "@/lib/medication-equivalents";
@@ -28,8 +29,9 @@ const byUse = (a: Row, b: Row) => b.subjects - a.subjects || a.drug.localeCompar
 /**
  * The drugs without a value, by why they have none. The first group isn't written down anywhere: it
  * is what the cohort takes and the table doesn't mention, so a new drug can't go unnoticed.
+ * `linked`: key of the drug that the URL points to.
  */
-export function WithoutValue({ table, usage }: { table: EquivalenceTable; usage: TableUsage }) {
+export function WithoutValue({ table, usage, linked }: { table: EquivalenceTable; usage: TableUsage; linked?: string }) {
   const used = (key: string | number) => usage.drugs[String(key)];
   const groups: Group[] = [
     {
@@ -93,7 +95,7 @@ export function WithoutValue({ table, usage }: { table: EquivalenceTable; usage:
                 </th>
               </tr>
               {g.rows.map((r) => (
-                <DrugRow key={r.id} row={r} tableClass={table.medClass} />
+                <DrugRow key={r.id} row={r} tableClass={table.medClass} linked={r.id === linked} />
               ))}
             </tbody>
           ))}
@@ -103,7 +105,7 @@ export function WithoutValue({ table, usage }: { table: EquivalenceTable; usage:
   );
 }
 
-function DrugRow({ row, tableClass }: { row: Row; tableClass: string }) {
+function DrugRow({ row, tableClass, linked }: { row: Row; tableClass: string; linked: boolean }) {
   const family = row.medClass === null ? null : classFamily(row.medClass);
   const { name, brands } = splitDrugName(row.drug);
   const count = (n: number) => (
@@ -112,7 +114,7 @@ function DrugRow({ row, tableClass }: { row: Row; tableClass: string }) {
     </td>
   );
   return (
-    <tr className="border-t align-baseline">
+    <tr id={rowId(row.id)} className={cn("border-t align-baseline", ROW_SCROLL_MARGIN, linked && LINKED_ROW)}>
       <td className="px-3 py-1.5">
         <span className="flex items-start gap-2">
           {row.medClass === null ? (

@@ -6,10 +6,12 @@ import Link from "@/components/nav/app-link";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { findDrug } from "@/lib/equivalents-usage";
 import { eventShortLabel } from "@/lib/events";
 import { fmtNum, humanize } from "@/lib/format";
 import {
   type AgeReference,
+  type DoseTable,
   EXPOSURE_CLASSES,
   type ExposureClass,
   exposureCurve,
@@ -73,9 +75,11 @@ import {
   type Window,
 } from "@/lib/medications";
 import type { VisitDate } from "@/lib/queries/medications";
+import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { DailyDose } from "./daily-dose";
 import { DateSlider } from "./date-slider";
+import { EquivalentIcon, equivalentText } from "./equivalent-icon";
 import { ExposureCurve } from "./exposure-curve";
 import { ExposurePanel, type Jump, type RangeLength } from "./exposure-panel";
 import { barFill, countGaps, FieldCell, FILLS, GapSummary, isUnknownMed, MissingChip, TOOLTIP_WARN } from "./gaps";
@@ -272,7 +276,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
       {families.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <ClassLegend families={families} selected={highlight.family} onSelect={setFamily} />
-          <Legend rows={data.rows} updated={updated} />
+          <Legend rows={data.rows} updated={updated} table={table} />
           {selectedFamily && highlight.gap && data.rows.every(isDimmed) && (
             <span role="status" className="ml-2.5 font-medium">
               No {selectedFamily.label.toLowerCase()} entries with missing {highlight.gap}
@@ -351,7 +355,16 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                   </span>
                 </div>
                 {g.lanes.map((l) => (
-                  <Lane key={l.key} lane={l} w={w} consent={consent} useLabels={useLabels} hrefs={hrefs} isDimmed={isDimmed} />
+                  <Lane
+                    key={l.key}
+                    lane={l}
+                    w={w}
+                    consent={consent}
+                    useLabels={useLabels}
+                    hrefs={hrefs}
+                    table={table}
+                    isDimmed={isDimmed}
+                  />
                 ))}
               </section>
             ))}
@@ -883,6 +896,7 @@ function Lane({
   consent,
   useLabels,
   hrefs,
+  table,
   isDimmed,
 }: {
   lane: LaneData;
@@ -890,6 +904,8 @@ function Lane({
   consent: string | null;
   useLabels: Record<string, string>;
   hrefs: Record<string, string>;
+  /** Table of the antipsychotics that the name links to. */
+  table: DoseTable;
   isDimmed: (r: TimelineRow) => boolean;
 }) {
   const { rows } = lane;
@@ -930,6 +946,9 @@ function Lane({
   const allDimmed = rows.every(isDimmed);
   const latest = rows[rows.length - 1];
   const name = rowName(latest);
+  /** Its row on the Dose equivalents page, if any. The bars lead to the form. */
+  const drug = findDrug(latest.med, table);
+  const strong = affectsDoseMeasures(latest.med);
   const flags = unique(rows.flatMap((r) => r.flags));
   const sub = [
     // Without a name, what it was taken for says the most.
@@ -951,12 +970,24 @@ function Lane({
           />
           <div className="min-w-0 leading-tight">
             <Link
-              href={hrefs[latest.key]}
+              href={drug ? routes.equivalents(drug.tableId, drug.id) : hrefs[latest.key]}
               prefetch={false}
-              className="block truncate rounded-sm text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-              title={rows.length > 1 ? `${name} (latest of ${rows.length} entries)` : name}
+              className="flex w-fit max-w-full items-center gap-1 rounded-sm text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              title={
+                drug
+                  ? `${name}\n${equivalentText(drug.hasValue, strong)}`
+                  : rows.length > 1
+                    ? `${name} (latest of ${rows.length} entries)`
+                    : name
+              }
             >
-              {name}
+              <span className="truncate">{name}</span>
+              {drug && (
+                <>
+                  <EquivalentIcon hasValue={drug.hasValue} strong={strong} />
+                  <span className="sr-only">, {drug.hasValue ? "dose equivalent" : "no dose equivalent"}</span>
+                </>
+              )}
             </Link>
             <div className="truncate text-[11px] text-muted-foreground" title={sub}>
               {sub}

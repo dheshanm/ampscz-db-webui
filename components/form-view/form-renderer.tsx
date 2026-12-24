@@ -20,9 +20,10 @@ import type { BranchResult } from "@/lib/branching";
 import { formatValue } from "@/lib/format";
 import { pipeText, type ResolvedRefs } from "@/lib/piping";
 import { type Scope, scopeQuery } from "@/lib/routes";
+import { scrollToId, visitKey } from "@/lib/scroll-to";
 import { cn } from "@/lib/utils";
 import { BranchBadge, missingCodesRead } from "./branch-badge";
-import { FormContext, type FormContextValue, rowId, SCROLL_MARGIN, scrollToId, useFormContext, visitKey } from "./form-context";
+import { FormContext, type FormContextValue, rowId, SCROLL_MARGIN, useFormContext } from "./form-context";
 import { FindBar, type Section, Toggle } from "./form-toolbar";
 import { PipedText } from "./piped-text";
 
@@ -161,9 +162,7 @@ export function FormRenderer({
           {nText > 0 && (
             <Toggle label={`Form text (${nText.toLocaleString("en-US")})`} checked={showText} onChange={setShowText} />
           )}
-          {summary.any && (
-            <Toggle label="Ignore branching logic" checked={ignoreBranching} onChange={setIgnoreBranching} />
-          )}
+          {summary.any && <Toggle label="Ignore branching logic" checked={ignoreBranching} onChange={setIgnoreBranching} />}
           {summary.any && !ignoreBranching && (
             <span className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
               <span>{summary.hidden} hidden by branching</span>
@@ -224,7 +223,11 @@ export function FormRenderer({
                   <dt
                     id={rowId(k)}
                     title={k}
-                    className={cn("truncate text-muted-foreground", SCROLL_MARGIN, k === linked && "font-semibold text-foreground")}
+                    className={cn(
+                      "truncate text-muted-foreground",
+                      SCROLL_MARGIN,
+                      k === linked && "font-semibold text-foreground",
+                    )}
                   >
                     {k}
                   </dt>
@@ -368,9 +371,7 @@ function TextRow({ field, branch, hidden, searching }: RowProps) {
       )}
       <FieldMeta field={field} branch={branch}>
         {missing.length > 0 && (
-          <span className="text-[11px] text-muted-foreground">
-            · condition uses a missing-data code ({missing.join(", ")})
-          </span>
+          <span className="text-[11px] text-muted-foreground">· condition uses a missing-data code ({missing.join(", ")})</span>
         )}
       </FieldMeta>
     </div>
@@ -425,7 +426,8 @@ function FieldValue({ field, data }: { field: FieldDef; data: Data }) {
     const selected = new Set(selectedCodes(data, field.name, field.type, field.choices));
     const isCheckbox = field.type === "checkbox";
     const raw = data[field.name];
-    const unknownValue = !isCheckbox && raw !== undefined && raw !== null && raw !== "" && !field.choices.some((c) => c.code === String(raw));
+    const unknownValue =
+      !isCheckbox && raw !== undefined && raw !== null && raw !== "" && !field.choices.some((c) => c.code === String(raw));
     const extras = isCheckbox ? extraCheckboxOptions(data, field.name, field.choices).filter((o) => o.checked) : [];
 
     return (
@@ -517,9 +519,7 @@ function DropdownValue({ field, data }: { field: FieldDef; data: Data }) {
       </div>
       {field.choices.length > 0 && (
         <details className="text-xs">
-          <summary className="cursor-pointer text-muted-foreground select-none">
-            Show all {field.choices.length} options
-          </summary>
+          <summary className="cursor-pointer text-muted-foreground select-none">Show all {field.choices.length} options</summary>
           <ul className="mt-1 flex max-h-64 flex-col gap-0.5 overflow-y-auto rounded-md border p-1">
             {field.choices.map((c) => (
               <ChoiceItem key={c.code} code={c.code} label={c.label} selected={c.code === code} square={false} />
@@ -604,7 +604,11 @@ function MatrixBlock({
             const sel = new Set(selectedCodes(data, f.name, f.type, f.choices));
             const raw = data[f.name];
             const unknown =
-              f.type !== "checkbox" && raw !== undefined && raw !== null && raw !== "" && !f.choices.some((c) => c.code === String(raw));
+              f.type !== "checkbox" &&
+              raw !== undefined &&
+              raw !== null &&
+              raw !== "" &&
+              !f.choices.some((c) => c.code === String(raw));
             const extras = f.type === "checkbox" ? extraCheckboxOptions(data, f.name, f.choices).filter((o) => o.checked) : [];
             const branch = branchOf(f);
             const hiddenWithData = branch?.show === false && fieldHasValue(f, data);
@@ -642,8 +646,7 @@ function MatrixBlock({
                   )}
                 </td>
                 {block.choices.map((c) => {
-                  const on =
-                    f.type === "checkbox" ? isChecked(data[checkboxKey(f.name, c.code)]) : sel.has(c.code);
+                  const on = f.type === "checkbox" ? isChecked(data[checkboxKey(f.name, c.code)]) : sel.has(c.code);
                   return (
                     <td key={c.code} className="text-center">
                       <span

@@ -73,7 +73,10 @@ describe("resolveRefs", () => {
     const data = { symptoms___1: 1, symptoms___2: "1" };
     expect(pipe("[symptoms]", data)).toBe("Low mood, Anxiety");
     expect(pipe("[symptoms(1)] [symptoms(2)]", { symptoms___1: 1, symptoms___2: 0 })).toBe("Checked Unchecked");
-    expect(resolve("[symptoms]", { symptoms___1: 0, symptoms____9: 1 })["[symptoms]"]).toMatchObject({ text: "-9", state: "missing" });
+    expect(resolve("[symptoms]", { symptoms___1: 0, symptoms____9: 1 })["[symptoms]"]).toMatchObject({
+      text: "-9",
+      state: "missing",
+    });
   });
 
   it("tells blank, missing-data code and unknown variable apart", () => {
@@ -126,6 +129,15 @@ describe("links to a variable", () => {
     expect(routes.form("S1", "e_arm_1", "f", { site: "YA" }, "dose")).toBe("/subjects/S1/e_arm_1/f?site=YA&field=dose");
     expect(pickField({ field: ["dose", "x"] })).toBe("dose");
     expect(pickField({ field: "" })).toBeUndefined();
+  });
+
+  it("encodes the key of a drug", () => {
+    const [path, query] = routes.equivalents("ad_fluoxetine_hayasaka", "amitriptyline+ chlordiazepoxide").split("?");
+    expect(path).toBe("/equivalents");
+    expect(Object.fromEntries(new URLSearchParams(query))).toEqual({
+      table: "ad_fluoxetine_hayasaka",
+      row: "amitriptyline+ chlordiazepoxide",
+    });
   });
 
   it("accepts exported checkbox columns", () => {

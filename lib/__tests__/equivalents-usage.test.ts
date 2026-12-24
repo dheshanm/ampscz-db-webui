@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type DrugEntry, splitDrugName, subjectDoses, tableUsage, type UsageRow } from "../equivalents-usage";
+import { type DrugEntry, findDrug, splitDrugName, subjectDoses, tableUsage, type UsageRow } from "../equivalents-usage";
 import {
   AD_TABLE,
   AP_CPZ_TABLE,
@@ -87,6 +87,61 @@ describe("tableUsage", () => {
       row("A", 276, "diazepam/Valium", "BENZODIAZEPINE"),
     ]);
     expect(u.byStatus).toMatchObject({ outlier: 1, verified: 1, defect: 0 });
+  });
+});
+
+describe("findDrug", () => {
+  const find = (medId: number, medName: string, medClass: string, table: "standard" | "leucht" = "standard") => {
+    const found = findDrug({ medId, medName, medClass }, table);
+    return found && [found.tableId, found.id];
+  };
+
+  it("finds antipsychotics in the selected table", () => {
+    expect(find(235, "quetiapine/Seroquel", "ANTIPSYCHOTIC")).toEqual([AP_CPZ_TABLE.id, "235"]);
+    expect(find(235, "quetiapine/Seroquel", "ANTIPSYCHOTIC", "leucht")).toEqual([AP_LEUCHT_TABLE.id, "235"]);
+    // Only the Leucht table lists it; the other shows it as unlisted, by the same med_id.
+    expect(find(75, "prochlorperazine/Compazine", "ANTIPSYCHOTIC")).toEqual([AP_CPZ_TABLE.id, "75"]);
+    expect(find(75, "prochlorperazine/Compazine", "ANTIPSYCHOTIC", "leucht")).toEqual([AP_LEUCHT_TABLE.id, "75"]);
+  });
+
+  it("finds the others by name, whichever antipsychotic table is selected", () => {
+    for (const table of ["standard", "leucht"] as const) {
+      expect(find(428, "bupropion/Wellbutrin SR/Wellbutrin XL", "ANTIDEPRESSANT", table)).toEqual([AD_TABLE.id, "bupropion"]);
+      expect(find(40, "lorazepam/Ativan", "BENZODIAZEPINE", table)).toEqual([BZD_TABLE.id, "lorazepam"]);
+    }
+  });
+
+  it("finds excluded drugs of another class", () => {
+    expect(find(411, "buspirone/Buspar", "NONBENZO ANXIOLYTIC")).toEqual([BZD_TABLE.id, "buspirone"]);
+  });
+
+  it("tells whether the drug has a value", () => {
+    const hasValue = (medId: number, medName: string, medClass: string, table: "standard" | "leucht" = "standard") =>
+      findDrug({ medId, medName, medClass }, table)?.hasValue;
+    expect(hasValue(1, "sertraline/Zoloft", "ANTIDEPRESSANT")).toBe(true);
+    expect(hasValue(1, "vortioxetine/Brintellix", "ANTIDEPRESSANT")).toBe(false);
+    expect(hasValue(411, "buspirone/Buspar", "NONBENZO ANXIOLYTIC")).toBe(false);
+    expect(hasValue(75, "prochlorperazine/Compazine", "ANTIPSYCHOTIC")).toBe(false);
+    expect(hasValue(75, "prochlorperazine/Compazine", "ANTIPSYCHOTIC", "leucht")).toBe(true);
+  });
+
+  it("agrees with the dose conversion on which drugs have a value", () => {
+    const CLASSES = { ANTIPSYCHOTIC: "ap", BENZODIAZEPINE: "bzd", ANTIDEPRESSANT: "ad" } as const;
+    for (const t of EQUIVALENCE_TABLES) {
+      const cls = CLASSES[t.medClass as keyof typeof CLASSES];
+      for (const e of [...t.entries, ...t.pending, ...t.excluded]) {
+        const med = { medId: t.keyedBy === "med_id" ? Number(e.key) : 0, medName: e.drug, medClass: t.medClass } as MedRow;
+        for (const table of ["standard", "leucht"] as const) {
+          expect(findDrug(med, table)?.hasValue, `${e.drug}, ${table}`).toBe(doseFactor(med, cls, table) !== null);
+        }
+      }
+    }
+  });
+
+  it("has nothing for drugs on none of the tables", () => {
+    expect(find(1, "lithium/Lithobid", "MOOD STABILIZER")).toBeNull();
+    expect(find(732, "Puberty blockers", "UNCATEGORIZED")).toBeNull();
+    expect(find(777, "Medication unknown", "SPECIAL CODE")).toBeNull();
   });
 });
 

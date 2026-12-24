@@ -2,19 +2,26 @@ import { ChevronRight, Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { findDrug } from "@/lib/equivalents-usage";
+import type { DoseTable } from "@/lib/medication-exposure";
 import { affectsDoseMeasures, fieldStates, type TimelineRow } from "@/lib/medications";
 import { cn } from "@/lib/utils";
+import { EquivalentIcon } from "./equivalent-icon";
 import { barFill, type Fill, FILLS, MissingChip } from "./gaps";
 import { NO_DATA_SHADE } from "./last-updated";
 
 const BAR = "h-2.5 w-6 rounded-sm";
 
 /** Explains the bars and the "?" / "n/a" marks, but only the ones in use. */
-export function Legend({ rows, updated }: { rows: TimelineRow[]; updated: string | null }) {
+export function Legend({ rows, updated, table }: { rows: TimelineRow[]; updated: string | null; table: DoseTable }) {
   const placed = rows.filter((r) => r.kind !== "undated");
   const fills = new Set(placed.map(barFill));
   const fields = rows.map((r) => ({ f: fieldStates(r.med), strong: affectsDoseMeasures(r.med) }));
   const missing = fields.filter(({ f }) => [f.dose, f.frequency, f.compliance].includes("missing"));
+  const drugs = placed.flatMap((r) => {
+    const drug = findDrug(r.med, table);
+    return drug ? [{ hasValue: drug.hasValue, strong: affectsDoseMeasures(r.med) }] : [];
+  });
   const bar = (fill: Fill) => <span className={BAR} style={FILLS[fill]("var(--viz-other)")} />;
 
   const items: [key: string, shown: boolean, mark: ReactNode, text: ReactNode][] = [
@@ -49,6 +56,24 @@ export function Legend({ rows, updated }: { rows: TimelineRow[]; updated: string
         n/a
       </span>,
       "Not asked for intermittent use",
+    ],
+    [
+      "equivalent",
+      drugs.some((d) => d.hasValue),
+      <EquivalentIcon key="" hasValue strong />,
+      "The name of the drug opens its dose equivalent",
+    ],
+    [
+      "noEquivalentStrong",
+      drugs.some((d) => !d.hasValue && d.strong),
+      <EquivalentIcon key="" hasValue={false} strong />,
+      "No dose equivalent, which makes dose measures NA",
+    ],
+    [
+      "noEquivalentWeak",
+      drugs.some((d) => !d.hasValue && !d.strong),
+      <EquivalentIcon key="" hasValue={false} strong={false} />,
+      "No dose equivalent, but not part of the dose measures",
     ],
   ];
   const shown = items.filter(([, used]) => used);

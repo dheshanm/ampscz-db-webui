@@ -38,8 +38,9 @@ export const routes = {
   form: (id: string, event: string, form: string, scope: Scope = {}, field?: string | null) =>
     `/subjects/${id}/${event}/${form}${scopeQuery(scope, field)}`,
   medications: (id: string, scope: Scope = {}) => `/subjects/${id}/medications${scopeQuery(scope)}`,
-  longitudinal: (id: string, form: string, scope: Scope = {}) =>
-    `/subjects/${id}/longitudinal/${form}${scopeQuery(scope)}`,
+  longitudinal: (id: string, form: string, scope: Scope = {}) => `/subjects/${id}/longitudinal/${form}${scopeQuery(scope)}`,
+  /** `row` is the key of a drug in the table: the page scrolls to it. (`drug` lists its subjects.) */
+  equivalents: (table: string, row: string) => `/equivalents?${new URLSearchParams({ table, row })}`,
   explore: (params: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v) p.set(k, v);

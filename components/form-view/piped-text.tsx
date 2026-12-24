@@ -6,8 +6,9 @@ import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventLabel } from "@/lib/events";
 import { humanize } from "@/lib/format";
 import { BLANK, refKey, type ResolvedRef, splitRefs } from "@/lib/piping";
+import { scrollToId } from "@/lib/scroll-to";
 import { cn } from "@/lib/utils";
-import { rowId, scrollToId, useFormContext } from "./form-context";
+import { rowId, useFormContext } from "./form-context";
 
 /** Dictionary text with its `[variable]` references replaced by the recorded values, as in REDCap. */
 export function PipedText({ text }: { text: string }) {

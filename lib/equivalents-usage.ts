@@ -7,7 +7,15 @@
  */
 import { doseKey } from "./medication-lanes";
 import { cleanNumber, type DoseFields, effectiveDailyDose } from "./medications";
-import { drugNameKey, type EquivalenceStatus, type EquivalenceTable } from "./medication-equivalents";
+import {
+  AP_CPZ_TABLE,
+  AP_LEUCHT_TABLE,
+  drugNameKey,
+  EQUIVALENCE_TABLES,
+  type EquivalenceStatus,
+  type EquivalenceTable,
+} from "./medication-equivalents";
+import type { DoseTable } from "./medication-exposure";
 
 /** One subject's records of one medication. */
 export interface UsageRow {
@@ -90,6 +98,24 @@ export function drugMatcher(t: EquivalenceTable): (r: Medication) => Match | nul
     if (!inClass) return null;
     return pending.has(key) ? { id: key, kind: "pending" } : { id: String(r.medId), kind: "unlisted" };
   };
+}
+
+const MATCHERS = EQUIVALENCE_TABLES.map((table) => ({ table, match: drugMatcher(table) }));
+
+/**
+ * The row of the Dose equivalents page that a medication belongs to, with or without a value.
+ * null: it is on none of the tables. `hasValue`: its doses can be converted. `doseTable`: which of the two antipsychotic tables to use.
+ */
+export function findDrug(med: Medication, doseTable: DoseTable): { tableId: string; id: string; hasValue: boolean } | null {
+  const notUsed = doseTable === "leucht" ? AP_CPZ_TABLE : AP_LEUCHT_TABLE;
+  const tables = MATCHERS.filter((m) => m.table !== notUsed);
+  const ownClass = tables.filter((m) => m.table.medClass === med.medClass);
+  // The others list some drugs of another class as excluded, such as buspirone.
+  for (const { table, match } of [...ownClass, ...tables]) {
+    const found = match(med);
+    if (found) return { tableId: table.id, id: found.id, hasValue: found.kind === "value" };
+  }
+  return null;
 }
 
 class Tally {

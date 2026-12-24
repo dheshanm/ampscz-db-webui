@@ -21,6 +21,8 @@ import {
   tableDisplay,
 } from "@/lib/medication-equivalents";
 import { cn } from "@/lib/utils";
+import { useArrival } from "./linked-row";
+import { LINKED_ROW, ROW_SCROLL_MARGIN, rowId } from "./row-id";
 import { useTableParams } from "./use-table-params";
 
 /** Up to `digits` significant digits, without trailing zeros. */
@@ -64,13 +66,18 @@ function parseSort(raw: string | null): Sort {
 /** Whether any drug of the table has values from other sources to compare with. */
 const isCompared = (t: EquivalenceTable) => t.entries.some((e) => e.alternatives?.length);
 
-/** `usage`: by key of the entry. */
-export function ValuesTable({ tableId, usage }: { tableId: string; usage: Record<string, Usage> }) {
+/** `usage`: by key of the entry. `linked`: key of the drug that the URL points to. */
+export function ValuesTable({ tableId, usage, linked }: { tableId: string; usage: Record<string, Usage>; linked?: string }) {
   const table = EQUIVALENCE_TABLES.find((t) => t.id === tableId)!;
   const { reference, usedBy } = tableDisplay(table);
   const compared = isCompared(table);
   const { sp, set } = useTableParams();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+
+  useArrival(tableId, linked, (id) => {
+    setOpen((prev) => new Set(prev).add(id));
+    return true;
+  });
 
   const statuses = parseStatuses(sp.get("status"));
   const takenOnly = sp.get("taken") === "1";
@@ -215,7 +222,14 @@ export function ValuesTable({ tableId, usage }: { tableId: string; usage: Record
           </thead>
           <tbody>
             {rows.map((r) => (
-              <DrugRows key={r.id} row={r} table={table} open={open.has(r.id)} onToggle={() => toggle(r.id)} />
+              <DrugRows
+                key={r.id}
+                row={r}
+                table={table}
+                linked={r.id === linked}
+                open={open.has(r.id)}
+                onToggle={() => toggle(r.id)}
+              />
             ))}
             {rows.length === 0 && (
               <tr className="border-t">
@@ -231,7 +245,19 @@ export function ValuesTable({ tableId, usage }: { tableId: string; usage: Record
   );
 }
 
-function DrugRows({ row, table, open, onToggle }: { row: Row; table: EquivalenceTable; open: boolean; onToggle: () => void }) {
+function DrugRows({
+  row,
+  table,
+  linked,
+  open,
+  onToggle,
+}: {
+  row: Row;
+  table: EquivalenceTable;
+  linked: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const { entry, usage } = row;
   const compared = isCompared(table);
   const { reference } = tableDisplay(table);
@@ -239,7 +265,16 @@ function DrugRows({ row, table, open, onToggle }: { row: Row; table: Equivalence
   const perMg = fmt(factorPerMg(table, entry.value), 3);
   return (
     <Fragment>
-      <tr className={cn("cursor-pointer border-t hover:bg-muted/40", open && "bg-muted/40")} onClick={onToggle}>
+      <tr
+        id={rowId(row.id)}
+        className={cn(
+          "cursor-pointer border-t hover:bg-muted/40",
+          ROW_SCROLL_MARGIN,
+          open && "bg-muted/40",
+          linked && LINKED_ROW,
+        )}
+        onClick={onToggle}
+      >
         <td className="px-3 py-1.5">
           {/* The row takes the click as well; this is what the keyboard and screen readers use. */}
           <button
