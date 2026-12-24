@@ -107,6 +107,67 @@ export const EQUIVALENCE_TABLES: readonly EquivalenceTable[] = [AP_CPZ_TABLE, AP
 
 export const SOURCES = (sourcesJson as { sources: Record<string, EquivalenceSource> }).sources;
 
+/** What the web UI adds to a table. Not in the JSON files, which are shared with ampscz-formsdb. */
+interface TableDisplay {
+  /** Tab name: what the table covers, and which table it is. */
+  group: string;
+  name: string;
+  /** Members of the class in running text, e.g. "471 subjects have an antipsychotic entry". */
+  noun: string;
+  /** The drug the doses are converted to. */
+  reference: string;
+  /** mg of the reference drug a value stands for. null: the value is already the factor per mg. */
+  referenceDose: number | null;
+  /** The measures computed with the table. null: none. */
+  usedBy: string | null;
+}
+
+const DISPLAY: Record<string, TableDisplay> = {
+  ap_cpz_standard: {
+    group: "Antipsychotics",
+    name: "Standard",
+    noun: "an antipsychotic",
+    reference: "haloperidol",
+    referenceDose: 50,
+    usedBy: "ap_hal_eq_mg_*",
+  },
+  ap_hal_leucht: {
+    group: "Antipsychotics",
+    name: "Leucht",
+    noun: "an antipsychotic",
+    reference: "haloperidol",
+    referenceDose: null,
+    usedBy: "ap_hal_eq_mg_*_leucht",
+  },
+  bzd_diazepam_ashton: {
+    group: "Benzodiazepines",
+    name: "Ashton",
+    noun: "a benzodiazepine",
+    reference: "diazepam",
+    referenceDose: 5,
+    usedBy: "bzd_eq_mg_*",
+  },
+  ad_fluoxetine_hayasaka: {
+    group: "Antidepressants",
+    name: "Hayasaka",
+    noun: "an antidepressant",
+    reference: "fluoxetine",
+    referenceDose: 40,
+    usedBy: null,
+  },
+};
+
+export const tableDisplay = (t: EquivalenceTable): TableDisplay => DISPLAY[t.id];
+
+/** mg of the reference drug that 1 mg of the drug equals: the factor `doseFactor` applies. */
+export function factorPerMg(t: EquivalenceTable, value: number): number {
+  const { referenceDose } = tableDisplay(t);
+  return referenceDose === null ? value : referenceDose / value;
+}
+
+/** Key of a medication in the tables keyed by drug name: the first word of its generic name. */
+export const drugNameKey = (medName: string) => medName.split("/")[0].toLowerCase().split(" ")[0];
+
 export const getSource = (id: string): EquivalenceSource | undefined => SOURCES[id];
 
 /** key -> value, for the hot lookup in `doseFactor`. */

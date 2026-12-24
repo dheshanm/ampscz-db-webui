@@ -25,7 +25,7 @@ export function Citation({ id, className }: { id: string; className?: string }) 
         {source.method}
       </p>
       {source.caveat && (
-        <p className="text-amber-700 dark:text-amber-400">
+        <p className="text-foreground/90">
           <span className="font-medium">Caveat: </span>
           {source.caveat}
         </p>

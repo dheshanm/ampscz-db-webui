@@ -3,6 +3,7 @@ import { SkeletonSwitch } from "@/components/explore/skeleton-switch";
 import { SubjectId } from "@/components/subject/subject-id";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EQUIVALENCE_TABLES } from "@/lib/medication-equivalents";
 import { SUBJECT_VIEWS } from "@/lib/subject-views";
 import { cn } from "@/lib/utils";
 
@@ -72,7 +73,15 @@ function SubjectHeaderSkeleton({ activeView, children }: { activeView: string; c
 export function MedicationsSkeleton() {
   const cols = { gridTemplateColumns: "24rem minmax(0,1fr)" };
   // [left, width] in % of the track
-  const bars = [[4, 38], [22, 61], [0, 27], [35, 24], [48, 52], [10, 70], [58, 20]];
+  const bars = [
+    [4, 38],
+    [22, 61],
+    [0, 27],
+    [35, 24],
+    [48, 52],
+    [10, 70],
+    [58, 20],
+  ];
   return (
     <Loading>
       <SubjectHeaderSkeleton activeView="medications" />
@@ -307,6 +316,25 @@ export function FormsSkeleton() {
   return (
     <Loading>
       <Rows columns={["Form", "Variables", "Records", "Subjects"]} rows={18} />
+    </Loading>
+  );
+}
+
+export function EquivalentsSkeleton() {
+  return (
+    <Loading className="space-y-4">
+      <div className="flex gap-6 border-b px-3 py-2">
+        {EQUIVALENCE_TABLES.map((t) => (
+          <Skeleton key={t.id} className="h-5 w-36" />
+        ))}
+      </div>
+      <TitleSkeleton />
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-96 max-w-full" />
+        <Skeleton className="h-4 w-md max-w-full" />
+      </div>
+      <Controls widths={["w-44", "w-96", "w-32", "w-36"]} />
+      <Rows columns={["Drug", "Subjects", "Entries", "In use", "1 mg equals", "Status", "Source", "Other sources"]} rows={18} />
     </Loading>
   );
 }

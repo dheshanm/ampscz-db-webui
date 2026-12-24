@@ -3,9 +3,8 @@ import { cn } from "@/lib/utils";
 import type { EquivalenceStatus } from "@/lib/medication-equivalents";
 
 /**
- * What each status means, in the reviewer's terms. The colour is the only colour on the page and it
- * carries one meaning: how much a value needs a human decision. Nothing is coloured for decoration,
- * and the legend below spells each one out rather than leaving the reader to infer it.
+ * What each status means, in the reviewer's terms. The colour of a status pill carries one meaning:
+ * how much a value needs a human decision. The dots are the medication classes, see ClassSwatch.
  */
 export const STATUS_META: Record<EquivalenceStatus, { label: string; blurb: string; className: string }> = {
   defect: {
@@ -39,20 +38,12 @@ export const STATUS_META: Record<EquivalenceStatus, { label: string; blurb: stri
 export const STATUS_ORDER: EquivalenceStatus[] = ["defect", "disputed", "unsourced", "outlier", "verified"];
 
 /**
- * `?status=defect,disputed` -> the statuses to show. Anything unrecognised falls back to all of them,
- * so a hand-edited or truncated link degrades to the full table rather than an empty one.
- *
- * This lives here rather than beside the filter component because the page is a server component and
- * must parse the URL itself; anything exported from a "use client" module is a client reference and
- * cannot be called on the server.
+ * `?status=defect,disputed` -> the statuses to show. Empty means all of them, which is also what
+ * anything unrecognised gives, so a truncated link degrades to the full table.
  */
 export function parseStatuses(raw: string | null | undefined): EquivalenceStatus[] {
-  if (!raw) return [...STATUS_ORDER];
-  const wanted = raw
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s): s is EquivalenceStatus => (STATUS_ORDER as string[]).includes(s));
-  return wanted.length > 0 ? wanted : [...STATUS_ORDER];
+  const wanted = (raw ?? "").split(",").map((s) => s.trim());
+  return STATUS_ORDER.filter((s) => wanted.includes(s));
 }
 
 export function StatusBadge({ status, className }: { status: EquivalenceStatus; className?: string }) {
@@ -65,18 +56,15 @@ export function StatusBadge({ status, className }: { status: EquivalenceStatus; 
 }
 
 /** Spells out the badges, so no colour on the page is left unexplained. */
-export function StatusLegend({ counts }: { counts: Record<EquivalenceStatus, number> }) {
+export function StatusLegend() {
   return (
-    <dl className="grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
+    <dl className="grid gap-y-1.5 text-xs">
       {STATUS_ORDER.map((status) => (
         <div key={status} className="flex items-start gap-2">
-          <dt className="shrink-0">
+          <dt className="w-20 shrink-0">
             <StatusBadge status={status} />
           </dt>
-          <dd className="text-muted-foreground">
-            {STATUS_META[status].blurb}
-            <span className="ml-1 whitespace-nowrap text-foreground/70">({counts[status]})</span>
-          </dd>
+          <dd className="pt-0.5 text-muted-foreground">{STATUS_META[status].blurb}</dd>
         </div>
       ))}
     </dl>

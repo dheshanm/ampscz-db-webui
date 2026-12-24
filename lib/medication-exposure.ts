@@ -11,7 +11,7 @@
  *   - every NA carries the records that caused it, and `documented` gives the
  *     part of an exposure that rests on known days only.
  */
-import { AP_EQUIVALENT_DOSE, AP_LEUCHT_FACTOR, BZD_EQUIVALENT_DOSE } from "./medication-equivalents";
+import { AP_EQUIVALENT_DOSE, AP_LEUCHT_FACTOR, BZD_EQUIVALENT_DOSE, drugNameKey } from "./medication-equivalents";
 import { cleanMedDate, cleanNumber, effectiveDailyDose, fromUtcMs, type MedRow, toUtcMs, type Window } from "./medications";
 
 const DAY_MS = 86_400_000;
@@ -266,7 +266,7 @@ export function recordState(med: MedRow, date: string, opts: ExposureOptions): R
 /** mg of the drug -> equivalent mg (haloperidol for AP, diazepam for BZD). null = not in the table. */
 export function doseFactor(med: MedRow, cls: ExposureClass, table: DoseTable): number | null {
   if (cls === "bzd") {
-    const name = med.medName.split("/")[0].toLowerCase().split(" ")[0];
+    const name = drugNameKey(med.medName);
     const eq = Object.hasOwn(BZD_EQUIVALENT_DOSE, name) ? BZD_EQUIVALENT_DOSE[name] : null;
     return eq === null ? null : 5 / eq;
   }
