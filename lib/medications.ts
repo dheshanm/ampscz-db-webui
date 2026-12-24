@@ -117,7 +117,10 @@ export interface Highlight {
 }
 
 export const matchesHighlight = (r: TimelineRow, { gap, family }: Highlight) =>
-  (gap === null || rowGaps(r).includes(gap)) && (family === null || r.family.key === family);
+  // A "no meds" answer has no class, and no dose that could be missing.
+  isNoMeds(r)
+    ? gap === null && family === null
+    : (gap === null || rowGaps(r).includes(gap)) && (family === null || r.family.key === family);
 
 /* ------------------------------------------------------------------ dates */
 
@@ -285,7 +288,9 @@ const FAMILIES: Record<string, ClassFamily> = {
   antipsychotic: { key: "antipsychotic", label: "Antipsychotic", color: "var(--viz-1)" },
   antidepressant: { key: "antidepressant", label: "Antidepressant", color: "var(--viz-2)" },
   moodStabilizer: { key: "moodStabilizer", label: "Mood stabilizer", color: "var(--viz-3)" },
-  anxiolytic: { key: "anxiolytic", label: "Benzodiazepine / anxiolytic", color: "var(--viz-4)" },
+  benzodiazepine: { key: "benzodiazepine", label: "Benzodiazepine", color: "var(--viz-4)" },
+  /** Gabapentin, buspirone…: related, but not part of the benzodiazepine exposure. */
+  nonbenzoAnxiolytic: { key: "nonbenzoAnxiolytic", label: "Non-benzo anxiolytic", color: "var(--viz-4b)" },
   stimulant: { key: "stimulant", label: "Stimulant", color: "var(--viz-5)" },
   miscPsychotropic: { key: "miscPsychotropic", label: "Misc. psychotropic", color: "var(--viz-6)" },
   supplement: { key: "supplement", label: "Vitamin / supplement", color: "var(--viz-7)" },
@@ -301,8 +306,8 @@ const CLASS_TO_FAMILY: Record<string, string> = {
   ANTIPSYCHOTIC: "antipsychotic",
   ANTIDEPRESSANT: "antidepressant",
   "MOOD STABILIZER": "moodStabilizer",
-  BENZODIAZEPINE: "anxiolytic",
-  "NONBENZO ANXIOLYTIC": "anxiolytic",
+  BENZODIAZEPINE: "benzodiazepine",
+  "NONBENZO ANXIOLYTIC": "nonbenzoAnxiolytic",
   STIMULANT: "stimulant",
   "MISC. PSYCHOTROPIC": "miscPsychotropic",
   "VITAMIN/SUPPLEMENT": "supplement",
@@ -335,7 +340,8 @@ export interface TimelineRow {
 
 export interface SubjectMedications {
   rows: TimelineRow[];
-  noMeds: MedRow[];
+  /** "No meds" answers (code 999), with the period they are about. */
+  noMeds: TimelineRow[];
 }
 
 /**
@@ -344,56 +350,111 @@ export interface SubjectMedications {
  * `today` is passed in so this stays pure.
  */
 export function toTimelineRows(meds: MedRow[], consent: string | null, today: string): SubjectMedications {
-  const rows: TimelineRow[] = [];
-  const noMeds: MedRow[] = [];
+  const all = meds.map((med) => toRow(med, consent, today));
+  return {
+    rows: all.filter((r) => !isNoMeds(r)).sort(compareByTimeline),
+    noMeds: all.filter(isNoMeds).sort(compareByStart),
+  };
+}
 
-  for (const med of meds) {
-    if (med.medClass === "NO_MEDS") {
-      noMeds.push(med);
-      continue;
-    }
-    const start = cleanMedDate(med.start);
-    const end = cleanMedDate(med.end);
-    const s = start.date;
-    const e = end.date;
-    const ongoing = med.stopped === false;
+/** Entries of the current forms, then past ones, each by start date. */
+export const compareByTimeline = (a: TimelineRow, b: TimelineRow) =>
+  (a.group === b.group ? 0 : a.group === "current" ? -1 : 1) || compareByStart(a, b);
 
-    const flags: string[] = [];
-    if (s && e && e < s) flags.push("End date is before start date");
-    if (e && e > today) flags.push("End date is in the future");
+function toRow(med: MedRow, consent: string | null, today: string): TimelineRow {
+  const start = cleanMedDate(med.start);
+  const end = cleanMedDate(med.end);
+  const s = start.date;
+  const e = end.date;
+  const ongoing = med.stopped === false;
 
-    let kind: RowKind;
-    if (!s && !e) kind = "undated";
-    else if (ongoing && e) kind = "ongoing";
-    else if (!s) kind = "openStart";
-    else if (!e) kind = "openEnd";
-    else kind = "range";
+  const flags: string[] = [];
+  if (s && e && e < s) flags.push("End date is before start date");
+  if (e && e > today) flags.push("End date is in the future");
 
-    rows.push({
-      key: medKey(med),
-      med,
-      group: isPast(med) ? "past" : "current",
-      family: classFamily(med.medClass),
-      start,
-      end,
-      kind,
-      ongoing,
-      startUnknown: !s,
-      endUnknown: !e,
-      flags,
-      startDay: s && consent ? studyDay(s, consent) : null,
-      endDay: e && consent ? studyDay(e, consent) : null,
-    });
-  }
+  let kind: RowKind;
+  if (!s && !e) kind = "undated";
+  else if (ongoing && e) kind = "ongoing";
+  else if (!s) kind = "openStart";
+  else if (!e) kind = "openEnd";
+  else kind = "range";
 
-  rows.sort((a, b) => (a.group === b.group ? 0 : a.group === "current" ? -1 : 1) || compareByStart(a, b));
-  return { rows, noMeds };
+  return {
+    key: medKey(med),
+    med,
+    group: isPast(med) ? "past" : "current",
+    family: classFamily(med.medClass),
+    start,
+    end,
+    kind,
+    ongoing,
+    startUnknown: !s,
+    endUnknown: !e,
+    flags,
+    startDay: s && consent ? studyDay(s, consent) : null,
+    endDay: e && consent ? studyDay(e, consent) : null,
+  };
 }
 
 /** By start date (or end date without one), then by name. */
 export function compareByStart(a: TimelineRow, b: TimelineRow): number {
   const date = (r: TimelineRow) => r.start.date ?? r.end.date ?? "9999";
   return date(a).localeCompare(date(b)) || a.med.medName.localeCompare(b.med.medName);
+}
+
+/* ------------------------------------------------------------------ no meds */
+
+export const isNoMeds = (r: TimelineRow) => r.med.medClass === "NO_MEDS";
+
+/** A "no meds" answer: several forms, or several entries of one, can give the same. */
+export interface NoMedsPeriod {
+  key: string;
+  /** Entries with this period, at least one. */
+  rows: TimelineRow[];
+}
+
+/** One per period, in start order. Undated answers are one "period", the last. */
+export function noMedsPeriods(noMeds: TimelineRow[]): NoMedsPeriod[] {
+  const periods = new Map<string, NoMedsPeriod>();
+  for (const r of noMeds) {
+    const key = r.kind === "undated" ? "undated" : `${r.kind} ${r.start.date} ${r.end.date}`;
+    const period = periods.get(key);
+    if (period) period.rows.push(r);
+    else periods.set(key, { key, rows: [r] });
+  }
+  return [...periods.values()];
+}
+
+/** "until 2023-01-31", "2023-01-31 – 2024-02-01", "since 2024-02-01, as of 2024-08-01" */
+export function periodText({ kind, start: { date: s }, end: { date: e } }: TimelineRow): string {
+  switch (kind) {
+    case "undated":
+      return "undated";
+    case "ongoing":
+      return s ? `since ${s}, as of ${e}` : `as of ${e}`;
+    case "openStart":
+      return `until ${e}`;
+    case "openEnd":
+      return `from ${s}, end unknown`;
+    case "range":
+      return s === e ? `on ${s}` : `${s} – ${e}`;
+  }
+}
+
+/** Days on which an entry is known to apply: only one when its start or end is unknown. null = none, or contradictory dates. */
+function knownPeriod(r: TimelineRow): Window | null {
+  const start = r.start.date ?? r.end.date;
+  const end = r.end.date ?? r.start.date;
+  return start && end && start <= end ? { start, end } : null;
+}
+
+/** Medications known to be taken on a day of the period: they contradict its "no meds" answer. */
+export function takenDuring(period: TimelineRow, rows: TimelineRow[]): TimelineRow[] {
+  const p = knownPeriod(period);
+  return rows.filter((r) => {
+    const taken = knownPeriod(r);
+    return p && taken && taken.start <= p.end && taken.end >= p.start;
+  });
 }
 
 /* ------------------------------------------------------------------ axis */

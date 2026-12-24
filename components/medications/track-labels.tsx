@@ -1,5 +1,9 @@
 import { cn } from "@/lib/utils";
 
+/** Height of a lane, and of each further line in it (another dose, or overlapping records), in rem. */
+export const LANE_REM = 2.5;
+export const LINE_REM = 1.75;
+
 /**
  * Text in a track. Its box is above the date line and hides whatever passes
  * behind it: a line through a date makes it unreadable.

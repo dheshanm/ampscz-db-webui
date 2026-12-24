@@ -52,7 +52,7 @@ async function MedicationsContent({ params, searchParams }: Pick<Props, "params"
   // screening form, current treatment a floating form, on the subject's arm.
   const arm = subject?.cohort === "HC" ? 2 : 1;
   const hrefs = Object.fromEntries(
-    [...data.rows.map((r) => r.med), ...data.noMeds].map((med) => {
+    [...data.rows, ...data.noMeds].map(({ med }) => {
       const event = `${med.sourceForm.startsWith("past") ? "screening" : "floating_forms"}_arm_${arm}`;
       return [medKey(med), routes.form(subjectId, event, med.sourceForm, scope, medNameVariable(med))];
     }),

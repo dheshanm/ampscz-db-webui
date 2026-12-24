@@ -36,6 +36,7 @@ import {
   type ClassFamily,
   classFamily,
   type CleanDate,
+  compareByTimeline,
   effectiveDailyDose,
   FAMILY_ORDER,
   type FieldState,
@@ -46,11 +47,12 @@ import {
   groupVisitsByDate,
   type Highlight,
   isIntermittent,
+  isNoMeds,
   type LastUpdates,
   matchesHighlight,
-  medKey,
   type MedSortKey,
   medStatus,
+  noMedsPeriods,
   outsideWindow,
   placeChip,
   placeChips,
@@ -75,7 +77,8 @@ import { ExposureCurve } from "./exposure-curve";
 import { ExposurePanel, type Jump, type RangeLength } from "./exposure-panel";
 import { barFill, countGaps, FieldCell, type Fill, FILLS, GapSummary, isUnknownMed, MissingChip, TOOLTIP_WARN } from "./gaps";
 import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
-import { TRACK_LABEL, TRACK_LABEL_TEXT, TrackLabels } from "./track-labels";
+import { NoMedsList, NoMedsRow } from "./no-meds-row";
+import { LANE_REM, LINE_REM, TRACK_LABEL, TRACK_LABEL_TEXT, TrackLabels } from "./track-labels";
 import { ViewRange } from "./view-range";
 
 /**
@@ -104,9 +107,6 @@ const DAY_CHIP_PX = 66;
 /** Added to a chip by the arrow for a date outside the window. */
 const ARROW_PX = 14;
 const TICK_PX = 20;
-/** Height of a lane, and of each further line in it (another dose, or overlapping records), in rem. */
-const LANE_REM = 2.5;
-const LINE_REM = 1.75;
 
 const visitLabel = (g: VisitGroup) => g.events.map(eventShortLabel).join(" · ");
 
@@ -160,6 +160,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const [table, setTable] = useState<DoseTable>("standard");
   const [gap, setGap] = useState<Gap | null>(null);
   const [family, setFamily] = useState<string | null>(null);
+  const [noMedsInTable, setNoMedsInTable] = useState(false);
   const placed = data.rows.filter((r) => r.kind !== "undated");
   const undated = data.rows.filter((r) => r.kind === "undated");
   // Without a consent date there is no study window.
@@ -170,6 +171,17 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   }, [data.rows, consent, visits, updated]);
   const w = useMemo(() => (!zoomable ? study : view ? clampRange(view, bounds) : bounds), [zoomable, study, view, bounds]);
   const ticks = useMemo(() => timeTicks(w), [w]);
+  /** On the timeline, or listed when undated or when there is no timeline. */
+  const [noMedsBars, noMedsListed] = useMemo(() => {
+    const periods = noMedsPeriods(data.noMeds);
+    const drawn = data.rows.some((r) => r.kind !== "undated") ? periods.filter((p) => p.rows[0].kind !== "undated") : [];
+    return [drawn, periods.filter((p) => !drawn.includes(p))];
+  }, [data]);
+  // Every entry, unlike on the timeline, where equal periods are one bar.
+  const tableRows = useMemo(
+    () => (noMedsInTable ? [...data.rows, ...data.noMeds].sort(compareByTimeline) : data.rows),
+    [data, noMedsInTable],
+  );
   const families = FAMILY_ORDER.filter((f) => data.rows.some((r) => r.family.key === f.key));
   const ongoing = placed.filter((r) => r.ongoing).length;
   const gapCounts = countGaps(data.rows);
@@ -349,6 +361,16 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
             <Axis date={date} from={from} length={length} w={w} ticks={ticks} consent={consent} visits={shownVisitGroups}>
               <DateSlider date={date} from={from} w={w} consent={consent} onChange={setPicked} onFrom={setPickedFrom} />
             </Axis>
+            {noMedsBars.length > 0 && (
+              <NoMedsRow
+                periods={noMedsBars}
+                meds={placed}
+                w={w}
+                consent={consent}
+                hrefs={hrefs}
+                dimmed={highlight.gap !== null || highlight.family !== null}
+              />
+            )}
             {sections.map((g) => (
               <section key={g.key}>
                 <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">
@@ -413,29 +435,24 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
         </Section>
       )}
 
-      {data.noMeds.length > 0 && (
+      {noMedsListed.length > 0 && (
         <Section title="Reported no medications">
-          <ul className="list-disc pl-5 text-sm">
-            {/* One per form, although a form can record it more than once. */}
-            {data.noMeds
-              .filter((m, i, all) => all.findIndex((o) => o.sourceForm === m.sourceForm) === i)
-              .map((m) => (
-                <li key={m.sourceForm}>
-                  “No meds” recorded on{" "}
-                  <Link href={hrefs[medKey(m)]} prefetch={false} className="font-mono text-xs break-all hover:underline">
-                    {m.sourceForm}
-                  </Link>
-                </li>
-              ))}
-          </ul>
+          <NoMedsList periods={noMedsListed} hrefs={hrefs} />
         </Section>
       )}
 
       {placed.length > 0 && (
         <details className="text-sm">
           <summary className="cursor-pointer text-xs text-muted-foreground">Table view</summary>
-          <div className="mt-2">
-            <MedTable rows={data.rows} consent={consent} useLabels={useLabels} hrefs={hrefs} isDimmed={isDimmed} />
+          <div className="mt-2 space-y-2">
+            {data.noMeds.length > 0 && (
+              <label className="flex w-fit cursor-pointer items-center gap-2 text-xs">
+                <Switch size="sm" checked={noMedsInTable} onCheckedChange={setNoMedsInTable} />
+                Show “no meds” entries
+                <span className="text-muted-foreground tabular-nums">({data.noMeds.length})</span>
+              </label>
+            )}
+            <MedTable rows={tableRows} consent={consent} useLabels={useLabels} hrefs={hrefs} isDimmed={isDimmed} />
           </div>
         </details>
       )}
@@ -1302,20 +1319,33 @@ function MedTable({
                 </Link>
               </td>
               <td className="py-1 pr-3">
-                <span className="mr-1.5 inline-block size-2 rounded-sm" style={{ background: r.family.color }} />
+                <span
+                  className={cn("mr-1.5 inline-block size-2 rounded-sm", isNoMeds(r) && "border border-foreground/60")}
+                  style={isNoMeds(r) ? undefined : { background: r.family.color }}
+                />
                 {r.med.medClass}
               </td>
               <td className="py-1 pr-3">
-                <DoseCell row={r} inline />
-                {` · ${medUseLabel(r, useLabels) ?? "use missing"}`}
+                {isNoMeds(r) ? (
+                  "—"
+                ) : (
+                  <>
+                    <DoseCell row={r} inline />
+                    {` · ${medUseLabel(r, useLabels) ?? "use missing"}`}
+                  </>
+                )}
               </td>
               <td className="py-1 pr-3">
-                <FieldCell
-                  label="Compliance"
-                  value={complianceText(r)}
-                  state={fieldStates(r.med).compliance}
-                  strong={affectsDoseMeasures(r.med)}
-                />
+                {isNoMeds(r) ? (
+                  "—"
+                ) : (
+                  <FieldCell
+                    label="Compliance"
+                    value={complianceText(r)}
+                    state={fieldStates(r.med).compliance}
+                    strong={affectsDoseMeasures(r.med)}
+                  />
+                )}
               </td>
               <td className="py-1 pr-3 tabular-nums">{dateText(r.start, consent)}</td>
               <td className="py-1 pr-3 tabular-nums">{dateText(r.end, consent)}</td>

@@ -24,6 +24,9 @@ import {
   sortMedRows,
   spanDays,
   studyDay,
+  noMedsPeriods,
+  periodText,
+  takenDuring,
   timeTicks,
   timeWindow,
   toTimelineRows,
@@ -93,8 +96,9 @@ describe("matchesHighlight", () => {
   });
 
   it("goes by class family, as the legend does", () => {
-    for (const medClass of ["BENZODIAZEPINE", "NONBENZO ANXIOLYTIC"])
-      expect(matchesHighlight(row({ medClass }), { gap: null, family: "anxiolytic" })).toBe(true);
+    const benzodiazepine = { gap: null, family: "benzodiazepine" };
+    expect(matchesHighlight(row({ medClass: "BENZODIAZEPINE" }), benzodiazepine)).toBe(true);
+    expect(matchesHighlight(row({ medClass: "NONBENZO ANXIOLYTIC" }), benzodiazepine)).toBe(false);
   });
 });
 
@@ -241,7 +245,10 @@ describe("classFamily", () => {
       "DIET PILL",
     ];
     for (const c of classes) expect(classFamily(c).color).toMatch(/^var\(--viz-/);
-    expect(classFamily("BENZODIAZEPINE").key).toBe(classFamily("NONBENZO ANXIOLYTIC").key);
+    // Only benzodiazepines are in the benzodiazepine exposure, so gabapentin must not look like one.
+    expect(classFamily("BENZODIAZEPINE").color).toBe("var(--viz-4)");
+    expect(classFamily("NONBENZO ANXIOLYTIC").key).not.toBe(classFamily("BENZODIAZEPINE").key);
+    expect(classFamily("NONBENZO ANXIOLYTIC").color).not.toBe(classFamily("BENZODIAZEPINE").color);
     expect(classFamily("ANTIPSYCHOTIC").color).toBe("var(--viz-1)");
     expect(classFamily("STEROID").key).toBe("other");
     expect(classFamily(null).key).toBe("other");
@@ -313,6 +320,53 @@ describe("toTimelineRows", () => {
       today,
     );
     expect(rows.map((r) => r.med.medIdx)).toEqual([3, 2, 1]);
+  });
+});
+
+describe("no meds", () => {
+  const none = (over: Partial<MedRow>) => med({ medClass: "NO_MEDS", medName: "NO MEDS", medId: 999, dosage: null, ...over });
+  const split = (meds: MedRow[]) => toTimelineRows(meds, "2024-01-10", "2025-06-01");
+
+  it("merges the same period of several entries, and undated ones", () => {
+    const { noMeds } = split([
+      none({ medIdx: 18, start: "1903-03-03", end: "2023-01-31" }),
+      none({ medIdx: 1, sourceForm: "past_pharmaceutical_treatment", start: null, end: "2023-01-31" }),
+      none({ medIdx: 2, start: "1909-09-09", end: null, stopped: null }),
+      none({ medIdx: 3, start: null, end: null, stopped: null }),
+      none({ medIdx: 4, start: "2024-02-01", end: "2024-08-01", stopped: false }),
+    ]);
+    expect(noMedsPeriods(noMeds).map((p) => [periodText(p.rows[0]), p.rows.map((r) => r.med.medIdx).sort()])).toEqual([
+      ["until 2023-01-31", [1, 18]],
+      ["since 2024-02-01, as of 2024-08-01", [4]],
+      ["undated", [2, 3]],
+    ]);
+  });
+
+  it("never counts as a missing dose, nor as a class", () => {
+    const [r] = split([none({})]).noMeds;
+    expect(matchesHighlight(r, { gap: null, family: null })).toBe(true);
+    expect(matchesHighlight(r, { gap: "dose", family: null })).toBe(false);
+    expect(matchesHighlight(r, { gap: null, family: "other" })).toBe(false);
+  });
+
+  it("finds the medications taken in the period", () => {
+    const during = (period: Partial<MedRow>) => {
+      const { rows, noMeds } = split([
+        none({ medIdx: 9, ...period }),
+        med({ medIdx: 1, start: "2022-12-15", end: "2024-02-24" }),
+        med({ medIdx: 2, start: "2023-02-01", end: "2025-01-09" }),
+        med({ medIdx: 3, start: "2020-01-01", end: "2020-03-01" }),
+        med({ medIdx: 4, start: null, end: "2023-06-01" }),
+        med({ medIdx: 5, start: "2023-01-31", end: "2022-01-31" }),
+      ]);
+      return takenDuring(noMeds[0], rows)
+        .map((r) => r.med.medIdx)
+        .sort();
+    };
+    // With an unknown start, only its last day is known: 3 may have ended before.
+    expect(during({ start: null, end: "2023-01-31" })).toEqual([1]);
+    expect(during({ start: "2020-02-01", end: "2023-06-30" })).toEqual([1, 2, 3, 4]);
+    expect(during({ start: "2025-01-10", end: null })).toEqual([]);
   });
 });
 

@@ -146,6 +146,8 @@
   --viz-2: #f47230;
   --viz-3: #00b894;
   --viz-4: #f2a600;
+  /* Relative of slot 4, for a class next to it. Deeper, not lighter: a lighter one is too close to slot 4 and to white. */
+  --viz-4b: #a06a00;
   --viz-5: #ee7fac;
   --viz-6: #008a17;
   --viz-7: #6a4ce2;
@@ -173,6 +175,7 @@
   --viz-2: #e76624;
   --viz-3: #00a888;
   --viz-4: #d28e05;
+  --viz-4b: #f3cf7a; /* lighter than the band of the slots, to be told from slot 4 */
   --viz-5: #e24d8b;
   --viz-6: #0aac23;
   --viz-7: #9887ef;
