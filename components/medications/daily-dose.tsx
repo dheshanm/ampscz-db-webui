@@ -1,23 +1,22 @@
 "use client";
 
+import { fmtDayDose } from "@/lib/format";
 import { type CurvePoint, type DoseStep, doseSteps } from "@/lib/medication-exposure";
 import { positionPct } from "@/lib/medications";
-import { LegendLine, LINE, NaShade, niceMax, ranges, Strip, type StripProps } from "./exposure-curve";
+import { DoseReadout, LegendLine, LINE, NaShade, niceMax, ranges, Strip, type StripProps } from "./exposure-curve";
 import { TrackLabels } from "./track-labels";
-
-const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 /** "1.33", and "· 1.2 taken" if that differs as shown. Nothing for a dose of 0: the line on the baseline says so. */
 function stepLabels({ prescribed, taken, documented }: DoseStep): string[] {
-  if (prescribed === null) return ["NA", ...(documented === null ? [] : [`· ${fmt(documented)} known`])];
+  if (prescribed === null) return ["NA", ...(documented === null ? [] : [`· ${fmtDayDose(documented)} known`])];
   if (prescribed === 0) return [];
-  const dose = fmt(prescribed);
+  const dose = fmtDayDose(prescribed);
   if (taken === null) return [dose, "· taken NA"];
-  return fmt(taken) === dose ? [dose] : [dose, `· ${fmt(taken)} taken`];
+  return fmtDayDose(taken) === dose ? [dose] : [dose, `· ${fmtDayDose(taken)} taken`];
 }
 
 /** Dose per day as steps: prescribed as an outline, taken as the fill below it. */
-export function DailyDose({ points, ...strip }: StripProps) {
+export function DailyDose({ points, exposure: e, ...strip }: StripProps) {
   const { w, color } = strip;
   const max = niceMax(Math.max(...points.flatMap((p) => [p.prescribedOnDay ?? 0, p.takenOnDay ?? 0, p.documentedOnDay ?? 0])));
   const y = (v: number) => 100 - (v / max) * 100;
@@ -63,6 +62,14 @@ export function DailyDose({ points, ...strip }: StripProps) {
           {takenUnknown && <LegendFill color="var(--viz-other)" opacity={0.35} label="taken: NA" />}
           {gaps.length > 0 && <LegendLine color="var(--viz-other)" label="NA: known part" shaded />}
         </>
+      }
+      readout={
+        <DoseReadout
+          prescribed={e.prescribedOnDay}
+          taken={e.takenOnDay}
+          known={e.documented.prescribedOnDay}
+          format={fmtDayDose}
+        />
       }
       overlay={doseSteps(points).map((s) => {
         const left = positionPct(s.start, w);

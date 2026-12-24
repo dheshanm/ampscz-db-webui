@@ -50,6 +50,16 @@ export function cleanLabel(label: string | null | undefined): string {
 /** Doses and the like. They can be small (0.125 mg): up to 4 decimals. */
 export const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(4).replace(/\.?0+$/, ""));
 
+/**
+ * Dose per day: two decimals, so that a prescribed and a taken dose (1.33 and
+ * 1.27) don't look the same. A small one must not show as 0.
+ */
+export const fmtDayDose = (n: number) =>
+  n.toLocaleString("en-US", n !== 0 && Math.abs(n) < 0.1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 });
+
+/** Cumulative dose, or days. */
+export const fmtTotal = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
+
 export function isNumeric(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }

@@ -24,11 +24,16 @@ import { MissingChip, NotAsked } from "./gaps";
 
 type Kind = "prescribed" | "taken";
 
-/** Equivalent mg, with one decimal so that a column lines up. A small amount must not show as 0. */
-const fmtAmount = (n: number) =>
+/**
+ * Equivalent mg, with fixed decimals so that a column lines up: one, or two for
+ * the dose of a day, as in the panel. A small amount must not show as 0.
+ */
+const fmtAmount = (n: number, digits = 1) =>
   n.toLocaleString(
     "en-US",
-    n !== 0 && Math.abs(n) < 1 ? { maximumSignificantDigits: 3 } : { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+    n !== 0 && Math.abs(n) < 10 ** (1 - digits)
+      ? { maximumSignificantDigits: 3 }
+      : { minimumFractionDigits: digits, maximumFractionDigits: digits },
   );
 const fmtFactor = (n: number) => n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
 const recordKey = (med: Use["med"]) => `${med.sourceForm}:${med.medIdx}`;
@@ -120,14 +125,19 @@ function Compliance({ c }: { c: Contribution }) {
   return c.compliance === null ? <MissingChip label="Compliance" strong /> : `${fmtNum(c.compliance)}%`;
 }
 
-const Amount = ({ value }: { value: number | null }) => (value === null ? <span className={WARN}>NA</span> : fmtAmount(value));
+const Amount = ({ value, digits }: { value: number | null; digits?: number }) =>
+  value === null ? <span className={WARN}>NA</span> : fmtAmount(value, digits);
 
 /** Where the average daily dose of intermittent use comes from. */
 function IntakeNote({ c }: { c: Contribution }) {
   if (!isIntermittent(c.med) || c.med.dosage === null) return null;
   const dose = `${fmtNum(c.med.dosage)} mg`;
   return (
-    <Muted>{c.mgPerDay === null ? `${dose} per intake, frequency missing` : `average of ${dose} × ${fmtNum(c.med.frequencyPerMonth!)}/month`}</Muted>
+    <Muted>
+      {c.mgPerDay === null
+        ? `${dose} per intake, frequency missing`
+        : `average of ${dose} × ${fmtNum(c.med.frequencyPerMonth!)}/month`}
+    </Muted>
   );
 }
 
@@ -135,7 +145,9 @@ const factorText = (c: Contribution) =>
   c.factor === null ? <span className={WARN}>no dose equivalent</span> : <>× {fmtFactor(c.factor)}</>;
 
 function KnownNote({ show }: { show: boolean }) {
-  return show ? <Muted>The known part leaves out whatever is missing. It is not the derived measure, which stays NA.</Muted> : null;
+  return show ? (
+    <Muted>The known part leaves out whatever is missing. It is not the derived measure, which stays NA.</Muted>
+  ) : null;
 }
 
 function ReplacedNote({ contributions }: { contributions: Contribution[] }) {
@@ -185,7 +197,9 @@ export function DoseBreakdown({
             <tr>
               <th colSpan={span} scope="rowgroup" className="text-left font-medium">
                 {drugName(g.records[0].med)}{" "}
-                <span className="font-normal whitespace-nowrap text-muted-foreground tabular-nums">{factorText(g.records[0])}</span>
+                <span className="font-normal whitespace-nowrap text-muted-foreground tabular-nums">
+                  {factorText(g.records[0])}
+                </span>
               </th>
               <td className={cn(NUM, "font-medium")}>
                 <Amount value={g.amount} />
@@ -215,7 +229,9 @@ export function DoseBreakdown({
             ))}
           </tbody>
         ))}
-        {(isNa || groups.length > 1) && <TotalRow isNa={isNa} span={span} total={total === null ? "none" : fmtAmount(total)} extra={!!share} />}
+        {(isNa || groups.length > 1) && (
+          <TotalRow isNa={isNa} span={span} total={total === null ? "none" : fmtAmount(total)} extra={!!share} />
+        )}
       </table>
       <ReplacedNote contributions={contributions} />
       <KnownNote show={isNa && total !== null} />
@@ -272,14 +288,14 @@ export function DayDoseBreakdown({
                 </td>
               )}
               <td className={NUM}>
-                <Amount value={amount} />
+                <Amount value={amount} digits={2} />
               </td>
               {share && <td className={cn(NUM, "text-muted-foreground")}>{share(amount)}</td>}
             </tr>
           ))}
         </tbody>
         {(isNa || groups.length > 1) && (
-          <TotalRow isNa={isNa} span={taken ? 4 : 3} total={total === null ? "none" : fmtAmount(total)} extra={!!share} />
+          <TotalRow isNa={isNa} span={taken ? 4 : 3} total={total === null ? "none" : fmtAmount(total, 2)} extra={!!share} />
         )}
       </table>
       <KnownNote show={isNa && total !== null} />
@@ -308,7 +324,15 @@ function TotalRow({ isNa, span, total, extra }: { isNa: boolean; span: number; t
 }
 
 /** Days per drug. Unlike doses, days of different drugs don't add up: each day counts once. */
-export function DaysBreakdown({ contributions, measure, known }: { contributions: Contribution[]; measure: Measure; known: number }) {
+export function DaysBreakdown({
+  contributions,
+  measure,
+  known,
+}: {
+  contributions: Contribution[];
+  measure: Measure;
+  known: number;
+}) {
   const groups = groupByDrug(contributions, "days");
   const isNa = measure.value === null;
   const total = measure.value ?? known;
@@ -362,7 +386,8 @@ function periodOfUse({ med, state }: Use): string {
   const start = cleanMedDate(med.start).date;
   const end = cleanMedDate(med.end).date;
   if (start && state.active) return `since ${formatDay(start)}`;
-  if (state.cause) return `${causeText(state.cause, med)}${state.cause === "startUnknown" && end ? `, ended ${formatDay(end)}` : ""}`;
+  if (state.cause)
+    return `${causeText(state.cause, med)}${state.cause === "startUnknown" && end ? `, ended ${formatDay(end)}` : ""}`;
   return start && end ? formatPeriod({ start, end }) : `undated, ${formatDays(state.days ?? 0)}`;
 }
 

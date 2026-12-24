@@ -13,7 +13,7 @@ import {
   parseEvent,
   sortEvents,
 } from "../events";
-import { cleanLabel, formatValue, humanize } from "../format";
+import { cleanLabel, fmtDayDose, fmtTotal, formatValue, humanize } from "../format";
 import { binIndex, makeBins, summarize } from "../stats";
 import { type FieldDef, layoutBlocks } from "../display";
 
@@ -110,6 +110,12 @@ describe("events", () => {
 });
 
 describe("format", () => {
+  it("tells a prescribed from a taken daily dose, and keeps small ones", () => {
+    expect([4 / 3, (4 / 3) * 0.95, 20, 0].map(fmtDayDose)).toEqual(["1.33", "1.27", "20", "0"]);
+    expect(fmtDayDose(0.0042)).toBe("0.0042");
+    expect(fmtTotal(10952.46)).toBe("10,952.5");
+  });
+
   it("formats pipeline ISO dates and times", () => {
     expect(formatValue("2022-03-01T00:00:00", "date_ymd")).toBe("2022-03-01");
     expect(formatValue("1900-01-01T13:45:00", "time")).toBe("13:45");

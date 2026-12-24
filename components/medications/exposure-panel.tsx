@@ -15,6 +15,7 @@ import {
   type Use,
 } from "@/lib/medication-exposure";
 import { classFamily, formatDay, formatPeriod, formatStudyDay, studyDay, type Window } from "@/lib/medications";
+import { fmtDayDose, fmtTotal } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { BreakdownTooltip, DayDoseBreakdown, DaysBreakdown, DoseBreakdown, FirstUse, UseList } from "./breakdown";
 import { DateInput } from "./date-input";
@@ -39,8 +40,6 @@ const CLASS_LABELS = {
   ms: "Mood stabilizer",
   stim: "Stimulant",
 };
-
-const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 
 export function ExposurePanel({
   date,
@@ -339,26 +338,29 @@ function ClassCard({
   const blocking = new Set(e.history.reasons.map((r) => r.med));
   const listed = uses.filter((u) => !blocking.has(u.med));
 
-  const dose = (s: (typeof doses)[number]) => (
-    <Stat key={s.label} label={s.label}>
-      <Value
-        title={s.label}
-        when={s.from === cumulative ? over : on}
-        unit={tableNote ? `${unit}, ${tableNote}` : unit}
-        color={color}
-        measure={s.measure}
-        format={fmt}
-        known={s.known === null ? "none known" : `${fmt(s.known)} known`}
-      >
-        {s.from.length > 0 &&
-          (s.from === cumulative ? (
-            <DoseBreakdown contributions={cumulative} kind={s.kind} measure={s.measure} known={s.known} />
-          ) : (
-            <DayDoseBreakdown contributions={onDay} kind={s.kind} measure={s.measure} known={s.known} />
-          ))}
-      </Value>
-    </Stat>
-  );
+  const dose = (s: (typeof doses)[number]) => {
+    const fmt = s.from === cumulative ? fmtTotal : fmtDayDose;
+    return (
+      <Stat key={s.label} label={s.label}>
+        <Value
+          title={s.label}
+          when={s.from === cumulative ? over : on}
+          unit={tableNote ? `${unit}, ${tableNote}` : unit}
+          color={color}
+          measure={s.measure}
+          format={fmt}
+          known={s.known === null ? "none known" : `${fmt(s.known)} known`}
+        >
+          {s.from.length > 0 &&
+            (s.from === cumulative ? (
+              <DoseBreakdown contributions={cumulative} kind={s.kind} measure={s.measure} known={s.known} />
+            ) : (
+              <DayDoseBreakdown contributions={onDay} kind={s.kind} measure={s.measure} known={s.known} />
+            ))}
+        </Value>
+      </Stat>
+    );
+  };
 
   return (
     <div className="@container px-3 py-2">
@@ -377,8 +379,8 @@ function ClassCard({
             when={over}
             color={color}
             measure={e.days}
-            format={fmt}
-            known={d.days ? `${fmt(d.days)} known` : "none known"}
+            format={fmtTotal}
+            known={d.days ? `${fmtTotal(d.days)} known` : "none known"}
           >
             {cumulative.length > 0 && <DaysBreakdown contributions={cumulative} measure={e.days} known={d.days} />}
           </Value>

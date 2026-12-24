@@ -1,6 +1,7 @@
 "use client";
 
-import type { CurvePoint } from "@/lib/medication-exposure";
+import { fmtTotal } from "@/lib/format";
+import type { ClassExposure, CurvePoint, Measure } from "@/lib/medication-exposure";
 import { outsideWindow, positionPct, type Window } from "@/lib/medications";
 import { cn } from "@/lib/utils";
 import { useDateScrub } from "./date-slider";
@@ -11,6 +12,8 @@ export interface StripProps {
   unit: string;
   color: string;
   points: CurvePoint[];
+  /** The measures on the selected date. */
+  exposure: ClassExposure;
   w: Window;
   onDate: (date: string) => void;
 }
@@ -45,8 +48,9 @@ export function NaShade({ spans }: { spans: [number, number][] }) {
 
 /**
  * A chart on the timeline's date axis, with its title and legend in the label
- * column. The date line of the timeline is the crosshair and the panel above is
- * the readout, so there is no tooltip; dragging on the chart moves the date.
+ * column. The date line of the timeline is the crosshair and the value on that
+ * date is in the label column, so there is no tooltip; dragging on the chart
+ * moves the date.
  */
 export function Strip({
   title,
@@ -59,10 +63,11 @@ export function Strip({
   ticks,
   height,
   legend,
+  readout,
   overlay,
   className,
   children,
-}: Omit<StripProps, "points"> & {
+}: Omit<StripProps, "points" | "exposure"> & {
   /** "daily dose", "cumulative dose" */
   measure: string;
   max: number;
@@ -71,6 +76,8 @@ export function Strip({
   /** Height of the plot in rem. */
   height: number;
   legend: React.ReactNode;
+  /** The value on the selected date: the panel with the measures can be out of view. */
+  readout: React.ReactNode;
   /** HTML over the plot: SVG text would be stretched. */
   overlay?: React.ReactNode;
   className?: string;
@@ -85,7 +92,12 @@ export function Strip({
           <span className="size-2 shrink-0 rounded-sm" style={{ background: color }} />
           <span className="text-foreground">{title}</span> {measure}
         </div>
-        <div>{unit}</div>
+        <div className="flex items-baseline gap-x-2 pr-10">
+          <span className="truncate">{unit}</span>
+          <span className="ml-auto shrink-0 text-xs leading-none tabular-nums" title="On the selected date">
+            {readout}
+          </span>
+        </div>
         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 pr-10">{legend}</div>
         {ticks.map((v) => (
           <span
@@ -103,7 +115,7 @@ export function Strip({
           preserveAspectRatio="none"
           className="absolute inset-0 size-full overflow-visible"
           role="img"
-          aria-label={`${title}: ${measure} over time, ${unit}. The values for the selected date are in the panel above.`}
+          aria-label={`${title}: ${measure} over time, ${unit}. The value on the selected date is given beside the chart.`}
         >
           {ticks.map((v) => (
             <line
@@ -124,17 +136,47 @@ export function Strip({
   );
 }
 
+/** "1.33 · 1.27 taken": the taken dose only if it differs as shown. An NA comes with its known part. */
+export function DoseReadout({
+  prescribed,
+  taken,
+  known,
+  format,
+}: {
+  prescribed: Measure;
+  taken: Measure;
+  /** Known part of the prescribed dose. */
+  known: number | null;
+  format: (n: number) => string;
+}) {
+  const na = <span className="font-medium text-amber-700 dark:text-amber-400">NA</span>;
+  if (prescribed.value === null)
+    return (
+      <>
+        {na} {known === null ? "none known" : `${format(known)} known`}
+      </>
+    );
+  const dose = format(prescribed.value);
+  return (
+    <>
+      <span className="font-medium text-foreground">{dose}</span>
+      {taken.value === null ? <> · taken {na}</> : format(taken.value) !== dose && ` · ${format(taken.value)} taken`}
+    </>
+  );
+}
+
 type Series = "prescribed" | "taken" | "documented";
 
 /** Cumulative dose. */
 export function ExposureCurve({
   points: all,
-  marker,
+  exposure: e,
+  date,
   from,
   ...strip
 }: StripProps & {
-  /** Cumulative prescribed dose on the selected date (null = NA). */
-  marker: { date: string; value: number | null };
+  /** The selected date. */
+  date: string;
   /** First day that counts. null = from the first record on. */
   from: string | null;
 }) {
@@ -158,6 +200,7 @@ export function ExposureCurve({
     return d;
   };
   const gaps = ranges(points, w, (p) => p.prescribed === null);
+  const now = e.cumulativePrescribed.value;
 
   return (
     <Strip
@@ -173,12 +216,20 @@ export function ExposureCurve({
           {gaps.length > 0 && <LegendLine color="var(--viz-other)" label="NA: known part" shaded />}
         </>
       }
+      readout={
+        <DoseReadout
+          prescribed={e.cumulativePrescribed}
+          taken={e.cumulativeTaken}
+          known={e.documented.prescribed}
+          format={fmtTotal}
+        />
+      }
       overlay={
-        marker.value !== null &&
-        !outsideWindow(marker.date, w) && (
+        now !== null &&
+        !outsideWindow(date, w) && (
           <span
             className="pointer-events-none absolute size-2.5 -translate-1/2 rounded-full ring-2 ring-background"
-            style={{ left: `${positionPct(marker.date, w)}%`, top: `${y(marker.value)}%`, background: color }}
+            style={{ left: `${positionPct(date, w)}%`, top: `${y(now)}%`, background: color }}
           />
         )
       }

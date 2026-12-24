@@ -78,11 +78,22 @@ import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
 import { TRACK_LABEL, TRACK_LABEL_TEXT, TrackLabels } from "./track-labels";
 import { ViewRange } from "./view-range";
 
-/** Label column, and the name, dose and compliance inside it. */
+/**
+ * Label column, and the name, dose and compliance inside it. `fits`: from the
+ * width at which the box doesn't have to scroll sideways (label column + 32rem),
+ * it isn't a scroll container, or the axis would stick to it and not to the page,
+ * below the header of the app (3rem).
+ */
 const LABEL_LAYOUT = {
-  narrow: { "--label-w": "24rem", "--label-cols": "minmax(0,1fr) 4.25rem 3rem" },
+  narrow: {
+    vars: { "--label-w": "24rem", "--label-cols": "minmax(0,1fr) 4.25rem 3rem" },
+    fits: "@min-[56rem]:overflow-clip @min-[56rem]:[--axis-top:3rem]",
+  },
   /** Room for "7.5 mg × 10/mo" on one line, and for a compliance range: "95% to 99%". */
-  wide: { "--label-w": "29rem", "--label-cols": "minmax(0,1fr) 7rem 6.5rem" },
+  wide: {
+    vars: { "--label-w": "29rem", "--label-cols": "minmax(0,1fr) 7rem 6.5rem" },
+    fits: "@min-[61rem]:overflow-clip @min-[61rem]:[--axis-top:3rem]",
+  },
 } as const;
 const LABEL_COLS = "var(--label-cols)";
 /** Widths of the chips on the axis, and half that of a tick label, in px. */
@@ -221,10 +232,10 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   // Full history (all there is without a consent date) has the bars of past entries, so a drug is followed in one row.
   const sections = toSections(placed, zoomable);
   // Judged on the merged rows, which need the most room: the columns must not change with the view.
-  const labelLayout = toLanes(placed).some(needsWideColumns) ? "wide" : "narrow";
+  const labelLayout = LABEL_LAYOUT[toLanes(placed).some(needsWideColumns) ? "wide" : "narrow"];
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
         <label className="flex cursor-pointer items-center gap-2">
           <Switch checked={full} onCheckedChange={setFull} />
@@ -291,8 +302,8 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
 
       {placed.length > 0 && (
         <div
-          className="overflow-x-auto rounded-lg border *:min-w-[calc(var(--label-w)+32rem)]"
-          style={LABEL_LAYOUT[labelLayout] as CSSProperties}
+          className={cn("overflow-x-auto rounded-lg border *:min-w-[calc(var(--label-w)+32rem)]", labelLayout.fits)}
+          style={labelLayout.vars as CSSProperties}
         >
           {/* Not in the box below: its scale is another one, so the guides and the date line must not cross it. */}
           {zoomable && (
@@ -307,7 +318,8 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
               onView={setView}
             />
           )}
-          <div className="relative">
+          {/* The margin keeps a focused link clear of the header and the axis. */}
+          <div className="relative [&_a]:scroll-mt-44">
             {/* Before the rows, so that the bars are drawn over them. Same box as the bar tracks, which have mx-2. */}
             <div className={GUIDES} style={GUIDES_LEFT} aria-hidden>
               {updated && updated < w.end && (
@@ -367,6 +379,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                         unit={`${s.unit} / day${s.note}`}
                         color={color}
                         points={curves[s.key]}
+                        exposure={s.exposure}
                         w={w}
                         onDate={setPicked}
                       />
@@ -375,7 +388,8 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                         unit={`${s.unit}${s.note}`}
                         color={color}
                         points={curves[s.key]}
-                        marker={{ date, value: s.exposure.cumulativePrescribed.value }}
+                        exposure={s.exposure}
+                        date={date}
                         from={from}
                         w={w}
                         onDate={setPicked}
@@ -595,7 +609,8 @@ function Axis({
         ? null
         : freeConsent;
   return (
-    <div className="sticky top-0 z-10 bg-background text-[11px]">
+    // The shadow is an edge for the rows that scroll behind it, on the border of the first one.
+    <div className="sticky top-(--axis-top,0) z-10 bg-background text-[11px] shadow-[0_1px_0_var(--border)]">
       {/* First, so that the labels are drawn over it. */}
       <DateLine date={date} from={from} w={w} />
       <AxisRow label="Date">
