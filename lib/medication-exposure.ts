@@ -10,8 +10,16 @@
  *   - `undatedFrom` and `from` (see ExposureOptions). null = exact pipeline rule.
  *   - every NA carries the records that caused it, and `documented` gives the
  *     part of an exposure that rests on known days only.
+ *   - the antidepressant doses (`ad`) are computed here only, so the parity test
+ *     can't check them.
  */
-import { AP_EQUIVALENT_DOSE, AP_LEUCHT_FACTOR, BZD_EQUIVALENT_DOSE, drugNameKey } from "./medication-equivalents";
+import {
+  AD_EQUIVALENT_DOSE,
+  AP_EQUIVALENT_DOSE,
+  AP_LEUCHT_FACTOR,
+  BZD_EQUIVALENT_DOSE,
+  drugNameKey,
+} from "./medication-equivalents";
 import { cleanMedDate, cleanNumber, effectiveDailyDose, fromUtcMs, type MedRow, toUtcMs, type Window } from "./medications";
 
 const DAY_MS = 86_400_000;
@@ -33,9 +41,18 @@ export const CLASS_PREFIXES = {
 export type ClassPrefix = keyof typeof CLASS_PREFIXES;
 export const CLASS_KEYS = Object.keys(CLASS_PREFIXES) as ClassPrefix[];
 
-/** Classes with cumulative mg and days measures. */
-export type ExposureClass = "ap" | "bzd";
-/** Antipsychotic equivalence table (benzodiazepines only have one). */
+/**
+ * Classes with cumulative mg and days measures, in the order they are shown. The panel and the
+ * strips of the timeline are both built from this list; `affectsDoseMeasures` must agree with it.
+ */
+export const EXPOSURE_CLASSES = [
+  { key: "ap", medClass: CLASS_PREFIXES.ap, label: "Antipsychotic", reference: "haloperidol", inPipeline: true },
+  { key: "bzd", medClass: CLASS_PREFIXES.bzd, label: "Benzodiazepine", reference: "diazepam", inPipeline: true },
+  /** Not in medication_derived: see `ExposureMeasures.ad`. */
+  { key: "ad", medClass: CLASS_PREFIXES.ad, label: "Antidepressant", reference: "fluoxetine", inPipeline: false },
+] as const;
+export type ExposureClass = (typeof EXPOSURE_CLASSES)[number]["key"];
+/** Antipsychotic equivalence table (benzodiazepines and antidepressants only have one). */
 export type DoseTable = "standard" | "leucht";
 
 const dayNumber = (date: string) => toUtcMs(date) / DAY_MS;
@@ -189,6 +206,15 @@ export interface ExposureMeasures {
   uses: Record<ClassPrefix, Use[]>;
   ap: Record<DoseTable, ClassExposure>;
   bzd: ClassExposure;
+  /**
+   * Fluoxetine-equivalent exposure (Hayasaka 2015).
+   *
+   * Computed here only — `forms_derived.medication_derived` has no antidepressant dose columns, so
+   * this measure is absent from the parity test and no pipeline rerun is needed to show it.
+   * NA with a drug that Hayasaka doesn't cover, e.g. duloxetine: see `pending` and `excluded` in
+   * `equivalents/antidepressant-fluoxetine-hayasaka.json`.
+   */
+  ad: ClassExposure;
   everPsychotropic: Measure<0 | 1>;
   /** Years. */
   ageFirstPsychotropic: Measure;
@@ -263,12 +289,16 @@ export function recordState(med: MedRow, date: string, opts: ExposureOptions): R
 
 /* ------------------------------------------------------------------ doses */
 
-/** mg of the drug -> equivalent mg (haloperidol for AP, diazepam for BZD). null = not in the table. */
+/**
+ * mg of the drug -> equivalent mg: haloperidol for AP, diazepam for BZD, fluoxetine for AD.
+ * null = not in the table, which the caller turns into a `noEquivalent` NA.
+ */
 export function doseFactor(med: MedRow, cls: ExposureClass, table: DoseTable): number | null {
-  if (cls === "bzd") {
+  if (cls === "bzd" || cls === "ad") {
+    const [doses, reference] = cls === "bzd" ? [BZD_EQUIVALENT_DOSE, 5] : [AD_EQUIVALENT_DOSE, 40];
     const name = drugNameKey(med.medName);
-    const eq = Object.hasOwn(BZD_EQUIVALENT_DOSE, name) ? BZD_EQUIVALENT_DOSE[name] : null;
-    return eq === null ? null : 5 / eq;
+    const eq = Object.hasOwn(doses, name) ? doses[name] : null;
+    return eq === null ? null : reference / eq;
   }
   if (table === "leucht") return AP_LEUCHT_FACTOR[med.medId] ?? null;
   const eq = AP_EQUIVALENT_DOSE[med.medId];
@@ -569,6 +599,10 @@ function statesOn(recs: Rec[], day: number, opts: ExposureOptions): StatedRec[] 
   return recs.map((rec) => ({ rec, state: stateOn(rec, day, undatedFrom) }));
 }
 
+/** The exposure of one class. Only the antipsychotics have a choice of table. */
+export const exposureOf = (m: ExposureMeasures, cls: ExposureClass, table: DoseTable): ClassExposure =>
+  cls === "ap" ? m.ap[table] : m[cls];
+
 /** All derived measures on a date. */
 export function measuresAt(p: PreparedMeds, date: string, age: AgeReference | null, opts: ExposureOptions): ExposureMeasures {
   const day = dayNumber(date);
@@ -614,6 +648,7 @@ export function measuresAt(p: PreparedMeds, date: string, age: AgeReference | nu
     ),
     ap: { standard: exposure("ap", "standard"), leucht: exposure("ap", "leucht") },
     bzd: exposure("bzd", "standard"),
+    ad: exposure("ad", "standard"),
     everPsychotropic: ever,
     ageFirstPsychotropic: ageFirst,
   };

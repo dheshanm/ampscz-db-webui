@@ -123,7 +123,7 @@ export function GapSummary({
           size="xs"
           variant={selected === g ? "default" : "outline"}
           aria-pressed={selected === g}
-          title={`${selected === g ? "Show all entries" : `Highlight the entries with missing ${g}`}${counts[g].strong ? "\n● includes antipsychotics / benzodiazepines: makes dose measures NA" : ""}`}
+          title={`${selected === g ? "Show all entries" : `Highlight the entries with missing ${g}`}${counts[g].strong ? "\n● includes antipsychotics / benzodiazepines / antidepressants: makes dose measures NA" : ""}`}
           onClick={() => onSelect(selected === g ? null : g)}
         >
           {counts[g].strong && <span className="size-1.5 rounded-full bg-amber-500" aria-hidden />}

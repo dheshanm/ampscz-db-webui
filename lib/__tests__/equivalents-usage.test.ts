@@ -148,6 +148,9 @@ describe("factorPerMg", () => {
     for (const e of BZD_TABLE.entries) {
       expect(factorPerMg(BZD_TABLE, e.value)).toBe(doseFactor(med({ medName: e.drug }), "bzd", "standard"));
     }
+    for (const e of AD_TABLE.entries) {
+      expect(factorPerMg(AD_TABLE, e.value)).toBe(doseFactor(med({ medName: e.drug }), "ad", "standard"));
+    }
   });
 
   it("knows how to show every table", () => {

@@ -118,8 +118,10 @@ interface TableDisplay {
   reference: string;
   /** mg of the reference drug a value stands for. null: the value is already the factor per mg. */
   referenceDose: number | null;
-  /** The measures computed with the table. null: none. */
+  /** The columns of medication_derived computed with the table, or the measure in words with `webOnly`. null: none. */
   usedBy: string | null;
+  /** The measure is computed in the web UI only: medication_derived has no column for it. */
+  webOnly?: boolean;
 }
 
 const DISPLAY: Record<string, TableDisplay> = {
@@ -153,7 +155,8 @@ const DISPLAY: Record<string, TableDisplay> = {
     noun: "an antidepressant",
     reference: "fluoxetine",
     referenceDose: 40,
-    usedBy: null,
+    usedBy: "antidepressant exposure",
+    webOnly: true,
   },
 };
 

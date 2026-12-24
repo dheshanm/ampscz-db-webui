@@ -7,8 +7,10 @@ import {
   CLASS_PREFIXES,
   type ClassExposure,
   type DoseTable,
+  EXPOSURE_CLASSES,
   type ExposureClass,
   type ExposureMeasures,
+  exposureOf,
   type Measure,
   type Reason,
   reasonTexts,
@@ -39,6 +41,12 @@ const CLASS_LABELS = {
   bzd: "Benzodiazepine",
   ms: "Mood stabilizer",
   stim: "Stimulant",
+};
+
+/** Three cards side by side need the wider breakpoint; two are comfortable at lg. */
+const CARD_GRID: Record<number, string> = {
+  2: "divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0",
+  3: "divide-y xl:grid-cols-3 xl:divide-x xl:divide-y-0",
 };
 
 export function ExposurePanel({
@@ -81,6 +89,9 @@ export function ExposurePanel({
 }) {
   const on = `${formatDay(date)}${consent ? ` (${formatStudyDay(studyDay(date, consent))})` : ""}`;
   const over = from ? formatPeriod({ start: from, end: date }) : `Up to ${on}`;
+  // A class the subject never took gets one line below, not a card of zeros.
+  const shown = EXPOSURE_CLASSES.filter((c) => !neverUsed[c.key]);
+  const unused = EXPOSURE_CLASSES.filter((c) => neverUsed[c.key]);
   return (
     <section className="rounded-lg border text-sm" aria-label="Derived measures for the selected range">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-muted/50 px-3 py-2">
@@ -125,60 +136,51 @@ export function ExposurePanel({
         </div>
       </div>
 
-      {!(neverUsed.ap && neverUsed.bzd) && (
-        <div className={cn("grid", !neverUsed.ap && !neverUsed.bzd && "divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0")}>
-          {!neverUsed.ap && (
+      {shown.length > 0 && (
+        <div className={cn("grid", CARD_GRID[shown.length])}>
+          {shown.map((c) => (
             <ClassCard
-              title="Antipsychotic exposure"
-              unit="haloperidol-equivalent mg"
-              tableNote={table === "leucht" ? "Leucht table" : "standard table"}
-              color={classFamily("ANTIPSYCHOTIC").color}
-              e={m.ap[table]}
-              uses={m.uses.ap}
+              key={c.key}
+              title={`${c.label} exposure`}
+              unit={`${c.reference}-equivalent mg`}
+              tableNote={c.key === "ap" ? (table === "leucht" ? "Leucht table" : "standard table") : undefined}
+              color={classFamily(c.medClass).color}
+              e={exposureOf(m, c.key, table)}
+              uses={m.uses[c.key]}
               on={on}
               over={over}
               ranged={from !== null}
+              inPipeline={c.inPipeline}
             >
-              <ToggleGroup
-                type="single"
-                size="sm"
-                variant="outline"
-                spacing={0}
-                value={table}
-                onValueChange={(v) => v && onTable(v as DoseTable)}
-                aria-label="Dose equivalence table"
-              >
-                <ToggleGroupItem value="standard">Standard</ToggleGroupItem>
-                <ToggleGroupItem value="leucht">Leucht</ToggleGroupItem>
-              </ToggleGroup>
+              {/* Only the antipsychotics have a choice of table. */}
+              {c.key === "ap" && (
+                <ToggleGroup
+                  type="single"
+                  size="sm"
+                  variant="outline"
+                  spacing={0}
+                  value={table}
+                  onValueChange={(v) => v && onTable(v as DoseTable)}
+                  aria-label="Dose equivalence table"
+                >
+                  <ToggleGroupItem value="standard">Standard</ToggleGroupItem>
+                  <ToggleGroupItem value="leucht">Leucht</ToggleGroupItem>
+                </ToggleGroup>
+              )}
             </ClassCard>
-          )}
-          {!neverUsed.bzd && (
-            <ClassCard
-              title="Benzodiazepine exposure"
-              unit="diazepam-equivalent mg"
-              color={classFamily("BENZODIAZEPINE").color}
-              e={m.bzd}
-              uses={m.uses.bzd}
-              on={on}
-              over={over}
-              ranged={from !== null}
-            />
-          )}
+          ))}
         </div>
       )}
-      {(neverUsed.ap || neverUsed.bzd) && (
-        <div className={cn("flex flex-wrap gap-x-6 gap-y-1 px-3 py-2 text-xs", !(neverUsed.ap && neverUsed.bzd) && "border-t")}>
-          {(["ap", "bzd"] as const)
-            .filter((k) => neverUsed[k])
-            .map((k) => (
-              <span key={k} className="flex items-center gap-1.5">
-                <span className="size-2 rounded-sm" style={{ background: classFamily(CLASS_PREFIXES[k]).color }} />
-                <span className="text-muted-foreground">{CLASS_LABELS[k]} exposure</span>
-                <span className="font-medium">never</span>
-                <span className="text-muted-foreground">· all measures 0</span>
-              </span>
-            ))}
+      {unused.length > 0 && (
+        <div className={cn("flex flex-wrap gap-x-6 gap-y-1 px-3 py-2 text-xs", shown.length > 0 && "border-t")}>
+          {unused.map((c) => (
+            <span key={c.key} className="flex items-center gap-1.5">
+              <span className="size-2 rounded-sm" style={{ background: classFamily(c.medClass).color }} />
+              <span className="text-muted-foreground">{c.label} exposure</span>
+              <span className="font-medium">never</span>
+              <span className="text-muted-foreground">· all measures 0</span>
+            </span>
+          ))}
         </div>
       )}
 
@@ -302,6 +304,7 @@ function ClassCard({
   on,
   over,
   ranged,
+  inPipeline,
   children,
 }: {
   title: string;
@@ -317,6 +320,8 @@ function ClassCard({
   over: string;
   /** It has a start. */
   ranged: boolean;
+  /** medication_derived has these measures too. */
+  inPipeline: boolean;
   children?: React.ReactNode;
 }) {
   const d = e.documented;
@@ -408,12 +413,21 @@ function ClassCard({
             {texts.length > 1 && ` (+${texts.length - 1} more)`}
           </div>
         )}
-        {ranged && (
+        {inPipeline ? (
+          ranged && (
+            <div
+              className="ml-auto shrink-0"
+              title={`Cumulative doses and days taken: ${over}. The measures in medication_derived count from the first record on.`}
+            >
+              Totals within the range, not as in medication_derived
+            </div>
+          )
+        ) : (
           <div
             className="ml-auto shrink-0"
-            title={`Cumulative doses and days taken: ${over}. The measures in medication_derived count from the first record on.`}
+            title={`${ranged ? `Cumulative doses and days taken: ${over}. ` : ""}Computed in the web UI only: medication_derived has no doses for this class.`}
           >
-            Totals within the range, not as in medication_derived
+            {ranged ? "Totals within the range · web UI only" : "Web UI only, not in medication_derived"}
           </div>
         )}
       </div>

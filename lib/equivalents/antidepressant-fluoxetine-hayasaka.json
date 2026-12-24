@@ -12,13 +12,6 @@
   "provenance": "Hayasaka et al. 2015, Table 1, primary-analysis column: 23 of 24 values match digit for digit. Citalopram is the exception - the paper lists it as 'n.a.'.",
   "entries": [
     {
-      "key": "fluoxetine",
-      "drug": "fluoxetine",
-      "value": 40.0,
-      "source": "hayasaka2015",
-      "status": "verified"
-    },
-    {
       "key": "agomelatine",
       "drug": "agomelatine",
       "value": 53.2,
@@ -108,6 +101,13 @@
       ]
     },
     {
+      "key": "fluoxetine",
+      "drug": "fluoxetine",
+      "value": 40.0,
+      "source": "hayasaka2015",
+      "status": "verified"
+    },
+    {
       "key": "fluvoxamine",
       "drug": "fluvoxamine",
       "value": 143.3,
@@ -136,12 +136,12 @@
       "note": "Graded LOW quality: a single 122-patient trial."
     },
     {
-      "key": "matprotiline",
-      "drug": "matprotiline",
+      "key": "maprotiline",
+      "drug": "maprotiline",
       "value": 118.0,
       "source": "hayasaka2015",
-      "status": "defect",
-      "note": "MISSPELLING of maprotiline. The value 118.0 is correct per Hayasaka, but the key can never match a med_name, so the entry is inert. Fixing the spelling is numerically a no-op: no cohort subject is on maprotiline."
+      "status": "verified",
+      "note": "Spelling corrected from 'matprotiline' on 2026-12-24. Numerically inert: the misspelled key could never match a med_name, and no cohort subject is on maprotiline, so no measure moved. The value 118.0 is Hayasaka 2015 Table 1, unchanged."
     },
     {
       "key": "mianserin",
@@ -317,8 +317,8 @@
     },
     {
       "key": "amitriptyline+ chlordiazepoxide",
-      "drug": "amitriptyline+ chlordiazepoxide",
-      "reason": "Combination product (Limbitrol). The recorded dose is ambiguous - it could refer to either component - and the chlordiazepoxide half is a benzodiazepine that this ANTIDEPRESSANT-classed record would never contribute to the benzodiazepine measure. The current key rule yields 'amitriptyline+', which matches nothing; excluding it makes that explicit. One subject."
+      "drug": "amitriptyline+ chlordiazepoxide/Limbitrol",
+      "reason": "Combination product. The recorded dose is ambiguous - it could refer to either component - and the chlordiazepoxide half is a benzodiazepine that this ANTIDEPRESSANT-classed record would never contribute to the benzodiazepine measure. Note the dose lookup takes the first word of the generic name, so this record yields the key 'amitriptyline+' and matches no entry; listing it here makes the miss deliberate rather than accidental. One subject."
     },
     {
       "key": "ketamine",

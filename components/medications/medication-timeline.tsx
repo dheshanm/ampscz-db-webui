@@ -8,7 +8,16 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventShortLabel } from "@/lib/events";
 import { fmtNum, humanize } from "@/lib/format";
-import { type AgeReference, exposureCurve, isInconclusive, measuresAt, prepareMeds } from "@/lib/medication-exposure";
+import {
+  type AgeReference,
+  EXPOSURE_CLASSES,
+  type ExposureClass,
+  exposureCurve,
+  exposureOf,
+  isInconclusive,
+  measuresAt,
+  prepareMeds,
+} from "@/lib/medication-exposure";
 import {
   complianceRange,
   doseKey,
@@ -185,11 +194,13 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   // Undated past medications count from consent on: before it, they may not have started yet.
   const exposureOpts = useMemo(() => ({ undatedFrom: consent, from }), [consent, from]);
   const measures = measuresAt(prepared, date, age, exposureOpts);
+  // Only for the classes the subject has records of.
   const curves = useMemo(
-    () => ({
-      ap: exposureCurve(prepared, "ap", w, table, exposureOpts),
-      bzd: exposureCurve(prepared, "bzd", w, table, exposureOpts),
-    }),
+    () =>
+      EXPOSURE_CLASSES.filter((c) => prepared.byClass[c.key].length > 0).map((c) => ({
+        ...c,
+        points: exposureCurve(prepared, c.key, w, table, exposureOpts),
+      })),
     [prepared, w, table, exposureOpts],
   );
 
@@ -211,18 +222,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const visitGroups = groupVisitsByDate(visits);
   const shownVisitGroups = visitGroups.filter((g) => inWindow(g.date));
   // With a 777 / 888 record, the measures of a class without records can still be NA.
-  const neverUsed = (cls: "ap" | "bzd") => prepared.byClass[cls].length === 0 && prepared.inconclusive.length === 0;
-  const strips = [
-    {
-      key: "ap",
-      title: "Antipsychotic",
-      unit: "haloperidol-eq. mg",
-      note: table === "leucht" ? " (Leucht)" : " (standard)",
-      exposure: measures.ap[table],
-    },
-    { key: "bzd", title: "Benzodiazepine", unit: "diazepam-eq. mg", note: "", exposure: measures.bzd },
-  ] as const;
-  const shownStrips = strips.filter((s) => prepared.byClass[s.key].length > 0);
+  const neverUsed = (cls: ExposureClass) => prepared.byClass[cls].length === 0 && prepared.inconclusive.length === 0;
   // Full history (all there is without a consent date) has the bars of past entries, so a drug is followed in one row.
   const sections = toSections(placed, zoomable);
   // Judged on the merged rows, which need the most room: the columns must not change with the view.
@@ -260,7 +260,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
           consent={consent}
           jumps={jumps}
           context={visitContext(visitGroups, date, visitLabel)}
-          neverUsed={{ ap: neverUsed("ap"), bzd: neverUsed("bzd") }}
+          neverUsed={{ ap: neverUsed("ap"), bzd: neverUsed("bzd"), ad: neverUsed("ad") }}
           measures={measures}
           table={table}
           onDate={onDate}
@@ -355,31 +355,34 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                 ))}
               </section>
             ))}
-            {shownStrips.length > 0 && (
+            {curves.length > 0 && (
               <section>
                 <div className="border-t bg-muted/50 px-3 py-1 text-xs font-medium">Exposure over time</div>
-                {shownStrips.map((s) => {
-                  const { key, color } = classFamily(s.title);
+                {curves.map((s) => {
+                  const { key, color } = classFamily(s.medClass);
+                  const unit = `${s.reference}-eq. mg`;
+                  const note = s.key !== "ap" ? "" : table === "leucht" ? " (Leucht)" : " (standard)";
+                  const exposure = exposureOf(measures, s.key, table);
                   return (
                     <div
                       key={s.key}
                       className={cn("transition-opacity", highlight.family && highlight.family !== key && "opacity-30")}
                     >
                       <DailyDose
-                        title={s.title}
-                        unit={`${s.unit} / day${s.note}`}
+                        title={s.label}
+                        unit={`${unit} / day${note}`}
                         color={color}
-                        points={curves[s.key]}
-                        exposure={s.exposure}
+                        points={s.points}
+                        exposure={exposure}
                         w={w}
                         onDate={onDate}
                       />
                       <ExposureCurve
-                        title={s.title}
-                        unit={`${s.unit}${s.note}`}
+                        title={s.label}
+                        unit={`${unit}${note}`}
                         color={color}
-                        points={curves[s.key]}
-                        exposure={s.exposure}
+                        points={s.points}
+                        exposure={exposure}
                         date={date}
                         from={from}
                         w={w}

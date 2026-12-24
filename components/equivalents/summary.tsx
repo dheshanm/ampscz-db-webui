@@ -9,7 +9,7 @@ const subjects = (n: number) => `${n.toLocaleString()} ${n === 1 ? "subject" : "
 
 /** What the table is, how much of the cohort it covers, and what is wrong with it. */
 export function TableSummary({ table, usage }: { table: EquivalenceTable; usage: TableUsage }) {
-  const { noun, usedBy } = tableDisplay(table);
+  const { noun, usedBy, webOnly } = tableDisplay(table);
   const defects = table.entries.filter((e) => e.status === "defect").length;
   return (
     <header className="max-w-4xl space-y-3 text-sm">
@@ -42,7 +42,12 @@ export function TableSummary({ table, usage }: { table: EquivalenceTable; usage:
           </li>
         )}
         <li>
-          {usedBy ? (
+          {usedBy && webOnly ? (
+            <>
+              Used for the {usedBy} on the Medications tab. Computed in the web UI only, not in{" "}
+              <code className="text-xs">medication_derived</code>.
+            </>
+          ) : usedBy ? (
             <>
               Used for <code className="text-xs">{usedBy}</code>.
             </>

@@ -101,8 +101,8 @@ export function effectiveDailyDose(med: DoseFields & Pick<MedRow, "compliance">)
   return { mg: dosage === null || frequency === null ? null : (dosage * frequency) / DAYS_PER_MONTH, compliance: 100 };
 }
 
-/** Classes with derived dose measures: a missing dose, frequency (intermittent use) or compliance (daily use) makes those NA. */
-const DOSE_MEASURE_CLASSES = new Set(["ANTIPSYCHOTIC", "BENZODIAZEPINE"]);
+/** Classes with derived dose measures (EXPOSURE_CLASSES): a missing dose, frequency (intermittent use) or compliance (daily use) makes those NA. */
+const DOSE_MEASURE_CLASSES = new Set(["ANTIPSYCHOTIC", "BENZODIAZEPINE", "ANTIDEPRESSANT"]);
 export const affectsDoseMeasures = (med: MedRow) => DOSE_MEASURE_CLASSES.has(med.medClass);
 
 /** What an entry can be incomplete in, in display order. */

@@ -518,6 +518,41 @@ describe("contributions", () => {
   });
 });
 
+describe("antidepressant exposure (fluoxetine equivalents)", () => {
+  /** Computed in the web UI only: the pipeline has no antidepressant dose columns. */
+  const antidep = (over: Partial<MedRow> = {}): MedRow =>
+    med({ medId: 433, medName: "sertraline/Zoloft", medClass: "ANTIDEPRESSANT", dosage: 50, compliance: 100, ...over });
+  const ad = (meds: MedRow[], date: string) => at(meds, date).ad;
+
+  it("converts to fluoxetine-equivalent mg", () => {
+    // Hayasaka 2015: sertraline 98.5 mg = fluoxetine 40 mg. `mgPerDay` stays the drug's own dose;
+    // the conversion is the factor, and `prescribed` is the equivalent mg over the 10 days.
+    const [c] = ad([antidep()], "2024-01-10").contributions.cumulative;
+    expect(c.mgPerDay).toBe(50);
+    expect(c.factor).toBeCloseTo(40 / 98.5, 9);
+    expect(c.prescribed).toBeCloseTo((50 * 40 * 10) / 98.5, 9);
+  });
+
+  it("matches the key on the generic name, not the brand", () => {
+    const [c] = ad([antidep({ medName: "escitalopram oxalate/Lexapro", dosage: 18 })], "2024-01-10").contributions.cumulative;
+    expect(c.factor).toBeCloseTo(40 / 18, 9);
+  });
+
+  it("is NA for a drug Hayasaka does not cover", () => {
+    // duloxetine, desvenlafaxine and vortioxetine are the real gaps in the cohort: only
+    // WHO-DDD-derived values exist for them and those are held pending review.
+    const e = ad([antidep({ medName: "duloxetine/Cymbalta", dosage: 60 })], "2024-01-10");
+    expect(e.cumulativePrescribed.value).toBeNull();
+    expect(causes(e.cumulativePrescribed)).toEqual(["noEquivalent"]);
+  });
+
+  it("does not disturb the antipsychotic measures", () => {
+    const both = at([med(), antidep()], "2024-01-10");
+    expect(both.ap.standard.cumulativePrescribed.value).toBe(at([med()], "2024-01-10").ap.standard.cumulativePrescribed.value);
+    expect(both.ad.cumulativePrescribed.value).not.toBeNull();
+  });
+});
+
 describe("uses", () => {
   it("lists the started records, and the first ones across classes", () => {
     const meds = [
@@ -615,6 +650,45 @@ describe("exposureCurve", () => {
       seen.add(at.prescribedOnDay === null ? "NA" : at.takenOnDay === null ? "taken NA" : "known");
     }
     expect([...seen].sort()).toEqual(["NA", "known", "taken NA"]);
+  });
+
+  it("follows the antidepressant measures too, with the known part beside a drug without an equivalent", () => {
+    const ad = { medClass: "ANTIDEPRESSANT", medId: 290, medName: "sertraline/Zoloft", compliance: 100 };
+    const meds = [
+      med(), // an antipsychotic: must not count
+      med({ ...ad, medIdx: 2, dosage: 50, start: "2024-01-05", end: "2024-01-14" }),
+      med({ ...ad, medIdx: 3, dosage: 100, start: "2024-01-15", end: "2024-01-24", compliance: null }),
+      med({ ...ad, medIdx: 4, medId: 450, medName: "duloxetine/Cymbalta", dosage: 60, start: "2024-01-20", end: "2024-01-30" }),
+    ];
+    const w = { start: "2024-01-01", end: "2024-02-05" };
+    const p = prepareMeds(meds);
+    const points = exposureCurve(p, "ad", w, "standard", strict);
+    const seen = new Set<string>();
+    for (let d = w.start; d <= w.end; d = addDays(d, 1)) {
+      const e = measuresAt(p, d, null, strict).ad;
+      const lo = points.findLast((q) => q.date <= d)!;
+      const hi = points.find((q) => q.date >= d)!;
+      expect([d, lo.prescribedOnDay, lo.takenOnDay, lo.documentedOnDay]).toEqual([
+        d,
+        e.prescribedOnDay.value,
+        e.takenOnDay.value,
+        e.documented.prescribedOnDay,
+      ]);
+      const t = hi === lo ? 0 : positionPct(d, { start: lo.date, end: hi.date }) / 100;
+      for (const [a, b, want] of [
+        [lo.prescribed, hi.prescribed, e.cumulativePrescribed.value],
+        [lo.taken, hi.taken, e.cumulativeTaken.value],
+        [lo.documented, hi.documented, e.documented.prescribed ?? 0],
+      ]) {
+        if (want === null) expect([d, a, b]).toEqual([d, null, null]);
+        else expect(a! + (b! - a!) * t).toBeCloseTo(want, 6);
+      }
+      seen.add(e.prescribedOnDay.value === null ? "NA" : e.takenOnDay.value === null ? "taken NA" : "known");
+    }
+    expect([...seen].sort()).toEqual(["NA", "known", "taken NA"]);
+    // 10 days of 50 mg and 10 of 100 mg sertraline stay as the known part once duloxetine makes the total NA.
+    expect(points.at(-1)).toMatchObject({ prescribed: null, taken: null });
+    expect(points.at(-1)!.documented).toBeCloseTo((1500 * 40) / 98.5, 6);
   });
 });
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { EXPOSURE_CLASSES } from "../medication-exposure";
 import { rowExtent } from "../medication-lanes";
 import {
   addDays,
@@ -140,10 +141,11 @@ describe("missing fields", () => {
   });
 
   it("matters for the classes with dose measures only", () => {
-    expect(affectsDoseMeasures(med({ medClass: "ANTIPSYCHOTIC" }))).toBe(true);
-    expect(affectsDoseMeasures(med({ medClass: "BENZODIAZEPINE" }))).toBe(true);
+    // Every class with an exposure card, or a gap that makes it NA would look harmless.
+    for (const { medClass } of EXPOSURE_CLASSES)
+      expect([medClass, affectsDoseMeasures(med({ medClass }))]).toEqual([medClass, true]);
     expect(affectsDoseMeasures(med({ medClass: "NONBENZO ANXIOLYTIC" }))).toBe(false);
-    expect(affectsDoseMeasures(med({}))).toBe(false);
+    expect(affectsDoseMeasures(med({ medClass: "STIMULANT" }))).toBe(false);
   });
 });
 

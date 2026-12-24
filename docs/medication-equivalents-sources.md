@@ -1,8 +1,9 @@
 # Where the dose-equivalence tables come from
 
 Provenance audit of the equivalence tables in `ampscz-formsdb/formsdb/constants.py`, copied into
-`lib/medication-equivalents.ts`. Written 2026-12-24. **Nothing here has been applied to the code** —
-it is the evidence for a set of proposed changes, listed at the end.
+`lib/medication-equivalents.ts`. Written 2026-12-24. It is the evidence for a set of proposed changes,
+listed at the end. **Nothing here has been applied to the code**, except for the antidepressant table:
+the web UI now uses it, and its `maprotiline` key is spelled correctly (section 5).
 
 Before this audit none of the five tables carried a citation; the main antipsychotic table was
 commented `# Antipsychotic medication equivalent doses to ?`.
@@ -14,7 +15,7 @@ commented `# Antipsychotic medication equivalent doses to ?`.
 | `med_idx_drug_equivalent_dose` ("standard") | haloperidol 50 = a chlorpromazine-100 table × 25 | `ap_hal_eq_mg_*` | **Composite — four sources, two incompatible scales** |
 | `med_idx_drug_equivalent_dose_leucht` | × mg → haloperidol mg | `ap_hal_eq_mg_*_leucht` | Leucht's conversion spreadsheet (five methods) |
 | `benzodiazepine_diazepam_5mg_drug_equivalent_dose` | diazepam 5 mg | `bzd_eq_mg_*` | Ashton table, 2007 revision |
-| `antidepressant_fluoxetine_40mg_drug_equivalent_dose` | fluoxetine 40 mg | **nothing — dead code** | Hayasaka et al. 2015 |
+| `antidepressant_fluoxetine_40mg_drug_equivalent_dose` | fluoxetine 40 mg | antidepressant exposure in the web UI; nothing in the pipeline | Hayasaka et al. 2015 |
 | `drug_equivalent_dose` (pericyazine, sulpiride) | chlorpromazine scale | **nothing — dead code** | Maudsley Table 1.4 |
 
 ## 1. The "standard" antipsychotic table
@@ -228,7 +229,10 @@ Neuropsychopharmacol 2025;93:58–65). This measure puts the project ahead of th
 flunitrazepam 0.5 (1 subject), clotiazepam 10 (2 subjects), etizolam 1.0–1.5, midazolam oral 7.5
 (with a ~40% oral bioavailability caveat; parenteral midazolam belongs in a separate acute term).
 
-## 5. The antidepressant table (unused)
+## 5. The antidepressant table (web UI only)
+
+Used for the antidepressant exposure on the Medications tab. The pipeline doesn't use it:
+`medication_derived` has no antidepressant dose columns, so `pnpm test:parity` can't check these values.
 
 **Hayasaka Y, Purgato M, Magni LR, et al. Dose equivalents of antidepressants: evidence-based
 recommendations from randomized controlled trials. J Affect Disord 2015;180:179–84.** PMID 25911132,
@@ -236,17 +240,20 @@ DOI 10.1016/j.jad.2015.03.021 — Table 1, primary-analysis column. 23 of 24 val
 
 - **`citalopram: 36` is unsourced.** Hayasaka lists citalopram as `n.a.` (no eligible studies). The
   only arithmetic reaching 36 is 2 × escitalopram 18. Furukawa et al. Lancet Psychiatry 2019;6:601–9
-  Table 1 gives a citable **40**.
-- **`matprotiline` is a typo for maprotiline.** The value 118 is correct but the key can never match.
-- Weak rows to flag if the table is ever used: escitalopram 18, lofepramine 250.2, mianserin 101.1 and
+  Table 1 gives a citable **40**. Still open, and since the table is in use, 36 now counts for the 72
+  subjects on citalopram.
+- `maprotiline` was misspelled `matprotiline`, so its key could never match. Fixed 2026-12-24; the value
+  118 is unchanged and nobody in the cohort takes it.
+- Weak rows: escitalopram 18, lofepramine 250.2, mianserin 101.1 and
   nortriptyline 100.9 each rest on a single trial; doxepin 140.1 failed the authors' own sensitivity
   analysis (93.2–196.3 across analyses).
 
-Wiring this table up would leave five drugs in the current cohort unmatched: duloxetine (84 subjects),
-desvenlafaxine (66), vortioxetine (29), vilazodone (7), esketamine (2). Only citalopram has a
-published equivalent; the rest can only be filled from WHO defined daily doses, which disagree with
-Hayasaka where both exist (amitriptyline 150 vs 122.3, trazodone 600 vs 401.4). They would need a
-`method` tag rather than being pooled into the same column.
+Nine drugs in the current cohort have no value, which makes a total that includes them NA: duloxetine
+(84 subjects), desvenlafaxine (66), vortioxetine (29), vilazodone (7), esketamine (2), and one subject
+each on levomilnacipran, tranylcypromine, opipramol and amitriptyline + chlordiazepoxide. So does the
+code for an antidepressant whose name is unknown (60). Most could only be filled from WHO defined daily
+doses, which disagree with Hayasaka where both exist (amitriptyline 150 vs 122.3, trazodone 600 vs
+401.4). They would need a `method` tag rather than being pooled into the same column.
 
 Hayasaka pins equivalence at one point per drug — the mean achieved dose in flexible-dose trials. A
 cumulative mg-day sum rescales that ratio linearly at every other dose, which the authors never
@@ -367,7 +374,7 @@ to, so that half of the dict can be folded into the main table. Pericyazine, the
 
 ## Proposed changes, in priority order
 
-Nothing below has been applied.
+Nothing below has been applied, except for the antidepressant part of item 21.
 
 **P0 — correctness bugs**
 
@@ -404,6 +411,7 @@ Nothing below has been applied.
 20. Add a Z-drug-only exposure term alongside the pooled benzodiazepine total, and report the
     cohort total under Ashton and under VA/DoD. 18 subjects are benzodiazepine-exposed via Z-drugs
     alone, and Ashton runs ~2× VA/DoD for the four most-prescribed drugs.
-21. Delete or wire up the two dead tables (`antidepressant_fluoxetine_40mg_...`, `drug_equivalent_dose`).
+21. Delete or wire up the dead table `drug_equivalent_dose`. The other one,
+    `antidepressant_fluoxetine_40mg_...`, is used by the web UI since 2026-12-24 but not by the pipeline.
     Antidepressants are the most-prescribed class in the cohort (sertraline 631 subjects, fluoxetine
-    576, escitalopram 469) and currently have no exposure measure at all.
+    576, escitalopram 469).
