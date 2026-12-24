@@ -84,6 +84,8 @@ export interface EquivalenceTable {
 }
 
 export interface EquivalenceSource {
+  /** Short label for a column header, e.g. "Leucht 2016 DDD". Spelled out, not derived. */
+  short: string;
   citation: string;
   pmid?: string;
   doi?: string;

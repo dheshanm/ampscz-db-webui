@@ -1,23 +1,27 @@
 {
   "sources": {
     "woods2003": {
+      "short": "Woods 2003",
       "citation": "Woods SW. Chlorpromazine equivalent doses for the newer atypical antipsychotics. J Clin Psychiatry. 2003;64(6):663-667.",
       "pmid": "12823080",
       "method": "Chlorpromazine equivalents derived from fixed-dose studies.",
       "caveat": "Now a ~2x outlier against ICSAD-1, ICSAD-2 and the DDD method for quetiapine and ziprasidone. Retained because NAPLS-2 used this table (Woods et al. Schizophr Res 2013;148:99-104)."
     },
     "davis_textbook": {
+      "short": "Davis (textbook)",
       "citation": "Davis-derived neuroleptic potency table as reproduced in US textbooks; cf. Davis JM. Dose equivalence of the antipsychotic drugs. J Psychiatr Res. 1974;11:65-69.",
       "pmid": "4160838",
       "method": "Clinical potency relative to chlorpromazine.",
       "caveat": "Close to but not identical with Davis 1974 as published (e.g. perphenazine 8.9, thiothixene 5.2, trifluoperazine 2.8). The exact printing these values came from is not established."
     },
     "maudsley_t15": {
+      "short": "Maudsley T1.5",
       "citation": "Taylor DM, Barnes TRE, Young AH. The Maudsley Prescribing Guidelines in Psychiatry, 13th-15th edn. Wiley. Table 1.5, second-generation antipsychotics - approximate equivalent doses.",
       "method": "Expert consensus, anchored to olanzapine 10 mg/day. NOT chlorpromazine-referenced.",
       "caveat": "A different anchor from the rest of this table. Values must be halved to sit on the chlorpromazine-100 / olanzapine-5 scale used here; that rescaling was applied inconsistently."
     },
     "icsad2": {
+      "short": "ICSAD-2 2023",
       "citation": "McAdam MKT, Baldessarini RJ, Murphy AL, Gardner DM. Second International Consensus Study of Antipsychotic Dosing (ICSAD-2). J Psychopharmacol. 2023;37(10):982-991.",
       "pmid": "37842908",
       "doi": "10.1177/02698811231205688",
@@ -25,11 +29,13 @@
       "caveat": "Olanzapine-anchored: divide by 4 to reach the chlorpromazine-100 scale used here. Expert confidence was rated Low for lumateperone and iloperidone."
     },
     "gardner2010": {
+      "short": "ICSAD-1 2010",
       "citation": "Gardner DM, Murphy AL, O'Donnell H, Centorrino F, Baldessarini RJ. International consensus study of antipsychotic dosing. Am J Psychiatry. 2010;167(6):686-693.",
       "pmid": "20360319",
       "method": "Expert consensus (ICSAD-1), anchored to olanzapine 20 mg/day."
     },
     "ed95_leucht2020": {
+      "short": "Leucht 2020 ED95",
       "citation": "Leucht S, Crippa A, Siafis S, Patel MX, Orsini N, Davis JM. Dose-response meta-analysis of antipsychotic drugs for acute schizophrenia. Am J Psychiatry. 2020;177(4):342-353.",
       "pmid": "31838873",
       "doi": "10.1176/appi.ajp.2019.19010034",
@@ -37,18 +43,21 @@
       "caveat": "Superseded by Furukawa et al. eClinicalMedicine 2026;94:103847, which moves the haloperidol ED95 from 6.3 to 12.4 mg/day - absolute totals would roughly double. The haloperidol anchor rests on a single study and is rated very low certainty."
     },
     "med_leucht2014": {
+      "short": "Leucht 2014 MED",
       "citation": "Leucht S, Samara M, Heres S, Patel MX, Woods SW, Davis JM. Dose equivalents for second-generation antipsychotics: the minimum effective dose method. Schizophr Bull. 2014;40(2):314-326.",
       "pmid": "24493852",
       "doi": "10.1093/schbul/sbu001",
       "method": "Minimum effective dose."
     },
     "cmd_leucht2015": {
+      "short": "Leucht 2015 CMD",
       "citation": "Leucht S, Samara M, Heres S, et al. Dose equivalents for second-generation antipsychotics: the classical mean dose method. Schizophr Bull. 2015;41(6):1397-1402.",
       "pmid": "25841041",
       "doi": "10.1093/schbul/sbv037",
       "method": "Mean dose achieved in flexible-dose trials."
     },
     "ddd_leucht2016": {
+      "short": "Leucht 2016 DDD",
       "citation": "Leucht S, Samara M, Heres S, Davis JM. Dose equivalents for antipsychotic drugs: the DDD method. Schizophr Bull. 2016;42(Suppl 1):S90-S94.",
       "pmid": "27460622",
       "doi": "10.1093/schbul/sbv167",
@@ -56,45 +65,53 @@
       "caveat": "The authors' own warning: 'the WHO stresses that DDDs are mainly a standardized measure of drug consumption, and their use as a measure of dose equivalence can therefore be misleading'."
     },
     "rothe2018": {
+      "short": "Rothe 2018 LAI",
       "citation": "Rothe PH, Heres S, Leucht S. Dose equivalents for second-generation long-acting injectable antipsychotics. Schizophr Res. 2018;193:23-28.",
       "pmid": "28735640",
       "doi": "10.1016/j.schres.2017.07.033",
       "method": "Minimum effective dose for LAIs."
     },
     "davis_chen2004": {
+      "short": "Davis & Chen 2004",
       "citation": "Davis JM, Chen N. Dose response and dose equivalence of antipsychotics. J Clin Psychopharmacol. 2004;24(2):192-208.",
       "pmid": "15206667",
       "method": "Dose-response curves; source of the fluphenazine ED95 (6.25 mg/day) used in Leucht's calculator."
     },
     "siafis_unpublished": {
+      "short": "Siafis (unpublished)",
       "citation": "Unpublished two-stage dose-response meta-analyses by S. Siafis, carried in the cell notes of Leucht's conversion calculator, 'similar to Leucht et al. 2020'.",
       "method": "Dose-response meta-analysis (unpublished).",
       "caveat": "Not peer reviewed and not independently checkable."
     },
     "leucht_calculator": {
+      "short": "Leucht calculator",
       "citation": "Leucht S (notes by Siafis S). Antipsychotic dose conversion calculator.xls, last saved 2021-01-03. Formerly cfdm.de; recovered via the Internet Archive.",
       "method": "A spreadsheet blending five published methods; not itself a publication.",
       "caveat": "The web UI's 'Leucht' table is this spreadsheet, not any single paper. Per-drug provenance varies - see each entry's source."
     },
     "ashton2007": {
+      "short": "Ashton 2007",
       "citation": "Ashton CH. Benzodiazepines: How They Work and How to Withdraw (The Ashton Manual). Newcastle University, 2002; Benzodiazepine Equivalence Table revised April 2007.",
       "url": "https://www.benzo.org.uk/bzequiv.htm",
       "method": "Approximate equivalents to diazepam 10 mg, halved here to a 5 mg basis, with published ranges collapsed to their midpoint.",
       "caveat": "Ashton's own header: these equivalents are 'firmly based on clinical experience during switch-over to diazepam at start of withdrawal programs'. That is a cross-tolerance substitution scale, not an acute-potency or receptor-occupancy equivalence. Ashton assigns ~2x the diazepam-equivalent of VA/DoD for alprazolam, clonazepam, lorazepam and triazolam."
     },
     "vadod2021": {
+      "short": "VA/DoD 2021",
       "citation": "VA/DoD Clinical Practice Guideline for Substance Use Disorders (2021), benzodiazepine dose equivalents, as tabulated in Brunner E, et al. J Gen Intern Med. 2025;40(12):2814-2859.",
       "pmid": "40526204",
       "doi": "10.1007/s11606-025-09499-2",
       "method": "Guideline consensus equivalents."
     },
     "borrelli2022": {
+      "short": "Borrelli 2022 DME",
       "citation": "Borrelli EP, Bratberg J, Hallowell BD, Greaney ML, Kogut SJ. Application of a diazepam milligram equivalency algorithm. J Manag Care Spec Pharm. 2022;28(1):58-68.",
       "pmid": "34949119",
       "doi": "10.18553/jmcp.2022.28.1.58",
       "method": "Diazepam milligram equivalents (DME) for pharmacoepidemiology."
     },
     "inada2015": {
+      "short": "Inada 2015 (JSPRS)",
       "citation": "Inada T, Inagaki A. Psychotropic dose equivalence in Japan. Psychiatry Clin Neurosci. 2015;69(8):440-447.",
       "pmid": "25601291",
       "doi": "10.1111/pcn.12275",
@@ -102,6 +119,7 @@
       "method": "Japanese consensus equivalence tables (JSPRS), maintained since 2010."
     },
     "hayasaka2015": {
+      "short": "Hayasaka 2015",
       "citation": "Hayasaka Y, Purgato M, Magni LR, et al. Dose equivalents of antidepressants: evidence-based recommendations from randomized controlled trials. J Affect Disord. 2015;180:179-184.",
       "pmid": "25911132",
       "doi": "10.1016/j.jad.2015.03.021",
@@ -109,12 +127,14 @@
       "caveat": "The authors call the method 'of more hypothesis-generating than hypothesis-confirming nature' and note the dose-response relationship for antidepressants 'has been suggested but not clearly demonstrated'. Equivalence is pinned at one point per drug - the trial mean dose."
     },
     "furukawa2019": {
+      "short": "Furukawa 2019",
       "citation": "Furukawa TA, Cipriani A, Cowen PJ, Leucht S, Egger M, Salanti G. Optimal dose of SSRIs, venlafaxine and mirtazapine in major depression. Lancet Psychiatry. 2019;6(7):601-609.",
       "pmid": "31178367",
       "doi": "10.1016/S2215-0366(19)30217-2",
       "method": "Dose-response meta-analysis; Table 1 carries fluoxetine equivalents including citalopram."
     },
     "who_ddd": {
+      "short": "WHO DDD",
       "citation": "WHO Collaborating Centre for Drug Statistics Methodology. ATC/DDD Index.",
       "url": "https://atcddd.fhi.no/",
       "method": "Defined daily dose - the assumed average maintenance dose for the drug's main indication.",

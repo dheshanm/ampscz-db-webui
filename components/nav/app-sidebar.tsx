@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartColumn, ClipboardList, Database, LayoutDashboard, Users } from "lucide-react";
+import { ChartColumn, ClipboardList, Database, LayoutDashboard, Scale, Users } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import Link from "@/components/nav/app-link";
@@ -28,6 +28,7 @@ const NAV = [
   { href: "/subjects", label: "Subjects", icon: Users },
   { href: "/forms", label: "Forms", icon: ClipboardList },
   { href: "/explore", label: "Explore", icon: ChartColumn },
+  { href: "/equivalents", label: "Dose equivalents", icon: Scale },
 ];
 
 function NavItems({ active }: { active: (href: string) => boolean }) {
