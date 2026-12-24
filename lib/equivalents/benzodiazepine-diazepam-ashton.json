@@ -1,0 +1,391 @@
+{
+  "id": "bzd_diazepam_ashton",
+  "label": "Ashton Manual (2007 revision)",
+  "shortLabel": "Ashton",
+  "unit": "diazepam-equivalent mg",
+  "anchor": "diazepam 5 mg/day",
+  "formula": "diazepam_mg = dose_mg * 5 / value",
+  "valueMeaning": "mg of the drug equivalent to 5 mg diazepam",
+  "keyedBy": "drug_name",
+  "keyRule": "med_name.split('/')[0].toLowerCase().split(' ')[0]",
+  "medClass": "BENZODIAZEPINE",
+  "provenance": "The Ashton Benzodiazepine Equivalence Table, revised April 2007, halved to a 5 mg diazepam basis with published ranges collapsed to their midpoint. All 19 values are exact. Three fingerprints pin it to the 2007 revision rather than the 2002 book: eszopiclone (approved Dec 2004) appears only in the revision; the midpoint rule is applied to exactly the three ranged drugs; and the combination of lorazepam 0.5, alprazolam 0.25, clonazepam 0.25, triazolam 0.25 and quazepam 10 occurs in no other table.",
+  "scopeQuestion": "Z-drugs (zopiclone, zolpidem, zaleplon, eszopiclone) are included because Ashton includes them. 18 of the 282 subjects with any BENZODIAZEPINE-class record have only Z-drugs, so this decides bzd_current and bzd_history for 6% of the exposed group. There is direct CHR-P precedent for including them (Livingston et al. Schizophr Bull 2025;51:446-457, PMID 38567823, where Z-drugs were 51% of exposures), but practice is split and the ASAM 2025 and Borrelli tables carry no Z-drugs at all.",
+  "entries": [
+    {
+      "key": "diazepam",
+      "drug": "diazepam",
+      "value": 5.0,
+      "source": "ashton2007",
+      "status": "verified",
+      "note": "Reference."
+    },
+    {
+      "key": "alprazolam",
+      "drug": "alprazolam",
+      "value": 0.25,
+      "source": "ashton2007",
+      "status": "outlier",
+      "note": "Ashton exactly. Five of six other sources give 0.5 on this basis - VA/DoD, Borrelli DME, Brett & Murnion and the WHO DDD ratio all make alprazolam half as potent as Ashton does.",
+      "alternatives": [
+        {
+          "source": "vadod2021",
+          "value": 0.5
+        },
+        {
+          "source": "borrelli2022",
+          "value": 0.5
+        }
+      ]
+    },
+    {
+      "key": "chlordiazepoxide",
+      "drug": "chlordiazepoxide",
+      "value": 12.5,
+      "source": "ashton2007",
+      "status": "verified",
+      "note": "Broad consensus.",
+      "alternatives": [
+        {
+          "source": "vadod2021",
+          "value": 12.5
+        },
+        {
+          "source": "borrelli2022",
+          "value": 12.5
+        }
+      ]
+    },
+    {
+      "key": "clobazam",
+      "drug": "clobazam",
+      "value": 10.0,
+      "source": "ashton2007",
+      "status": "verified",
+      "note": "Broad consensus.",
+      "alternatives": [
+        {
+          "source": "borrelli2022",
+          "value": 10.0
+        }
+      ]
+    },
+    {
+      "key": "clonazepam",
+      "drug": "clonazepam",
+      "value": 0.25,
+      "source": "ashton2007",
+      "status": "outlier",
+      "note": "Ashton exactly, and the widest spread of any benzodiazepine: 0.25 here against 0.5 (VA/DoD, Borrelli, Brett) and 0.5-1 (Maudsley). Never use the WHO DDD ratio for clonazepam - it is classified N03AE01 (antiepileptics), so its DDD is an anticonvulsant dose. No clinical switching study or PET study adjudicates 0.25 vs 0.5.",
+      "alternatives": [
+        {
+          "source": "vadod2021",
+          "value": 0.5
+        },
+        {
+          "source": "borrelli2022",
+          "value": 0.5
+        }
+      ]
+    },
+    {
+      "key": "clorazepate",
+      "drug": "clorazepate",
+      "value": 7.5,
+      "source": "ashton2007",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "vadod2021",
+          "value": 7.5
+        },
+        {
+          "source": "borrelli2022",
+          "value": 7.5
+        }
+      ]
+    },
+    {
+      "key": "estazolam",
+      "drug": "estazolam",
+      "value": 0.75,
+      "source": "ashton2007",
+      "status": "verified",
+      "note": "Midpoint of Ashton's 1-2 mg range, halved.",
+      "alternatives": [
+        {
+          "source": "vadod2021",
+          "value": 0.5
+        },
+        {
+          "source": "borrelli2022",
+          "value": 0.67
+        }
+      ]
+    },
+    {
+      "key": "eszopiclone",
+      "drug": "eszopiclone",
+      "value": 1.5,
+      "source": "ashton2007",
+      "status": "disputed",
+      "note": "The weakest value in this table and sourceable only to the 2007 revision. Eszopiclone is the active S-enantiomer of racemic zopiclone, so ~2x the per-mg potency is expected; Ashton's zopiclone 15 / eszopiclone 3 implies 5x. Inada & Inagaki 2015 give 2.5 mg, which is stereochemically plausible and agrees with Ashton on zolpidem and zopiclone. Held.",
+      "alternatives": [
+        {
+          "source": "inada2015",
+          "value": 2.5
+        },
+        {
+          "source": "who_ddd",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "key": "flurazepam",
+      "drug": "flurazepam",
+      "value": 11.25,
+      "source": "ashton2007",
+      "status": "verified",
+      "note": "Midpoint of Ashton's 15-30 mg range, halved.",
+      "alternatives": [
+        {
+          "source": "vadod2021",
+          "value": 7.5
+        },
+        {
+          "source": "borrelli2022",
+          "value": 15.0
+        }
+      ]
+    },
+    {
+      "key": "halazepam",
+      "drug": "halazepam",
+      "value": 10.0,
+      "source": "ashton2007",
+      "status": "outlier",
+      "note": "Ashton exactly; the Clinical Handbook of Psychotropic Drugs gives 40, a 4x disagreement. Drug is off-market, so the impact is negligible."
+    },
+    {
+      "key": "lorazepam",
+      "drug": "lorazepam",
+      "value": 0.5,
+      "source": "ashton2007",
+      "status": "outlier",
+      "note": "Ashton exactly, and all UK sources (BNF, Maudsley, NHS SPS) agree. US and Australian sources give 1.0 - twice this value.",
+      "alternatives": [
+        {
+          "source": "vadod2021",
+          "value": 1.0
+        },
+        {
+          "source": "borrelli2022",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "key": "oxazepam",
+      "drug": "oxazepam",
+      "value": 10.0,
+      "source": "ashton2007",
+      "status": "outlier",
+      "note": "Ashton exactly; VA/DoD, Borrelli, Brett and Maudsley all give 15.",
+      "alternatives": [
+        {
+          "source": "vadod2021",
+          "value": 15.0
+        },
+        {
+          "source": "borrelli2022",
+          "value": 15.0
+        }
+      ]
+    },
+    {
+      "key": "prazepam",
+      "drug": "prazepam",
+      "value": 7.5,
+      "source": "ashton2007",
+      "status": "verified",
+      "note": "Midpoint of Ashton's 10-20 mg range, halved."
+    },
+    {
+      "key": "quazepam",
+      "drug": "quazepam",
+      "value": 10.0,
+      "source": "ashton2007",
+      "status": "outlier",
+      "note": "Ashton exactly. Note VA/DoD disagrees in the OPPOSITE direction here (5), so switching source would not simply rescale the cohort.",
+      "alternatives": [
+        {
+          "source": "vadod2021",
+          "value": 5.0
+        }
+      ]
+    },
+    {
+      "key": "temazepam",
+      "drug": "temazepam",
+      "value": 10.0,
+      "source": "ashton2007",
+      "status": "verified",
+      "note": "Broad consensus.",
+      "alternatives": [
+        {
+          "source": "vadod2021",
+          "value": 7.5
+        },
+        {
+          "source": "borrelli2022",
+          "value": 10.0
+        }
+      ]
+    },
+    {
+      "key": "triazolam",
+      "drug": "triazolam",
+      "value": 0.25,
+      "source": "ashton2007",
+      "status": "outlier",
+      "note": "Ashton exactly; VA/DoD gives 0.125.",
+      "alternatives": [
+        {
+          "source": "vadod2021",
+          "value": 0.125
+        },
+        {
+          "source": "borrelli2022",
+          "value": 0.25
+        }
+      ]
+    },
+    {
+      "key": "zaleplon",
+      "drug": "zaleplon",
+      "value": 10.0,
+      "source": "ashton2007",
+      "status": "disputed",
+      "note": "Z-drug. The shakiest of the three Z-drug rows: Sanna et al. Eur J Pharmacol 2002;451:103-110 put zaleplon's potency at one-third to one-half that of zolpidem, yet Ashton scores both at 20 mg.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 5.0
+        }
+      ]
+    },
+    {
+      "key": "zolpidem",
+      "drug": "zolpidem",
+      "value": 10.0,
+      "source": "ashton2007",
+      "status": "disputed",
+      "note": "Z-drug. Strong agreement on the value itself (Inada, Brett and the Clinical Handbook all give 10); the open question is whether Z-drugs belong in a benzodiazepine-equivalent measure at all.",
+      "alternatives": [
+        {
+          "source": "inada2015",
+          "value": 10.0
+        },
+        {
+          "source": "who_ddd",
+          "value": 5.0
+        }
+      ]
+    },
+    {
+      "key": "zopiclone",
+      "drug": "zopiclone",
+      "value": 7.5,
+      "source": "ashton2007",
+      "status": "disputed",
+      "note": "Z-drug. Strong agreement on the value (Inada, Brett, Clinical Handbook all 7.5); the scope question is whether Z-drugs belong in this measure.",
+      "alternatives": [
+        {
+          "source": "inada2015",
+          "value": 7.5
+        },
+        {
+          "source": "who_ddd",
+          "value": 3.75
+        }
+      ]
+    }
+  ],
+  "pending": [
+    {
+      "key": "bromazepam",
+      "drug": "bromazepam",
+      "candidate": 2.75,
+      "source": "ashton2007",
+      "reason": "Ashton gives 5-6 mg per diazepam 10; the midpoint halved is 2.75, the same rule already applied to flurazepam, estazolam and prazepam. Cross-checks: Inada 2.5, Brett 3.0. A second candidate value of 0.45 appears commented out in the legacy source - it matches no published source under any anchor (it would make bromazepam ~11x more potent per mg than diazepam) and should be discarded. Two subjects."
+    },
+    {
+      "key": "nitrazepam",
+      "drug": "nitrazepam",
+      "candidate": 5.0,
+      "source": "ashton2007",
+      "reason": "Ashton 10 mg per diazepam 10, halved. BNF, Maudsley, Brett and Inada all agree at 5. One subject."
+    },
+    {
+      "key": "loprazolam",
+      "drug": "loprazolam",
+      "candidate": 0.75,
+      "source": "ashton2007",
+      "reason": "Midpoint of Ashton's 1-2 mg range, halved. NHS SPS/BNF give 0.5-1, the same midpoint. No subject today."
+    },
+    {
+      "key": "lormetazepam",
+      "drug": "lormetazepam",
+      "candidate": 0.75,
+      "source": "ashton2007",
+      "reason": "Midpoint of Ashton's 1-2 mg range, halved. No subject today."
+    },
+    {
+      "key": "flunitrazepam",
+      "drug": "flunitrazepam",
+      "candidate": 0.5,
+      "source": "ashton2007",
+      "reason": "Ashton 1 mg per diazepam 10, halved; Brett agrees. Note the Clinical Handbook and Inada both give 1 - a clean 2x split. One subject."
+    },
+    {
+      "key": "clotiazepam",
+      "drug": "clotiazepam",
+      "candidate": 10.0,
+      "source": "inada2015",
+      "reason": "Clinical Handbook and Inada & Inagaki both give 10 mg per diazepam 5. Not in Ashton. Two subjects."
+    }
+  ],
+  "excluded": [
+    {
+      "key": "lemborexant",
+      "drug": "lemborexant",
+      "reason": "A dual orexin receptor antagonist with no GABA-A activity - not a benzodiazepine, despite being classed BENZODIAZEPINE in the REDCap dictionary (med_id 291; suvorexant is classed OTHER and ramelteon MISC. PSYCHOTROPIC). The only published number is a back-calculated substitution ratio from an uncontrolled single-centre chart review (PMID 38868702); a substitution ratio is not an equivalence. Three subjects."
+    },
+    {
+      "key": "suvorexant",
+      "drug": "suvorexant",
+      "reason": "Dual orexin receptor antagonist; no GABA-A activity, no DDD, no equivalence."
+    },
+    {
+      "key": "daridorexant",
+      "drug": "daridorexant",
+      "reason": "Dual orexin receptor antagonist; no published link to a diazepam scale."
+    },
+    {
+      "key": "ramelteon",
+      "drug": "ramelteon",
+      "reason": "MT1/MT2 melatonin agonist; no GABA-A activity, no equivalence."
+    },
+    {
+      "key": "buspirone",
+      "drug": "buspirone",
+      "reason": "Azapirone 5-HT1A partial agonist with no GABA-A activity and no cross-tolerance with benzodiazepines, so a withdrawal-derived scale cannot place it. Classed NONBENZO ANXIOLYTIC in the dictionary, so it is already outside this measure."
+    },
+    {
+      "key": "remimazolam",
+      "drug": "remimazolam",
+      "reason": "Ultra-short-acting IV benzodiazepine for procedural sedation. No equivalence and no DDD; its context-sensitive half-time makes a mg-day equivalence meaningless."
+    }
+  ]
+}

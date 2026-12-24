@@ -1,0 +1,665 @@
+{
+  "id": "ap_cpz_standard",
+  "label": "Chlorpromazine-based (composite)",
+  "shortLabel": "Standard",
+  "unit": "haloperidol-equivalent mg",
+  "anchor": "chlorpromazine 100 mg/day = haloperidol 2 mg/day = olanzapine 5 mg/day",
+  "formula": "haloperidol_mg = dose_mg * 50 / value",
+  "valueMeaning": "mg of the drug equivalent to 50 mg/day haloperidol (= 25 x the mg per 100 mg chlorpromazine)",
+  "keyedBy": "med_id",
+  "medClass": "ANTIPSYCHOTIC",
+  "provenance": "Not a single published table. Woods 2003 supplies the second-generation drugs, a Davis-derived US textbook list the first-generation ones, and Maudsley Table 1.5 / ICSAD-2 the newer agents - the last on an olanzapine anchor rather than a chlorpromazine one, which is where the rescaling errors arose.",
+  "entries": [
+    {
+      "key": 238,
+      "drug": "amisulpride/Solian",
+      "value": 1875.0,
+      "source": "woods2003",
+      "status": "unsourced",
+      "note": "Found in no published source. Identical to this table's quetiapine value, which suggests a copy. Published options are 116.3 (Gardner 2010), 133 (DDD) or 200 (Maudsley).",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 2907.5
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 3325.0
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 5000.0
+        }
+      ]
+    },
+    {
+      "key": 305,
+      "drug": "aripiprazole/Abilify",
+      "value": 187.5,
+      "source": "woods2003",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 125.0
+        },
+        {
+          "source": "icsad2",
+          "value": 187.5
+        }
+      ]
+    },
+    {
+      "key": 725,
+      "drug": "aripiprazole/Abilify ACUTE INJECTION",
+      "value": 187.5,
+      "source": "woods2003",
+      "status": "disputed",
+      "note": "Acute injection carrying the oral factor."
+    },
+    {
+      "key": 547,
+      "drug": "aripiprazole LAI/Abilify Maintena",
+      "value": 187.5,
+      "source": "woods2003",
+      "status": "disputed",
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+    },
+    {
+      "key": 723,
+      "drug": "aripiprazole lauroxil LAI/Aristada",
+      "value": 187.5,
+      "source": "woods2003",
+      "status": "disputed",
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+    },
+    {
+      "key": 530,
+      "drug": "asenapine/Saphris",
+      "value": 125.0,
+      "source": "maudsley_t15",
+      "status": "verified",
+      "note": "Maudsley T1.5 (10 mg per olanzapine 10) halved correctly; ICSAD-2 agrees.",
+      "alternatives": [
+        {
+          "source": "icsad2",
+          "value": 125.0
+        }
+      ]
+    },
+    {
+      "key": 732,
+      "drug": "asenapine patch/Secuado",
+      "value": 125.0,
+      "source": "maudsley_t15",
+      "status": "defect",
+      "note": "WRONG med_id. 732 is 'Puberty blockers' in the REDCap dictionary; asenapine patch/Secuado is 729. Inert today because 732 is UNCATEGORIZED and the lookup is gated on med_class = ANTIPSYCHOTIC. Held."
+    },
+    {
+      "key": 574,
+      "drug": "brexpiprazole/Rexulti",
+      "value": 25.0,
+      "source": "maudsley_t15",
+      "status": "verified",
+      "note": "Maudsley T1.5 halved correctly; ICSAD-2 agrees.",
+      "alternatives": [
+        {
+          "source": "icsad2",
+          "value": 25.0
+        }
+      ]
+    },
+    {
+      "key": 721,
+      "drug": "cariprazine/Vraylar",
+      "value": 18.75,
+      "source": "maudsley_t15",
+      "status": "disputed",
+      "note": "Matches Maudsley T1.5 (1.5 per olanzapine 10) halved. ICSAD-2 gives 6 per olanzapine 20, i.e. 1.5 on this scale - 2x this value. A source choice, not an error.",
+      "alternatives": [
+        {
+          "source": "maudsley_t15",
+          "value": 18.75
+        },
+        {
+          "source": "icsad2",
+          "value": 37.5
+        }
+      ]
+    },
+    {
+      "key": 256,
+      "drug": "chlorpromazine/Thorazine",
+      "value": 2500.0,
+      "source": "woods2003",
+      "status": "verified"
+    },
+    {
+      "key": 257,
+      "drug": "chlorpromazine/Thorazine ACUTE INJECTION",
+      "value": 2500.0,
+      "source": "woods2003",
+      "status": "disputed",
+      "note": "Acute injection carrying the oral factor."
+    },
+    {
+      "key": 69,
+      "drug": "clozapine/Clozaril",
+      "value": 2500.0,
+      "source": "ddd_leucht2016",
+      "status": "outlier",
+      "note": "Equals the DDD-derived value and nothing else. Gardner 2010 gives 66.7 per CPZ 100; ED95 and minimum-effective-dose methods imply 180-200. Woods could not derive a clozapine value (no fixed-dose studies), so the widely repeated 'Woods = 50' is unverified.",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 1667.5
+        },
+        {
+          "source": "med_leucht2014",
+          "value": 5000.0
+        }
+      ]
+    },
+    {
+      "key": 403,
+      "drug": "droperidol/Inapsine",
+      "value": 100.0,
+      "source": "gardner2010",
+      "status": "unsourced",
+      "note": "No source gives 4 per CPZ 100 (Gardner 1.67, Leucht SAI 0.83). Droperidol has no oral maintenance role; consider excluding it from a maintenance-exposure measure.",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 41.75
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 20.75
+        }
+      ]
+    },
+    {
+      "key": 727,
+      "drug": "droperidol/Inapsine ACUTE INJECTION",
+      "value": 100.0,
+      "source": "gardner2010",
+      "status": "disputed",
+      "note": "Acute injection carrying the oral factor."
+    },
+    {
+      "key": 220,
+      "drug": "fluphenazine/Prolixin/Permitil",
+      "value": 50.0,
+      "source": "davis_textbook",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 50.0
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 50.0
+        }
+      ]
+    },
+    {
+      "key": 222,
+      "drug": "fluphenazine LAI/Prolixin Decanoate",
+      "value": 50.0,
+      "source": "davis_textbook",
+      "status": "disputed",
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+    },
+    {
+      "key": 122,
+      "drug": "haloperidol/Haldol",
+      "value": 50.0,
+      "source": "woods2003",
+      "status": "verified",
+      "note": "Anchor: chlorpromazine 100 = haloperidol 2.",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 41.75
+        }
+      ]
+    },
+    {
+      "key": 123,
+      "drug": "haloperidol/Haldol ACUTE INJECTION",
+      "value": 50.0,
+      "source": "woods2003",
+      "status": "disputed",
+      "note": "Acute injection carrying the oral factor."
+    },
+    {
+      "key": 124,
+      "drug": "haloperidol LAI/Haldol Decanoate",
+      "value": 50.0,
+      "source": "woods2003",
+      "status": "disputed",
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+    },
+    {
+      "key": 532,
+      "drug": "iloperidone/Fanapt",
+      "value": 100.0,
+      "source": "maudsley_t15",
+      "status": "disputed",
+      "note": "Matches neither source: Maudsley T1.5 halved gives 6 and ICSAD-2 gives 5 on this scale. ICSAD-2 rated its iloperidone confidence Low.",
+      "alternatives": [
+        {
+          "source": "maudsley_t15",
+          "value": 150.0
+        },
+        {
+          "source": "icsad2",
+          "value": 125.0
+        }
+      ]
+    },
+    {
+      "key": 728,
+      "drug": "lumateperone/Caplyta",
+      "value": 525.0,
+      "source": "maudsley_t15",
+      "status": "defect",
+      "note": "2x scale slip. Maudsley T1.5 (21 mg per olanzapine 10) and ICSAD-2 (42 per olanzapine 20) both give 10.5 on this table's scale; the olanzapine-10 figure was carried across unhalved. The ED95 estimate (Furukawa 2026) corroborates ~11. Cross-check: the factor here is 50/525 = 0.095 against Leucht's 0.182, while olanzapine's two factors agree within 4%. Held.",
+      "alternatives": [
+        {
+          "source": "maudsley_t15",
+          "value": 262.5
+        },
+        {
+          "source": "icsad2",
+          "value": 262.5
+        }
+      ]
+    },
+    {
+      "key": 540,
+      "drug": "lurasidone/Latuda",
+      "value": 1500.0,
+      "source": "maudsley_t15",
+      "status": "defect",
+      "note": "Too weak. Maudsley T1.5 halved gives 40 and ICSAD-2 gives 30 on this scale; 60 is the un-halved olanzapine-10 value. The sources disagree on the right number, so the correction needs a choice. Held.",
+      "alternatives": [
+        {
+          "source": "maudsley_t15",
+          "value": 1000.0
+        },
+        {
+          "source": "icsad2",
+          "value": 750.0
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 500.0
+        }
+      ]
+    },
+    {
+      "key": 201,
+      "drug": "olanzapine/Zyprexa/Symbyax/Lybalvi",
+      "value": 125.0,
+      "source": "woods2003",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 83.25
+        },
+        {
+          "source": "icsad2",
+          "value": 83.25
+        }
+      ]
+    },
+    {
+      "key": 726,
+      "drug": "olanzapine/Zyprexa ACUTE INJECTION",
+      "value": 125.0,
+      "source": "woods2003",
+      "status": "disputed",
+      "note": "Acute injection carrying the oral factor."
+    },
+    {
+      "key": 720,
+      "drug": "olanzapine LAI/Relprevv",
+      "value": 125.0,
+      "source": "woods2003",
+      "status": "disputed",
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+    },
+    {
+      "key": 531,
+      "drug": "paliperidone/Invega",
+      "value": 50.0,
+      "source": "woods2003",
+      "status": "verified",
+      "note": "ICSAD-2 agrees at 2.0 per CPZ 100.",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 37.5
+        },
+        {
+          "source": "icsad2",
+          "value": 50.0
+        }
+      ]
+    },
+    {
+      "key": 546,
+      "drug": "paliperidone palmitate LAI/Invega Sustenna",
+      "value": 50.0,
+      "source": "woods2003",
+      "status": "disputed",
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision. Leucht's calculator additionally requires PP1M to be divided by 12.5 rather than by the injection interval (Gopal et al. Curr Med Res Opin 2010;26:377-387)."
+    },
+    {
+      "key": 722,
+      "drug": "paliperidone palmitate LAI/Invega Trinza",
+      "value": 50.0,
+      "source": "woods2003",
+      "status": "disputed",
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+    },
+    {
+      "key": 408,
+      "drug": "pimozide/Orap",
+      "value": 50.0,
+      "source": "davis_textbook",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 33.25
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 33.25
+        }
+      ]
+    },
+    {
+      "key": 110,
+      "drug": "amitriptyline perphenazine/Etrafon/Etrafon Forte/Triavil",
+      "value": 200.0,
+      "source": "davis_textbook",
+      "status": "disputed",
+      "note": "Combination product (amitriptyline + perphenazine). The recorded dose is ambiguous - which component does it refer to? Flagged '???' in the original source. Absent from the Leucht table, so the two tables disagree on whether this drug counts at all."
+    },
+    {
+      "key": 270,
+      "drug": "perphenazine/Trilafon",
+      "value": 200.0,
+      "source": "davis_textbook",
+      "status": "verified",
+      "note": "Matches Bazire 2007 (8); Maudsley gives 10.",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 125.0
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 250.0
+        }
+      ]
+    },
+    {
+      "key": 271,
+      "drug": "perphenazine/Trilafon ACUTE INJECTION",
+      "value": 200.0,
+      "source": "davis_textbook",
+      "status": "disputed",
+      "note": "Acute injection carrying the oral factor."
+    },
+    {
+      "key": 235,
+      "drug": "quetiapine/Seroquel",
+      "value": 1875.0,
+      "source": "woods2003",
+      "status": "outlier",
+      "note": "Woods 2003 exactly, but Woods is now a ~2x outlier: Gardner 2010 and ICSAD-2 give 125 and the DDD method 133 per CPZ 100.",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 3125.0
+        },
+        {
+          "source": "icsad2",
+          "value": 3125.0
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 3325.0
+        }
+      ]
+    },
+    {
+      "key": 300,
+      "drug": "risperidone/Risperdal",
+      "value": 50.0,
+      "source": "woods2003",
+      "status": "outlier",
+      "note": "Woods 2003 exactly. ICSAD-2 and Gardner 2010 both put risperidone at 1.0 per CPZ 100, i.e. twice as potent as this table.",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 25.0
+        },
+        {
+          "source": "icsad2",
+          "value": 25.0
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 41.75
+        }
+      ]
+    },
+    {
+      "key": 425,
+      "drug": "risperidone LAI/Risperdal Consta",
+      "value": 50.0,
+      "source": "woods2003",
+      "status": "disputed",
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+    },
+    {
+      "key": 452,
+      "drug": "risperidone SC LAI/Perseris",
+      "value": 50.0,
+      "source": "woods2003",
+      "status": "disputed",
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+    },
+    {
+      "key": 184,
+      "drug": "thiothixene/Navane",
+      "value": 100.0,
+      "source": "davis_textbook",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 125.0
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 250.0
+        }
+      ]
+    },
+    {
+      "key": 158,
+      "drug": "thioridazine/Mellaril",
+      "value": 2500.0,
+      "source": "davis_textbook",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 2082.5
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 2500.0
+        }
+      ]
+    },
+    {
+      "key": 244,
+      "drug": "trifluoperazine/Stelazine",
+      "value": 125.0,
+      "source": "davis_textbook",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 83.25
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 125.0
+        }
+      ]
+    },
+    {
+      "key": 245,
+      "drug": "trifluoperazine/Stelazine ACUTE INJECTION",
+      "value": 125.0,
+      "source": "davis_textbook",
+      "status": "disputed",
+      "note": "Acute injection carrying the oral factor."
+    },
+    {
+      "key": 304,
+      "drug": "ziprasidone/Geodon",
+      "value": 1500.0,
+      "source": "woods2003",
+      "status": "outlier",
+      "note": "Woods 2003 exactly, but Gardner 2010 and ICSAD-2 both give 26.7 per CPZ 100 - this table is ~2x less potent.",
+      "alternatives": [
+        {
+          "source": "gardner2010",
+          "value": 667.5
+        },
+        {
+          "source": "icsad2",
+          "value": 667.5
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 667.5
+        }
+      ]
+    },
+    {
+      "key": 724,
+      "drug": "ziprasidone/Geodon ACUTE INJECTION",
+      "value": 1500.0,
+      "source": "woods2003",
+      "status": "disputed",
+      "note": "Acute injection carrying the oral factor."
+    },
+    {
+      "key": 538,
+      "drug": "ziprasidone/Geodon or placebo (Blinded)",
+      "value": 1500.0,
+      "source": "woods2003",
+      "status": "verified",
+      "note": "Blinded-study code. Classed SPECIAL CODE in the REDCap dictionary, not ANTIPSYCHOTIC, so this factor is never reached by the class-gated lookup."
+    }
+  ],
+  "pending": [
+    {
+      "key": 150,
+      "drug": "loxapine/Loxitane",
+      "candidate": null,
+      "reason": "No agreed value: Leucht DDD gives 33.3 and Gardner 2010 gives 10 per CPZ 100, a 3x disagreement. Absent from Maudsley and Bazire."
+    },
+    {
+      "key": 151,
+      "drug": "loxapine/Loxitane ACUTE INJECTION",
+      "candidate": null,
+      "reason": "See loxapine oral."
+    },
+    {
+      "key": 178,
+      "drug": "molindone/Moban",
+      "candidate": null,
+      "reason": "Leucht DDD and Gardner 2010 agree at 16.7 per CPZ 100; Maudsley T1.5 lists 50 mg on its olanzapine-10 scale (= 25 here)."
+    },
+    {
+      "key": 248,
+      "drug": "chlorprothixene/Taractan",
+      "candidate": null,
+      "reason": "Published values span 2.3x: 100 (DDD), 83.3 (Gardner), 43.9 (Davis 1974)."
+    },
+    {
+      "key": 405,
+      "drug": "methotrimeprazine/Levoprome",
+      "candidate": null,
+      "reason": "Levomepromazine. DDD gives 100 and Gardner 66.7/50 per CPZ 100; Maudsley gives a licensed maximum only and Bazire says 'not established'."
+    },
+    {
+      "key": 406,
+      "drug": "mesoridazine/Serentil",
+      "candidate": null,
+      "reason": "Withdrawn drug; no value located in the sources checked."
+    },
+    {
+      "key": 11,
+      "drug": "mesoridazine/Serentil ACUTE INJECTION",
+      "candidate": null,
+      "reason": "See mesoridazine oral."
+    },
+    {
+      "key": 409,
+      "drug": "sertindole/Serdolect",
+      "candidate": null,
+      "reason": "Leucht DDD 5.33, Gardner 3.33, ICSAD-2 3.33 per CPZ 100."
+    },
+    {
+      "key": 410,
+      "drug": "triflupromazine/Vesprin",
+      "candidate": null,
+      "reason": "Withdrawn drug; no value located in the sources checked."
+    },
+    {
+      "key": 13,
+      "drug": "triflupromazine/Vesprin ACUTE INJECTION",
+      "candidate": null,
+      "reason": "See triflupromazine oral."
+    },
+    {
+      "key": 729,
+      "drug": "asenapine patch/Secuado",
+      "candidate": 125.0,
+      "reason": "The correct med_id for the asenapine patch. The factor is currently attached to 732 (Puberty blockers) by mistake. Moving it changes no number today."
+    },
+    {
+      "key": 761,
+      "drug": "aripiprazole LAI/Abilify Asimtufii",
+      "candidate": null,
+      "reason": "2-monthly aripiprazole. Needs the LAI conversion decision before a factor can be meaningful."
+    },
+    {
+      "key": 767,
+      "drug": "sulpiride/Dolmatil",
+      "candidate": 5000.0,
+      "reason": "Maudsley Table 1.4 gives sulpiride 200 mg per CPZ 100 (= 5000 on this scale). The value already sits unused in the legacy drug_equivalent_dose dict; med_id 767 now exists in the dictionary, so it can be folded in."
+    }
+  ],
+  "excluded": [
+    {
+      "key": 735,
+      "drug": "xanomeline+trospium-chloride/Cobenfy",
+      "reason": "No D2 receptor affinity, so a dopamine-potency equivalence is conceptually incoherent. No DDD, no consensus equivalent and no ED95 exists (Furukawa et al. 2026 found none). Leave null rather than invent a number."
+    }
+  ]
+}

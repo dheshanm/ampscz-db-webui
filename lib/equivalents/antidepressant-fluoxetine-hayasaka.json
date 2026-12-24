@@ -1,0 +1,334 @@
+{
+  "id": "ad_fluoxetine_hayasaka",
+  "label": "Hayasaka 2015 fluoxetine equivalents",
+  "shortLabel": "Hayasaka",
+  "unit": "fluoxetine-equivalent mg",
+  "anchor": "fluoxetine 40 mg/day",
+  "formula": "fluoxetine_mg = dose_mg * 40 / value",
+  "valueMeaning": "mg of the drug equivalent to 40 mg fluoxetine",
+  "keyedBy": "drug_name",
+  "keyRule": "med_name.split('/')[0].toLowerCase().split(' ')[0]",
+  "medClass": "ANTIDEPRESSANT",
+  "provenance": "Hayasaka et al. 2015, Table 1, primary-analysis column: 23 of 24 values match digit for digit. Citalopram is the exception - the paper lists it as 'n.a.'.",
+  "entries": [
+    {
+      "key": "fluoxetine",
+      "drug": "fluoxetine",
+      "value": 40.0,
+      "source": "hayasaka2015",
+      "status": "verified"
+    },
+    {
+      "key": "agomelatine",
+      "drug": "agomelatine",
+      "value": 53.2,
+      "source": "hayasaka2015",
+      "status": "verified"
+    },
+    {
+      "key": "amitriptyline",
+      "drug": "amitriptyline",
+      "value": 122.3,
+      "source": "hayasaka2015",
+      "status": "verified",
+      "note": "Same indication caveat as trazodone: low-dose use for pain or migraine prophylaxis still scores as antidepressant exposure.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 150.0
+        }
+      ]
+    },
+    {
+      "key": "bupropion",
+      "drug": "bupropion",
+      "value": 348.5,
+      "source": "hayasaka2015",
+      "status": "verified"
+    },
+    {
+      "key": "citalopram",
+      "drug": "citalopram",
+      "value": 36.0,
+      "source": "hayasaka2015",
+      "status": "unsourced",
+      "note": "Hayasaka lists citalopram as 'n.a.' - they found no eligible trials. No published table yields 36; the only arithmetic reaching it is 2 x escitalopram 18, i.e. an in-house racemate/enantiomer extrapolation. Furukawa 2019 Table 1 gives a citable 40. Held.",
+      "alternatives": [
+        {
+          "source": "furukawa2019",
+          "value": 40.0
+        },
+        {
+          "source": "who_ddd",
+          "value": 40.0
+        }
+      ]
+    },
+    {
+      "key": "clomipramine",
+      "drug": "clomipramine",
+      "value": 116.1,
+      "source": "hayasaka2015",
+      "status": "verified"
+    },
+    {
+      "key": "desipramine",
+      "drug": "desipramine",
+      "value": 196.3,
+      "source": "hayasaka2015",
+      "status": "verified"
+    },
+    {
+      "key": "dothiepin",
+      "drug": "dothiepin",
+      "value": 154.8,
+      "source": "hayasaka2015",
+      "status": "verified"
+    },
+    {
+      "key": "doxepin",
+      "drug": "doxepin",
+      "value": 140.1,
+      "source": "hayasaka2015",
+      "status": "outlier",
+      "note": "The one drug that failed the authors' own sensitivity analysis: 140.1 in the primary analysis against 93.2 / 181.3 / 196.3 in sensitivity analyses 1, 3 and 4."
+    },
+    {
+      "key": "escitalopram",
+      "drug": "escitalopram",
+      "value": 18.0,
+      "source": "hayasaka2015",
+      "status": "verified",
+      "note": "Graded LOW quality by the authors: a single 325-patient trial. One of the three most-prescribed drugs in this cohort, so a large share of antidepressant exposure rests on it.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 20.0
+        }
+      ]
+    },
+    {
+      "key": "fluvoxamine",
+      "drug": "fluvoxamine",
+      "value": 143.3,
+      "source": "hayasaka2015",
+      "status": "verified"
+    },
+    {
+      "key": "imipramine",
+      "drug": "imipramine",
+      "value": 137.2,
+      "source": "hayasaka2015",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 200.0
+        }
+      ]
+    },
+    {
+      "key": "lofepramine",
+      "drug": "lofepramine",
+      "value": 250.2,
+      "source": "hayasaka2015",
+      "status": "verified",
+      "note": "Graded LOW quality: a single 122-patient trial."
+    },
+    {
+      "key": "matprotiline",
+      "drug": "matprotiline",
+      "value": 118.0,
+      "source": "hayasaka2015",
+      "status": "defect",
+      "note": "MISSPELLING of maprotiline. The value 118.0 is correct per Hayasaka, but the key can never match a med_name, so the entry is inert. Fixing the spelling is numerically a no-op: no cohort subject is on maprotiline."
+    },
+    {
+      "key": "mianserin",
+      "drug": "mianserin",
+      "value": 101.1,
+      "source": "hayasaka2015",
+      "status": "verified",
+      "note": "Graded LOW quality: a single 65-patient trial."
+    },
+    {
+      "key": "mirtazapine",
+      "drug": "mirtazapine",
+      "value": 50.9,
+      "source": "hayasaka2015",
+      "status": "verified",
+      "note": "Same indication caveat: low-dose use for sleep or appetite.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 60.0
+        }
+      ]
+    },
+    {
+      "key": "moclobemide",
+      "drug": "moclobemide",
+      "value": 575.2,
+      "source": "hayasaka2015",
+      "status": "verified"
+    },
+    {
+      "key": "nefazodone",
+      "drug": "nefazodone",
+      "value": 535.2,
+      "source": "hayasaka2015",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 800.0
+        }
+      ]
+    },
+    {
+      "key": "nortriptyline",
+      "drug": "nortriptyline",
+      "value": 100.9,
+      "source": "hayasaka2015",
+      "status": "verified",
+      "note": "Graded LOW quality: a single 205-patient trial."
+    },
+    {
+      "key": "paroxetine",
+      "drug": "paroxetine",
+      "value": 34.0,
+      "source": "hayasaka2015",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 40.0
+        }
+      ]
+    },
+    {
+      "key": "reboxetine",
+      "drug": "reboxetine",
+      "value": 11.5,
+      "source": "hayasaka2015",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 16.0
+        }
+      ]
+    },
+    {
+      "key": "sertraline",
+      "drug": "sertraline",
+      "value": 98.5,
+      "source": "hayasaka2015",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 100.0
+        }
+      ]
+    },
+    {
+      "key": "trazodone",
+      "drug": "trazodone",
+      "value": 401.4,
+      "source": "hayasaka2015",
+      "status": "verified",
+      "note": "Indication caveat: trazodone 50 mg at bedtime for insomnia - common in a CHR cohort and rarely an antidepressant prescription - scores ~5 fluoxetine-equivalent mg/day here. No published source handles indication-specific dosing. Because insomnia is itself a prodromal feature, this misclassification is differential with respect to the outcome.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 600.0
+        }
+      ]
+    },
+    {
+      "key": "venlafaxine",
+      "drug": "venlafaxine",
+      "value": 149.4,
+      "source": "hayasaka2015",
+      "status": "verified",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 200.0
+        }
+      ]
+    }
+  ],
+  "pending": [
+    {
+      "key": "duloxetine",
+      "drug": "duloxetine",
+      "candidate": 120.0,
+      "source": "who_ddd",
+      "reason": "No RCT-derived equivalent exists; 2 x the WHO DDD of 60 mg, the fallback Furukawa 2019 themselves used where Hayasaka had no data. 84 subjects - the largest gap."
+    },
+    {
+      "key": "desvenlafaxine",
+      "drug": "desvenlafaxine",
+      "candidate": 100.0,
+      "source": "who_ddd",
+      "reason": "2 x WHO DDD 50 mg. No RCT-derived equivalent. 66 subjects."
+    },
+    {
+      "key": "vortioxetine",
+      "drug": "vortioxetine",
+      "candidate": 20.0,
+      "source": "who_ddd",
+      "reason": "2 x WHO DDD 10 mg. No RCT-derived equivalent. 29 subjects."
+    },
+    {
+      "key": "levomilnacipran",
+      "drug": "levomilnacipran",
+      "candidate": 80.0,
+      "source": "who_ddd",
+      "reason": "2 x WHO DDD 40 mg. One subject."
+    },
+    {
+      "key": "tranylcypromine",
+      "drug": "tranylcypromine",
+      "candidate": 20.0,
+      "source": "who_ddd",
+      "reason": "2 x WHO DDD 10 mg. Irreversible MAOI - no RCT-derived equivalent exists for any irreversible MAOI, so the scale is incomplete at the high-severity end. One subject."
+    },
+    {
+      "key": "opipramol",
+      "drug": "opipramol",
+      "candidate": 300.0,
+      "source": "who_ddd",
+      "reason": "2 x WHO DDD 150 mg. One subject."
+    }
+  ],
+  "excluded": [
+    {
+      "key": "vilazodone",
+      "drug": "vilazodone",
+      "reason": "WHO has assigned the ATC code N06AX24 but NO DDD, and no RCT-derived equivalent exists. Genuinely unsourceable. Seven subjects."
+    },
+    {
+      "key": "esketamine",
+      "drug": "esketamine",
+      "reason": "Intermittent in-clinic nasal dosing (56/84 mg once or twice weekly), not a daily oral dose. Placing it on a daily mg-day scale is not defensible; it belongs in a separate exposure term. Two subjects."
+    },
+    {
+      "key": "amitriptyline+ chlordiazepoxide",
+      "drug": "amitriptyline+ chlordiazepoxide",
+      "reason": "Combination product (Limbitrol). The recorded dose is ambiguous - it could refer to either component - and the chlordiazepoxide half is a benzodiazepine that this ANTIDEPRESSANT-classed record would never contribute to the benzodiazepine measure. The current key rule yields 'amitriptyline+', which matches nothing; excluding it makes that explicit. One subject."
+    },
+    {
+      "key": "ketamine",
+      "drug": "ketamine",
+      "reason": "med_id 763, classed ANTIDEPRESSANT. Intermittent infusion dosing, as for esketamine; no fluoxetine equivalent exists."
+    },
+    {
+      "key": "s-adenosyl",
+      "drug": "s-adenosyl",
+      "reason": "S-adenosyl methionine (med_id 768). A supplement; no DDD and no RCT-derived equivalent."
+    }
+  ]
+}

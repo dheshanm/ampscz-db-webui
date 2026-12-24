@@ -1,127 +1,127 @@
 /**
- * Dose equivalence tables, copied from ampscz-formsdb/formsdb/constants.py
- * (med_idx_drug_equivalent_dose, med_idx_drug_equivalent_dose_leucht,
- * benzodiazepine_diazepam_5mg_drug_equivalent_dose).
+ * Dose equivalence tables.
  *
- * Keep them identical: `pnpm test:parity` compares the results with
- * forms_derived.medication_derived.
+ * The values live in `lib/equivalents/*.json`, one file per table, each entry carrying its own
+ * source id, a status and the published alternatives. `lib/equivalents/sources.json` holds the
+ * citations. Data rather than code, so a reviewer who reads neither TypeScript nor Python can
+ * check a factor against its paper, and so a change shows up as a one-line diff.
+ *
+ * The same files are the canonical copy in ampscz-formsdb (`formsdb/equivalents/`), which
+ * loads them in `constants.py`. `pnpm equivalents:check` fails if the two copies differ; the
+ * numbers themselves are checked against the pipeline's output by `pnpm test:parity`.
+ *
+ * Provenance and the open questions: `docs/medication-equivalents-sources.md`.
  */
+import apCpzJson from "./equivalents/antipsychotic-chlorpromazine.json";
+import apLeuchtJson from "./equivalents/antipsychotic-haloperidol-leucht.json";
+import adHayasakaJson from "./equivalents/antidepressant-fluoxetine-hayasaka.json";
+import bzdAshtonJson from "./equivalents/benzodiazepine-diazepam-ashton.json";
+import sourcesJson from "./equivalents/sources.json";
+
+/**
+ * How far a value can be trusted:
+ * - `verified` matches the source it cites
+ * - `outlier` matches its source, but that source disagrees with current consensus
+ * - `disputed` published sources disagree, so a choice is needed
+ * - `unsourced` no published source was found
+ * - `defect` a known error (a swap, a wrong key, a typo), held pending sign-off
+ */
+export type EquivalenceStatus = "verified" | "outlier" | "disputed" | "unsourced" | "defect";
+
+/** Statuses that need a human decision, in the order the review page shows them. */
+export const NEEDS_REVIEW: readonly EquivalenceStatus[] = ["defect", "disputed", "unsourced", "outlier"];
+
+/** The same drug on another published scale, converted to this table's units. */
+export interface Alternative {
+  source: string;
+  value: number;
+}
+
+export interface EquivalenceEntry {
+  /** `med_id` for the antipsychotic tables, a lowercased drug name for the others. */
+  key: string | number;
+  drug: string;
+  value: number;
+  source: string;
+  status: EquivalenceStatus;
+  note?: string;
+  alternatives?: Alternative[];
+}
+
+/** A drug that belongs in the table but whose factor is not yet agreed. `candidate` is a proposal, not in use. */
+export interface PendingEntry {
+  key: string | number;
+  drug: string;
+  candidate: number | null;
+  source?: string;
+  reason: string;
+}
+
+/** A drug deliberately left out, so that the absence reads as a decision rather than an oversight. */
+export interface ExcludedEntry {
+  key: string | number;
+  drug: string;
+  reason: string;
+}
+
+export interface EquivalenceTable {
+  id: string;
+  label: string;
+  shortLabel: string;
+  unit: string;
+  anchor: string;
+  formula: string;
+  valueMeaning: string;
+  keyedBy: "med_id" | "drug_name";
+  keyRule?: string;
+  medClass: string;
+  provenance: string;
+  /** An open question about what the table should cover, as opposed to what a value should be. */
+  scopeQuestion?: string;
+  entries: EquivalenceEntry[];
+  pending: PendingEntry[];
+  excluded: ExcludedEntry[];
+}
+
+export interface EquivalenceSource {
+  citation: string;
+  pmid?: string;
+  doi?: string;
+  url?: string;
+  method: string;
+  /** What the source's own authors warn about, where they warn. */
+  caveat?: string;
+}
+
+const table = (json: unknown) => json as EquivalenceTable;
+
+export const AP_CPZ_TABLE = table(apCpzJson);
+export const AP_LEUCHT_TABLE = table(apLeuchtJson);
+export const BZD_TABLE = table(bzdAshtonJson);
+export const AD_TABLE = table(adHayasakaJson);
+
+/** Every table, in the order the review page lists them. */
+export const EQUIVALENCE_TABLES: readonly EquivalenceTable[] = [AP_CPZ_TABLE, AP_LEUCHT_TABLE, BZD_TABLE, AD_TABLE];
+
+export const SOURCES = (sourcesJson as { sources: Record<string, EquivalenceSource> }).sources;
+
+export const getSource = (id: string): EquivalenceSource | undefined => SOURCES[id];
+
+/** key -> value, for the hot lookup in `doseFactor`. */
+function lookup(t: EquivalenceTable): Record<string | number, number> {
+  const out: Record<string | number, number> = {};
+  for (const e of t.entries) out[e.key] = e.value;
+  return out;
+}
 
 /** Antipsychotics by med_id: dose equivalent to 50 (haloperidol = 50). mg haloperidol = mg × 50 / value. */
-export const AP_EQUIVALENT_DOSE: Readonly<Record<number, number>> = {
-  238: 1875, // amisulpride/Solian
-  305: 187.5, // aripiprazole/Abilify
-  725: 187.5, // aripiprazole/Abilify ACUTE INJECTION
-  547: 187.5, // aripiprazole LAI/Abilify Maintena
-  723: 187.5, // aripiprazole lauroxil LAI/Aristada
-  530: 125, // asenapine/Saphris
-  732: 125, // asenapine patch/Secuado
-  574: 25, // brexpiprazole/Rexulti
-  721: 18.75, // cariprazine/Vraylar
-  256: 2500, // chlorpromazine/Thorazine
-  257: 2500, // chlorpromazine/Thorazine ACUTE INJECTION
-  69: 2500, // clozapine/Clozaril
-  403: 100, // droperidol/Inapsine
-  727: 100, // droperidol/Inapsine ACUTE INJECTION
-  220: 50, // fluphenazine/Prolixin/Permitil
-  222: 50, // fluphenazine LAI/Prolixin Decanoate
-  122: 50, // haloperidol/Haldol
-  123: 50, // haloperidol/Haldol ACUTE INJECTION
-  124: 50, // haloperidol LAI/Haldol Decanoate
-  532: 100, // iloperidone/Fanapt
-  728: 525, // lumateperone/Caplyta
-  540: 1500, // lurasidone/Latuda
-  201: 125, // olanzapine/Zyprexa/Symbyax/Lybalvi
-  726: 125, // olanzapine/Zyprexa ACUTE INJECTION
-  720: 125, // olanzapine LAI/Relprevv
-  531: 50, // paliperidone/Invega
-  546: 50, // paliperidone palmitate LAI/Invega Sustenna
-  722: 50, // paliperidone palmitate LAI/Invega Trinza
-  408: 50, // pimozide/Orap
-  110: 200, // amitriptyline perphenazine/Etrafon/Etrafon Forte/Triavil
-  270: 200, // perphenazine/Trilafon
-  271: 200, // perphenazine/Trilafon ACUTE INJECTION
-  235: 1875, // quetiapine/Seroquel
-  300: 50, // risperidone/Risperdal
-  425: 50, // risperidone LAI/Risperdal Consta
-  452: 50, // risperidone SC LAI/Perseris
-  184: 100, // thiothixene/Navane
-  158: 2500, // thioridazine/Mellaril
-  244: 125, // trifluoperazine/Stelazine
-  245: 125, // trifluoperazine/Stelazine ACUTE INJECTION
-  304: 1500, // ziprasidone/Geodon
-  724: 1500, // ziprasidone/Geodon ACUTE INJECTION
-  538: 1500, // ziprasidone/Geodon or placebo (Blinded)
-};
+export const AP_EQUIVALENT_DOSE: Readonly<Record<number, number>> = lookup(AP_CPZ_TABLE);
 
 /** Antipsychotics by med_id, Leucht table. mg haloperidol = mg × value. */
-export const AP_LEUCHT_FACTOR: Readonly<Record<number, number>> = {
-  238: 0.01089, // amisulpride/Solian
-  305: 0.55043, // aripiprazole/Abilify
-  725: 0.53, // aripiprazole/Abilify ACUTE INJECTION
-  547: 0.38311, // aripiprazole LAI/Abilify Maintena
-  723: 0.43923, // aripiprazole lauroxil LAI/Aristada
-  530: 0.42285, // asenapine/Saphris
-  732: 0.67191, // asenapine patch/Secuado
-  574: 1.88204, // brexpiprazole/Rexulti
-  721: 0.82962, // cariprazine/Vraylar
-  256: 0.01073, // chlorpromazine/Thorazine
-  257: 0.05, // chlorpromazine/Thorazine ACUTE INJECTION
-  69: 0.01043, // clozapine/Clozaril
-  403: 0.83454, // droperidol/Inapsine
-  727: 3.2, // droperidol/Inapsine ACUTE INJECTION
-  220: 1, // fluphenazine/Prolixin/Permitil
-  222: 4.63634, // fluphenazine LAI/Prolixin Decanoate
-  122: 1, // haloperidol/Haldol
-  123: 1, // haloperidol/Haldol ACUTE INJECTION
-  124: 1.54545, // haloperidol LAI/Haldol Decanoate
-  532: 0.31446, // iloperidone/Fanapt
-  728: 0.18238, // lumateperone/Caplyta
-  540: 0.04305, // lurasidone/Latuda
-  201: 0.41727, // olanzapine/Zyprexa/Symbyax/Lybalvi
-  726: 0.5, // olanzapine/Zyprexa ACUTE INJECTION
-  720: 0.31972, // olanzapine LAI/Relprevv
-  531: 0.47416, // paliperidone/Invega
-  546: 0.65954, // paliperidone palmitate LAI/Invega Sustenna
-  722: 0.56532, // paliperidone palmitate LAI/Invega Trinza
-  408: 1.04318, // pimozide/Orap
-  270: 0.28005, // perphenazine/Trilafon
-  271: 0.5, // perphenazine/Trilafon ACUTE INJECTION
-  235: 0.01313, // quetiapine/Seroquel
-  300: 1.01118, // risperidone/Risperdal
-  425: 2.42396, // risperidone LAI/Risperdal Consta
-  452: 1.987, // risperidone SC LAI/Perseris
-  184: 0.27957, // thiothixene/Navane
-  158: 0.01669, // thioridazine/Mellaril
-  244: 0.41727, // trifluoperazine/Stelazine
-  245: 1, // trifluoperazine/Stelazine ACUTE INJECTION
-  304: 0.03396, // ziprasidone/Geodon
-  724: 0.25, // ziprasidone/Geodon ACUTE INJECTION
-  538: 0.03396, // ziprasidone/Geodon or placebo (Blinded)
-  75: 0.09597, // prochlorperazine/Compazine
-  76: 0.23, // prochlorperazine/Compazine ACUTE INJECTION
-  242: 0.02667, // promazine/Sparine
-};
+export const AP_LEUCHT_FACTOR: Readonly<Record<number, number>> = lookup(AP_LEUCHT_TABLE);
 
 /** Benzodiazepines and Z-drugs by name: dose equivalent to 5 mg diazepam. mg diazepam = mg × 5 / value. */
-export const BZD_EQUIVALENT_DOSE: Readonly<Record<string, number>> = {
-  diazepam: 5,
-  alprazolam: 0.25,
-  chlordiazepoxide: 12.5,
-  clobazam: 10,
-  clonazepam: 0.25,
-  clorazepate: 7.5,
-  estazolam: 0.75,
-  eszopiclone: 1.5,
-  flurazepam: 11.25,
-  halazepam: 10,
-  lorazepam: 0.5,
-  oxazepam: 10,
-  prazepam: 7.5,
-  quazepam: 10,
-  temazepam: 10,
-  triazolam: 0.25,
-  zaleplon: 10,
-  zolpidem: 10,
-  zopiclone: 7.5,
-};
+export const BZD_EQUIVALENT_DOSE: Readonly<Record<string, number>> = lookup(BZD_TABLE);
+
+/** Antidepressants by name: dose equivalent to 40 mg fluoxetine. mg fluoxetine = mg × 40 / value. */
+export const AD_EQUIVALENT_DOSE: Readonly<Record<string, number>> = lookup(AD_TABLE);
