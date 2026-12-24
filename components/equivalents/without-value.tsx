@@ -63,7 +63,7 @@ export function WithoutValue({ table, usage, linked }: { table: EquivalenceTable
   if (groups.length === 0) return null;
 
   return (
-    <section id="without-value" className="scroll-mt-16 space-y-2">
+    <section id="without-value" className="scroll-mt-25 space-y-2">
       <div>
         <h2 className="text-lg font-semibold tracking-tight">Drugs without a value</h2>
         {tableDisplay(table).usedBy && (

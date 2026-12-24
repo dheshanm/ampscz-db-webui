@@ -118,7 +118,7 @@ export function ValuesTable({ tableId, usage, linked }: { tableId: string; usage
 
   return (
     <section aria-label="Values" className="space-y-2">
-      <div className="sticky top-12 z-10 -mx-1 flex flex-wrap items-center gap-2 bg-background px-1 py-2 xl:h-12 xl:flex-nowrap">
+      <div className="sticky top-21 z-10 -mx-1 flex flex-wrap items-center gap-2 bg-background px-1 py-2 xl:h-12 xl:flex-nowrap">
         <SearchBox
           // Tables keyed by name have no brands.
           placeholder={table.keyedBy === "med_id" ? "Drug or brand…" : "Drug…"}
@@ -186,7 +186,7 @@ export function ValuesTable({ tableId, usage, linked }: { tableId: string; usage
       {/* From xl on the table fits: without a scroll container of its own, its header can stick to the page. */}
       <div className="overflow-x-auto rounded-lg border xl:overflow-visible">
         <table className="w-full text-sm">
-          <thead className="text-left text-xs text-muted-foreground [&_th]:bg-muted [&_th]:px-3 [&_th]:py-2 [&_th]:font-medium [&_th]:whitespace-nowrap xl:[&_th]:sticky xl:[&_th]:top-24 xl:[&_th]:z-10 xl:[&_th:first-child]:rounded-tl-lg xl:[&_th:last-child]:rounded-tr-lg">
+          <thead className="text-left text-xs text-muted-foreground [&_th]:bg-muted [&_th]:px-3 [&_th]:py-2 [&_th]:font-medium [&_th]:whitespace-nowrap xl:[&_th]:sticky xl:[&_th]:top-33 xl:[&_th]:z-10 xl:[&_th:first-child]:rounded-tl-lg xl:[&_th:last-child]:rounded-tr-lg">
             <tr>
               <SortHeader label="Drug" sortKey="drug" sort={sort} onSort={sortBy} />
               <SortHeader
@@ -291,7 +291,7 @@ function DrugRows({
               aria-hidden
               className={cn("size-3.5 shrink-0 self-center text-muted-foreground transition-transform", open && "rotate-90")}
             />
-            {/* On every row, as on the timeline: the tabs are out of sight further down. */}
+            {/* On every row, as on the timeline. */}
             <ClassSwatch medClass={table.medClass} className="mr-0.5 self-center" />
             <span>
               <span className="font-medium">{row.name}</span>
