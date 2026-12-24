@@ -20,6 +20,7 @@ const med = (over: Partial<MedRow>): MedRow => ({
   stopped: true,
   durationDays: null,
   durationSource: null,
+  startSource: null,
   ...over,
 });
 const rowsOf = (meds: MedRow[]) => toTimelineRows(meds, "2024-01-01", "2025-06-01").rows;

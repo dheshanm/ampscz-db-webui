@@ -338,6 +338,7 @@ export interface FormsDerivedMedicationData {
   duration_days: Int8 | null;
   duration_source: string | null;
   end_date: Timestamp | null;
+  end_date_source: string | null;
   end_days_from_consent: Int8 | null;
   last_visit_interest: string | null;
   med_class: string | null;
@@ -352,6 +353,7 @@ export interface FormsDerivedMedicationData {
   med_use: Int8 | null;
   source_form: string | null;
   start_date: Timestamp | null;
+  start_date_source: string | null;
   start_days_from_consent: Int8 | null;
   stopped_medication: boolean | null;
   subject_id: string | null;

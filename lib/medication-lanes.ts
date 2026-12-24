@@ -104,7 +104,7 @@ export function rowExtent(r: TimelineRow, w: Window): Extent {
     right = isInconclusive(r.med) ? Math.max(100, left + FADE_PCT) : left + FADE_PCT;
   } else {
     right = positionPct(e!, w);
-    left = right - FADE_PCT;
+    left = r.fromStart ? Math.min(right, 0) - 1 : right - FADE_PCT;
   }
   const drawnLeft = Math.max(0, left);
   return {

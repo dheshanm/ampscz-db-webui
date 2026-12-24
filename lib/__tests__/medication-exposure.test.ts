@@ -34,6 +34,7 @@ const med = (over: Partial<MedRow> = {}): MedRow => ({
   stopped: true,
   durationDays: null,
   durationSource: null,
+  startSource: null,
   ...over,
 });
 const strict = { undatedFrom: null };

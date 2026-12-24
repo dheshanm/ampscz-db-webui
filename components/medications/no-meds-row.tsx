@@ -33,7 +33,7 @@ const perForm = ({ rows }: NoMedsPeriod) =>
  */
 function periodExtent(r: TimelineRow, w: Window) {
   const extent = rowExtent(r, w);
-  if (!r.start.date || !r.end.date) return extent;
+  if (r.startUnknown || !r.end.date) return extent;
   return { ...extent, right: Math.min(extent.right, Math.max(extent.left, positionPct(r.end.date, w))) };
 }
 

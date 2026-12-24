@@ -23,6 +23,8 @@ export interface MedRow {
   stopped: boolean | null;
   durationDays: number | null;
   durationSource: string | null;
+  /** Where the start came from: "first_dose", "onset", or "from_start" ("no meds" answers only, without a date). null = unknown. */
+  startSource: string | null;
 }
 
 const isPast = (med: MedRow) => med.sourceForm.startsWith("past");
@@ -331,6 +333,8 @@ export interface TimelineRow {
   end: CleanDate;
   kind: RowKind;
   ongoing: boolean;
+  /** "No meds" from the start: no start date, but known to cover every earlier day. */
+  fromStart: boolean;
   startUnknown: boolean;
   endUnknown: boolean;
   flags: string[];
@@ -367,6 +371,7 @@ function toRow(med: MedRow, consent: string | null, today: string): TimelineRow 
   const s = start.date;
   const e = end.date;
   const ongoing = med.stopped === false;
+  const fromStart = !s && med.startSource === "from_start";
 
   const flags: string[] = [];
   if (s && e && e < s) flags.push("End date is before start date");
@@ -388,7 +393,8 @@ function toRow(med: MedRow, consent: string | null, today: string): TimelineRow 
     end,
     kind,
     ongoing,
-    startUnknown: !s,
+    fromStart,
+    startUnknown: !s && !fromStart,
     endUnknown: !e,
     flags,
     startDay: s && consent ? studyDay(s, consent) : null,
@@ -396,9 +402,9 @@ function toRow(med: MedRow, consent: string | null, today: string): TimelineRow 
   };
 }
 
-/** By start date (or end date without one), then by name. */
+/** By start date ("from the start" first; the end date when unknown), then by name. */
 export function compareByStart(a: TimelineRow, b: TimelineRow): number {
-  const date = (r: TimelineRow) => r.start.date ?? r.end.date ?? "9999";
+  const date = (r: TimelineRow) => (r.fromStart ? `0 ${r.end.date ?? "9999"}` : (r.start.date ?? r.end.date ?? "9999"));
   return date(a).localeCompare(date(b)) || a.med.medName.localeCompare(b.med.medName);
 }
 
@@ -413,11 +419,11 @@ export interface NoMedsPeriod {
   rows: TimelineRow[];
 }
 
-/** One per period, in start order. Undated answers are one "period", the last. */
+/** One per period, in start order. Equal answers without any date are one "period" too. */
 export function noMedsPeriods(noMeds: TimelineRow[]): NoMedsPeriod[] {
   const periods = new Map<string, NoMedsPeriod>();
   for (const r of noMeds) {
-    const key = r.kind === "undated" ? "undated" : `${r.kind} ${r.start.date} ${r.end.date}`;
+    const key = `${r.kind} ${r.fromStart ? "from start" : r.start.date} ${r.end.date}`;
     const period = periods.get(key);
     if (period) period.rows.push(r);
     else periods.set(key, { key, rows: [r] });
@@ -425,8 +431,12 @@ export function noMedsPeriods(noMeds: TimelineRow[]): NoMedsPeriod[] {
   return [...periods.values()];
 }
 
-/** "until 2023-01-31", "2023-01-31 – 2024-02-01", "since 2024-02-01, as of 2024-08-01" */
-export function periodText({ kind, start: { date: s }, end: { date: e } }: TimelineRow): string {
+/** "from the start until 2023-01-31", "2023-01-31 – 2024-02-01", "since 2024-02-01, as of 2024-08-01" */
+export function periodText({ kind, fromStart, start: { date: s }, end: { date: e } }: TimelineRow): string {
+  if (fromStart) {
+    if (!e) return "from the start, end unknown";
+    return kind === "ongoing" ? `from the start, as of ${e}` : `from the start until ${e}`;
+  }
   switch (kind) {
     case "undated":
       return "undated";
@@ -443,7 +453,7 @@ export function periodText({ kind, start: { date: s }, end: { date: e } }: Timel
 
 /** Days on which an entry is known to apply: only one when its start or end is unknown. null = none, or contradictory dates. */
 function knownPeriod(r: TimelineRow): Window | null {
-  const start = r.start.date ?? r.end.date;
+  const start = r.fromStart ? "0000-01-01" : (r.start.date ?? r.end.date);
   const end = r.end.date ?? r.start.date;
   return start && end && start <= end ? { start, end } : null;
 }
@@ -665,7 +675,7 @@ function sortValue(r: TimelineRow, key: MedSortKey): string | number | null {
     case "compliance":
       return cleanNumber(r.med.compliance);
     case "start":
-      return r.start.date;
+      return r.fromStart ? "0000-01-01" : r.start.date;
     case "end":
       return r.end.date;
     case "duration":

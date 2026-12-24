@@ -1347,7 +1347,7 @@ function MedTable({
                   />
                 )}
               </td>
-              <td className="py-1 pr-3 tabular-nums">{dateText(r.start, consent)}</td>
+              <td className="py-1 pr-3 tabular-nums">{r.fromStart ? "from the start" : dateText(r.start, consent)}</td>
               <td className="py-1 pr-3 tabular-nums">{dateText(r.end, consent)}</td>
               <td className="py-1 pr-3">
                 {r.med.durationDays !== null ? `${r.med.durationDays} d` : "—"}

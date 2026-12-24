@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rowExtent } from "../medication-lanes";
 import {
   addDays,
   affectsDoseMeasures,
@@ -51,6 +52,7 @@ const med = (over: Partial<MedRow>): MedRow => ({
   stopped: true,
   durationDays: null,
   durationSource: null,
+  startSource: null,
   ...over,
 });
 
@@ -334,12 +336,35 @@ describe("no meds", () => {
       none({ medIdx: 2, start: "1909-09-09", end: null, stopped: null }),
       none({ medIdx: 3, start: null, end: null, stopped: null }),
       none({ medIdx: 4, start: "2024-02-01", end: "2024-08-01", stopped: false }),
+      none({ medIdx: 5, start: null, end: "2023-01-31", startSource: "from_start" }),
+      none({ medIdx: 6, start: null, end: null, stopped: null, startSource: "from_start" }),
     ]);
     expect(noMedsPeriods(noMeds).map((p) => [periodText(p.rows[0]), p.rows.map((r) => r.med.medIdx).sort()])).toEqual([
+      ["from the start until 2023-01-31", [5]],
+      ["from the start, end unknown", [6]],
       ["until 2023-01-31", [1, 18]],
       ["since 2024-02-01, as of 2024-08-01", [4]],
       ["undated", [2, 3]],
     ]);
+  });
+
+  it("sorts and draws answers from the start before every date, unlike an unknown start", () => {
+    const { noMeds, rows } = split([
+      none({ medIdx: 1, start: null, end: "2023-01-31" }),
+      none({ medIdx: 2, start: null, end: "2023-01-31", startSource: "from_start" }),
+      med({ medIdx: 3, start: "1995-01-01" }),
+    ]);
+    const ids = (dir: "asc" | "desc") => sortMedRows([...rows, ...noMeds], "start", dir).map((r) => r.med.medIdx);
+    expect(ids("asc")).toEqual([2, 3, 1]);
+    expect(ids("desc")).toEqual([3, 2, 1]);
+
+    const [fromStart, unknown] = noMeds;
+    expect([fromStart.startUnknown, unknown.startUnknown]).toEqual([false, true]);
+    const w = { start: "2020-01-01", end: "2025-01-01" };
+    expect(rowExtent(fromStart, w)).toMatchObject({ left: 0, clippedLeft: true, outside: null });
+    expect(rowExtent(unknown, w).left).toBeGreaterThan(0);
+    // An answer that ended before the window stays a note.
+    expect(rowExtent(fromStart, { start: "2024-01-01", end: "2025-01-01" }).outside).toBe("before");
   });
 
   it("never counts as a missing dose, nor as a class", () => {
@@ -365,6 +390,8 @@ describe("no meds", () => {
     };
     // With an unknown start, only its last day is known: 3 may have ended before.
     expect(during({ start: null, end: "2023-01-31" })).toEqual([1]);
+    expect(during({ start: null, end: "2023-01-31", startSource: "from_start" })).toEqual([1, 3]);
+    expect(during({ start: null, end: null, startSource: "from_start" })).toEqual([]);
     expect(during({ start: "2020-02-01", end: "2023-06-30" })).toEqual([1, 2, 3, 4]);
     expect(during({ start: "2025-01-10", end: null })).toEqual([]);
   });

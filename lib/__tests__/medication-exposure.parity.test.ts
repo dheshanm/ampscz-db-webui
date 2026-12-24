@@ -101,6 +101,7 @@ describe.skipIf(!process.env.PARITY)("parity with forms_derived.medication_deriv
           stopped: r.stopped_medication,
           durationDays: num(r.duration_days),
           durationSource: r.duration_source,
+          startSource: r.start_date_source,
         });
       }
       const ageOf = new Map<string, AgeReference>();

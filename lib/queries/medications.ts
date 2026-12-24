@@ -44,6 +44,7 @@ export async function getSubjectMedications(subjectId: string): Promise<MedRow[]
       "stopped_medication",
       "duration_days",
       "duration_source",
+      "start_date_source",
       sql<string | null>`to_char(start_date, 'YYYY-MM-DD')`.as("start"),
       sql<string | null>`to_char(end_date, 'YYYY-MM-DD')`.as("end"),
     ])
@@ -68,6 +69,7 @@ export async function getSubjectMedications(subjectId: string): Promise<MedRow[]
     stopped: r.stopped_medication,
     durationDays: num(r.duration_days),
     durationSource: r.duration_source,
+    startSource: r.start_date_source,
   }));
 }
 
