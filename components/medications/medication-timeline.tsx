@@ -164,6 +164,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const onFrom = (d: string | null) => update({ from: d });
   const [gap, setGap] = useState<Gap | null>(null);
   const [families, setFamilies] = useState<string[]>([]);
+  const [hideOthers, setHideOthers] = useState(false);
   /** Class under the pointer in the legend. */
   const [hovered, setHovered] = useState<string | null>(null);
   const [noMedsInTable, setNoMedsInTable] = useState(false);
@@ -196,8 +197,16 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   // Each is ignored for a subject without that gap or class, or every entry would be dimmed.
   const selectedFamilies = ownFamilies.filter((f) => families.includes(f.key));
   const selection: Highlight = { gap: gap && gapCounts[gap].n > 0 ? gap : null, families: selectedFamilies.map((f) => f.key) };
+  /** Entries of the classes that aren't selected. */
+  const others = selectedFamilies.length > 0 ? data.rows.filter((r) => !selection.families.includes(r.family.key)).length : 0;
+  const hiding = hideOthers && others > 0;
+  /** "No meds" entries have a switch of their own, in the table. */
+  const isShown = (r: TimelineRow) => !hiding || isNoMeds(r) || selection.families.includes(r.family.key);
+  const shownUndated = undated.filter(isShown);
   // Pointing at a class only dims the others: what is selected, and so the place of every row, stays.
-  const highlight: Highlight = hovered ? { ...selection, families: [hovered] } : selection;
+  // Not for a hidden class, as nothing would be left undimmed.
+  const highlight: Highlight =
+    hovered && (!hiding || selection.families.includes(hovered)) ? { ...selection, families: [hovered] } : selection;
   const isDimmed = (r: TimelineRow) => !matchesHighlight(r, highlight);
 
   // Derived measures on the selected date (consent, study day 1, until one is picked).
@@ -245,6 +254,8 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   // Full history (all there is without a consent date) has the bars of past entries, so a drug is followed in one row.
   const sections = toSections(placed, zoomable, selection.families);
   const pinned = sections.filter((s) => s.key === "selected");
+  const unpinned = hiding ? [] : sections.filter((s) => s.key !== "selected");
+  const shownCurves = hiding ? curves.filter((c) => selection.families.includes(classFamily(c.medClass).key)) : curves;
   // Judged on the merged rows, which need the most room: the columns must not change with the view.
   const labelLayout = LABEL_LAYOUT[toLanes(placed).some(needsWideColumns) ? "wide" : "narrow"];
 
@@ -255,6 +266,8 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
       setGap(next.gap);
       setFamilies(next.families);
       setHovered(null);
+      // Or the next class to be selected would make the rest disappear.
+      if (next.families.length === 0) setHideOthers(false);
     });
     if (!root.current || (!next.gap && next.families.length === 0)) return;
     const matches = new Set(data.rows.filter((r) => matchesHighlight(r, next)).map((r) => r.key));
@@ -352,6 +365,15 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
             onSelect={(keys) => onHighlight({ ...selection, families: keys })}
             onHover={setHovered}
           />
+          {others > 0 && (
+            <label
+              className="flex cursor-pointer items-center gap-2 px-2"
+              title="Only changes what is shown: the exposure measures always count every entry"
+            >
+              <Switch size="sm" checked={hideOthers} onCheckedChange={setHideOthers} />
+              Hide other classes
+            </label>
+          )}
           <Legend rows={data.rows} updated={updated} table={table} />
           {selectedFamilies.length > 0 && selection.gap && !data.rows.some((r) => matchesHighlight(r, selection)) && (
             <span role="status" className="ml-2.5 font-medium">
@@ -374,7 +396,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
               <ViewRange
                 view={w}
                 bounds={bounds}
-                lanes={sections.flatMap((s) => s.lanes)}
+                lanes={[...pinned, ...unpinned].flatMap((s) => s.lanes)}
                 isDimmed={isDimmed}
                 consent={consent}
                 date={date}
@@ -432,7 +454,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                 />
               </Axis>
               {pinned.map(section)}
-              {noMedsBars.length > 0 && (
+              {noMedsBars.length > 0 && !hiding && (
                 <>
                   {/* Or it would look like one of the selected rows. */}
                   {pinned.length > 0 && <div className={SECTION_HEADER}>Reported no medications</div>}
@@ -447,22 +469,32 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                   />
                 </>
               )}
-              {sections.filter((s) => s.key !== "selected").map(section)}
-              {curves.length > 0 && (
+              {unpinned.map(section)}
+              {/* The switch can be scrolled out of view, and hidden entries must not pass for missing ones. */}
+              {hiding && (
+                <div className="flex items-center gap-2 border-t px-3 py-1.5 text-xs text-muted-foreground">
+                  {others} {others === 1 ? "entry" : "entries"} of other classes
+                  {noMedsBars.length > 0 && " and the “No medications” row"} hidden
+                  <Button size="xs" variant="outline" onClick={() => setHideOthers(false)}>
+                    Show
+                  </Button>
+                </div>
+              )}
+              {shownCurves.length > 0 && (
                 <section>
                   <div className="border-t bg-muted/50 text-xs font-medium">
                     {/* Only as wide as the label column: the lines through dates must not cross the legend. */}
                     <div className="w-(--label-w) space-y-1 px-3 py-1.5">
                       <div>Exposure over time</div>
                       <ExposureLegend
-                        curves={curves.map((c) => ({
+                        curves={shownCurves.map((c) => ({
                           color: classFamily(c.medClass).color,
                           points: from ? c.points.filter((p) => p.date >= from) : c.points,
                         }))}
                       />
                     </div>
                   </div>
-                  {curves.map((s) => {
+                  {shownCurves.map((s) => {
                     const { key, color } = classFamily(s.medClass);
                     const unit = `${s.reference}-eq. mg`;
                     const note = s.key !== "ap" ? "" : table === "leucht" ? " (Leucht)" : " (standard)";
@@ -506,12 +538,12 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
         </TooltipProvider>
       )}
 
-      {undated.length > 0 && (
+      {shownUndated.length > 0 && (
         <Section
-          title={`Undated entries (${undated.length})`}
+          title={`Undated entries (${shownUndated.length})`}
           note="No usable start or end date, so they can't be placed on the timeline."
         >
-          <MedTable rows={undated} consent={consent} useLabels={useLabels} hrefs={hrefs} isDimmed={isDimmed} />
+          <MedTable rows={shownUndated} consent={consent} useLabels={useLabels} hrefs={hrefs} isDimmed={isDimmed} />
         </Section>
       )}
 
@@ -532,7 +564,13 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                 <span className="text-muted-foreground tabular-nums">({data.noMeds.length})</span>
               </label>
             )}
-            <MedTable rows={tableRows} consent={consent} useLabels={useLabels} hrefs={hrefs} isDimmed={isDimmed} />
+            <MedTable
+              rows={tableRows.filter(isShown)}
+              consent={consent}
+              useLabels={useLabels}
+              hrefs={hrefs}
+              isDimmed={isDimmed}
+            />
           </div>
         </details>
       )}
