@@ -1,7 +1,8 @@
 "use client";
 
 import { AlertTriangle, ChevronRight, RotateCcw, X } from "lucide-react";
-import { type CSSProperties, Fragment, type PointerEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { type CSSProperties, Fragment, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "@/components/nav/app-link";
 import { PressButton } from "@/components/press-button";
@@ -74,9 +75,10 @@ import {
   type Window,
 } from "@/lib/medications";
 import type { VisitDate } from "@/lib/queries/medications";
-import { routes } from "@/lib/routes";
-import { revealFirst } from "@/lib/scroll-to";
+import { pickMed, routes } from "@/lib/routes";
+import { revealFirst, visitKey } from "@/lib/scroll-to";
 import { cn, HIT_AREA } from "@/lib/utils";
+import { LINKED_ROW } from "../equivalents/row-id";
 import { DailyDose } from "./daily-dose";
 import { DateSlider } from "./date-slider";
 import { details, DoseCell, EntryDetails } from "./entry-details";
@@ -143,6 +145,16 @@ interface Props {
   hrefs: Record<string, string>;
 }
 
+/** Scrolls to the first row with one of the entries, unless one can be seen already. */
+function revealEntries(root: HTMLElement | null, keys: Set<string>) {
+  if (!root) return;
+  const rows = [...root.querySelectorAll<HTMLElement>("[data-entries]")];
+  revealFirst(
+    rows.filter((el) => el.dataset.entries!.split(" ").some((key) => keys.has(key))),
+    Math.max(APP_HEADER_PX, root.querySelector("[data-axis]")?.getBoundingClientRect().bottom ?? 0),
+  );
+}
+
 /** Length of the selected range. `start`: the first day that counts, see countedFrom. */
 function rangeLength(rows: TimelineRow[], from: string | null, start: string | null, date: string): RangeLength | null {
   // Without a chosen start, there is nothing to count up to the first record.
@@ -169,6 +181,18 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const [hovered, setHovered] = useState<string | null>(null);
   const [noMedsInTable, setNoMedsInTable] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  /** Drug that the URL points to, from a comment. */
+  const linkedMed = pickMed(useSearchParams());
+  const isLinked = (r: TimelineRow) => r.med.medId === linkedMed;
+  /** Once per visit, like in FormRenderer: "back" returns to where the reader was. */
+  const revealedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (linkedMed === null) return;
+    const visit = `${visitKey()} ${linkedMed}`;
+    if (revealedFor.current === visit) return;
+    revealedFor.current = visit;
+    revealEntries(root.current, new Set(data.rows.filter((r) => r.med.medId === linkedMed).map((r) => r.key)));
+  }, [linkedMed, data.rows]);
   const [trackRef, trackPx] = useTrackWidth();
   const placed = data.rows.filter((r) => r.kind !== "undated");
   const undated = data.rows.filter((r) => r.kind === "undated");
@@ -273,13 +297,8 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
       // Or the next class to be selected would make the rest disappear.
       if (next.families.length === 0) setHideOthers(false);
     });
-    if (!root.current || (!next.gap && next.families.length === 0)) return;
-    const matches = new Set(data.rows.filter((r) => matchesHighlight(r, next)).map((r) => r.key));
-    const rows = [...root.current.querySelectorAll<HTMLElement>("[data-entries]")];
-    revealFirst(
-      rows.filter((el) => el.dataset.entries!.split(" ").some((key) => matches.has(key))),
-      Math.max(APP_HEADER_PX, root.current.querySelector("[data-axis]")?.getBoundingClientRect().bottom ?? 0),
-    );
+    if (!next.gap && next.families.length === 0) return;
+    revealEntries(root.current, new Set(data.rows.filter((r) => matchesHighlight(r, next)).map((r) => r.key)));
   };
   const familyNames = selectedFamilies.map((f) => f.label).join(", ");
   const highlightText = (classes: string) => [classes, selection.gap && `missing ${selection.gap}`].filter(Boolean).join(" · ");
@@ -312,6 +331,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
             hrefs={hrefs}
             table={table}
             isDimmed={isDimmed}
+            linked={l.rows.some(isLinked)}
           />
         )}
       </SortableLanes>
@@ -561,6 +581,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
         >
           <MedTable
             rows={shownUndated}
+            isLinked={isLinked}
             meds={data.rows}
             consent={consent}
             useLabels={useLabels}
@@ -1029,6 +1050,7 @@ function Lane({
   hrefs,
   table,
   isDimmed,
+  linked,
 }: {
   lane: LaneData;
   w: Window;
@@ -1040,6 +1062,8 @@ function Lane({
   /** Table of the antipsychotics that the name links to. */
   table: DoseTable;
   isDimmed: (r: TimelineRow) => boolean;
+  /** The URL points to it. */
+  linked: boolean;
 }) {
   const { rows } = lane;
   const placed = rows.map((row) => ({ row, extent: rowExtent(row, w) }));
@@ -1093,7 +1117,7 @@ function Lane({
     <div
       data-entries={rows.map((r) => r.key).join(" ")}
       // Of the wrapper in SortableLanes, so that it stays with the pointer on the handle.
-      className="grid border-t transition-opacity group-hover/lane:bg-muted/40"
+      className={cn("grid border-t transition-opacity", linked ? LINKED_ROW : "group-hover/lane:bg-muted/40")}
       style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}
     >
       <div className="grid gap-x-2 px-3" style={{ gridTemplateColumns: LABEL_COLS }}>

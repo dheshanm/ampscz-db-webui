@@ -1,14 +1,18 @@
 "use server";
 
-import { sql, type Transaction, type UpdateObject } from "kysely";
+import { type Selectable, sql, type Transaction, type UpdateObject } from "kysely";
 import { updateTag } from "next/cache";
 import type { z } from "zod";
 import { ANNOTATIONS_TAG } from "../queries/annotations";
+import { describeRefs } from "../queries/comment-refs";
 import { getSubject } from "../queries/subjects";
 import { getAuthor } from "../session";
+import type { CommentText } from "./comment-text";
 import { annotationsDb } from "./db";
 import { annotationsReady } from "./migrate";
-import type { AnnotationsDB } from "./tables";
+import { keyToRow, rowToKey } from "./ref-rows";
+import { type RefKey, refId, type VariableKey } from "./refs";
+import type { AnnotationsDB, CommentRefsTable } from "./tables";
 import { type Author, saveUser } from "./users";
 import { commentIdInput, commentInput, editInput, featureInput, flagInput, subjectInput } from "./validate";
 
@@ -106,17 +110,87 @@ async function closeFeatured(trx: Transaction<AnnotationsDB>, subjectId: string,
     .execute();
 }
 
-/** `path`: the page it is written on. */
-export async function addComment(subjectId: string, body: string, path: string): Promise<ActionResult> {
-  return write(commentInput, { subjectId, body, path }, (trx, v, author) =>
-    trx.insertInto("comments").values({ subject_id: v.subjectId, author_id: author.id, body: v.body, path: v.path }).execute(),
+/** `about`: the variable it was written beside, if any. `path`: the page it is written on. */
+export async function addComment(
+  subjectId: string,
+  { body, refs }: CommentText,
+  about: VariableKey | null,
+  path: string,
+): Promise<ActionResult> {
+  return write(commentInput, { subjectId, body, refs, about, path }, async (trx, v, author) => {
+    const { id } = await trx
+      .insertInto("comments")
+      .values({ subject_id: v.subjectId, author_id: author.id, body: v.body, path: v.path })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await insertRefs(trx, id, v.subjectId, v.about ? [{ key: v.about, position: 0 }, ...inText(v.refs)] : inText(v.refs));
+  });
+}
+
+/** Mentions are replaced. What the comment is about stays. */
+export async function editComment(commentId: number, { body, refs }: CommentText): Promise<ActionResult> {
+  return write(editInput, { commentId, body, refs }, async (trx, v, author) => {
+    const subjectId = await changeOwnComment(trx, v.commentId, author, { body: v.body, edited_at: sql<Date>`now()` });
+    const old = await trx
+      .deleteFrom("comment_refs")
+      .where("comment_id", "=", v.commentId)
+      .where("inline", "=", true)
+      .returningAll()
+      .execute();
+    await insertRefs(trx, v.commentId, subjectId, inText(v.refs), labelsOf(old));
+  });
+}
+
+function labelsOf(rows: Selectable<CommentRefsTable>[]): Map<string, string> {
+  return new Map(
+    rows.flatMap((r) => {
+      const key = rowToKey(r);
+      return key ? [[refId(key), r.label]] : [];
+    }),
   );
 }
 
-export async function editComment(commentId: number, body: string): Promise<ActionResult> {
-  return write(editInput, { commentId, body }, (trx, v, author) =>
-    changeOwnComment(trx, v.commentId, author, { body: v.body, edited_at: sql<Date>`now()` }),
+interface PlacedRef {
+  key: RefKey;
+  position: number;
+}
+
+const inText = (refs: RefKey[]): PlacedRef[] => refs.map((key, i) => ({ key, position: i + 1 }));
+
+/**
+ * The labels come from the data, never from the browser: a link must not say something else than where
+ * it leads. `known`: labels of the comment before it was edited. Those stay, also if the data changed since.
+ */
+async function insertRefs(
+  trx: Transaction<AnnotationsDB>,
+  commentId: number,
+  subjectId: string,
+  refs: PlacedRef[],
+  known = new Map<string, string>(),
+) {
+  if (refs.length === 0) return;
+  const added = refs.filter((r) => !known.has(refId(r.key)));
+  const infos = await describeRefs(
+    subjectId,
+    added.map((r) => r.key),
   );
+  const labels = new Map(known);
+  infos.forEach((info, i) => {
+    if (info.problem) throw new Refused(info.problem);
+    labels.set(refId(added[i].key), info.label);
+  });
+  await trx
+    .insertInto("comment_refs")
+    .values(
+      refs.map(({ key, position }) => ({
+        comment_id: commentId,
+        position,
+        inline: position > 0,
+        label: labels.get(refId(key))!,
+        ...keyToRow(key),
+      })),
+    )
+    .execute();
 }
 
 /** Hides it. The row stays. */
@@ -138,7 +212,8 @@ async function changeOwnComment(
     .where("id", "=", id)
     .where("author_id", "=", author.id)
     .where("deleted_at", "is", null)
-    .returning("id")
+    .returning("subject_id")
     .executeTakeFirst();
   if (!changed) throw new Refused("Only the author can change a comment, and this one may be deleted.");
+  return changed.subject_id;
 }

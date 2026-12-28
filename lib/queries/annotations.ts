@@ -6,7 +6,10 @@ import { unstable_rethrow } from "next/navigation";
 import { annotationsDb } from "../annotations/db";
 import type { Marks } from "../annotations/marks";
 import { annotationsReady } from "../annotations/migrate";
+import { rowToKey } from "../annotations/ref-rows";
+import type { ThreadRef } from "../annotations/refs";
 import type { ThreadItem } from "../annotations/thread";
+import { describeRefs } from "./comment-refs";
 
 /** Expired by every write (lib/annotations/actions.ts). */
 export const ANNOTATIONS_TAG = "annotations";
@@ -59,13 +62,22 @@ export async function getThread(subjectId: string): Promise<ThreadItem[]> {
   cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
 
   await annotationsReady();
-  const [comments, flags] = await Promise.all([
+  const [comments, refs, flags] = await Promise.all([
     annotationsDb
       .selectFrom("comments as c")
       .innerJoin("users as u", "u.id", "c.author_id")
       .select(["c.id", "c.author_id", "u.name", "c.body", "c.path", "c.created_at", "c.edited_at"])
       .where("c.subject_id", "=", subjectId)
       .where("c.deleted_at", "is", null)
+      .execute(),
+    annotationsDb
+      .selectFrom("comment_refs as r")
+      .innerJoin("comments as c", "c.id", "r.comment_id")
+      .selectAll("r")
+      .where("c.subject_id", "=", subjectId)
+      .where("c.deleted_at", "is", null)
+      .orderBy("r.comment_id")
+      .orderBy("r.position")
       .execute(),
     annotationsDb
       .selectFrom("flags as f")
@@ -75,6 +87,18 @@ export async function getThread(subjectId: string): Promise<ThreadItem[]> {
       .where("f.subject_id", "=", subjectId)
       .execute(),
   ]);
+  const known = refs.flatMap((row) => {
+    const key = rowToKey(row);
+    return key ? [{ row, key }] : [];
+  });
+  const infos = await describeRefs(
+    subjectId,
+    known.map((r) => r.key),
+  );
+  const refsOf = (id: number): ThreadRef[] =>
+    known.flatMap(({ row, key }, i) =>
+      row.comment_id === id ? [{ ...infos[i], key, inline: row.inline, label: row.label }] : [],
+    );
   const items: ThreadItem[] = [
     ...comments.map((c) => ({
       kind: "comment" as const,
@@ -82,6 +106,7 @@ export async function getThread(subjectId: string): Promise<ThreadItem[]> {
       authorId: c.author_id,
       author: c.name,
       body: c.body,
+      refs: refsOf(c.id),
       path: c.path,
       at: c.created_at.toISOString(),
       editedAt: c.edited_at?.toISOString() ?? null,

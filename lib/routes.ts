@@ -26,6 +26,12 @@ export function scopeQuery(scope: Scope, field?: string | null): string {
 type SearchParams = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
 
+/** Drug (med_id) that a link to the Medications tab points to (`?med=`). */
+export const pickMed = (search: { get(name: string): string | null }): number | null => {
+  const raw = search.get("med") ?? "";
+  return /^-?\d{1,9}$/.test(raw) ? Number(raw) : null;
+};
+
 /** Variable that a form link points to (`?field=`). */
 export const pickField = (sp: SearchParams): string | undefined => one(sp.field)?.trim() || undefined;
 
@@ -48,6 +54,8 @@ export const routes = {
   form: (id: string, event: string, form: string, scope: Scope = {}, field?: string | null) =>
     `/subjects/${id}/${event}/${form}${scopeQuery(scope, field)}`,
   medications: (id: string, scope: Scope = {}) => `/subjects/${id}/medications${scopeQuery(scope)}`,
+  /** `medId`: the timeline scrolls to this drug. */
+  medication: (id: string, medId: number) => `/subjects/${id}/medications?med=${medId}`,
   longitudinal: (id: string, form: string, scope: Scope = {}) => `/subjects/${id}/longitudinal/${form}${scopeQuery(scope)}`,
   /** `row` is the key of a drug in the table: the page scrolls to it. (`drug` lists its subjects.) */
   equivalents: (table: string, row: string) => `/equivalents?${new URLSearchParams({ table, row })}`,
@@ -77,8 +85,8 @@ export function subjectFormPathMatch(pathname: string): { id: string; rest: stri
   return m ? { id: m[1], rest: m[2] } : null;
 }
 
-/** The subject and event of a form page; null elsewhere (also in the longitudinal view). */
-export function recordPathMatch(pathname: string): { id: string; event: string } | null {
-  const m = /^\/subjects\/([^/]+)\/([^/]+_arm_\d+)\/[^/]+$/.exec(pathname);
-  return m ? { id: m[1], event: m[2] } : null;
+/** The subject, event and form of a form page; null elsewhere (also in the longitudinal view). */
+export function recordPathMatch(pathname: string): { id: string; event: string; form: string } | null {
+  const m = /^\/subjects\/([^/]+)\/([^/]+_arm_\d+)\/([^/]+)$/.exec(pathname);
+  return m ? { id: m[1], event: m[2], form: m[3] } : null;
 }

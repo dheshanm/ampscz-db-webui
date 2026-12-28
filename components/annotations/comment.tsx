@@ -20,24 +20,45 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { deleteComment, editComment } from "@/lib/annotations/actions";
-import { textToDoc } from "@/lib/annotations/comment-text";
+import { commentToDoc, splitMentions } from "@/lib/annotations/comment-text";
 import { pageLabel } from "@/lib/annotations/page-label";
 import { initials, type ThreadComment } from "@/lib/annotations/thread";
 import { fmtLocalTime } from "@/lib/format";
 import { pickScope, withScope } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { RefLink } from "./ref-link";
 import { save } from "./save";
 
 const Composer = dynamic(() => import("./composer"), { ssr: false });
 
-/** `own`: written by the viewer, who can then edit and delete it. `linked`: the URL points to it. */
-export function Comment({ comment, own, linked }: { comment: ThreadComment; own: boolean; linked: boolean }) {
+/**
+ * `own`: written by the viewer, who can then edit and delete it. `linked`: the URL points to it.
+ * `marked`: about the variable that is being commented on.
+ */
+export function Comment({
+  comment,
+  own,
+  linked,
+  marked,
+}: {
+  comment: ThreadComment;
+  own: boolean;
+  linked: boolean;
+  marked: boolean;
+}) {
   const [editing, setEditing] = useState(false);
+  const mentions = comment.refs.filter((r) => r.inline);
+  const about = comment.refs.find((r) => !r.inline);
   const scope = pickScope(Object.fromEntries(useSearchParams()));
   return (
     <article
       data-comment={comment.id}
-      className={cn("group/comment flex gap-2.5 rounded-lg p-2", linked && "bg-primary/5 ring-2 ring-primary/60 ring-inset")}
+      data-marked={marked || undefined}
+      className={cn(
+        "group/comment flex gap-2.5 rounded-lg p-2",
+        marked && "bg-muted/60",
+        linked && "bg-primary/5 ring-2 ring-primary/60 ring-inset",
+      )}
     >
       <Avatar size="sm" className="mt-0.5">
         <AvatarFallback aria-hidden>{initials(comment.author)}</AvatarFallback>
@@ -51,10 +72,15 @@ export function Comment({ comment, own, linked }: { comment: ThreadComment; own:
           </span>
           {!editing && <CommentMenu comment={comment} own={own} onEdit={() => setEditing(true)} />}
         </div>
+        {about && (
+          <p className="mb-1 text-xs text-muted-foreground">
+            On <RefLink to={about} />
+          </p>
+        )}
         {editing ? (
           <Composer
             autoFocus
-            initial={textToDoc(comment.body)}
+            initial={commentToDoc(comment.body, mentions)}
             label="Edit comment"
             submitLabel="Save"
             onCancel={() => setEditing(false)}
@@ -66,14 +92,21 @@ export function Comment({ comment, own, linked }: { comment: ThreadComment; own:
           />
         ) : (
           <>
-            <p className="wrap-anywhere whitespace-pre-wrap">{comment.body}</p>
-            <Link
-              href={withScope(comment.path, scope)}
-              title="The page this was written on"
-              className="mt-0.5 inline-block text-xs text-muted-foreground hover:underline"
-            >
-              {pageLabel(comment.path)}
-            </Link>
+            <p className="wrap-anywhere whitespace-pre-wrap">
+              {splitMentions(comment.body, mentions).map((part, i) =>
+                typeof part === "string" ? part : <RefLink key={i} to={part} />,
+              )}
+            </p>
+            {/* The variable is on that page. */}
+            {!about && (
+              <Link
+                href={withScope(comment.path, scope)}
+                title="The page this was written on"
+                className="mt-0.5 inline-block text-xs text-muted-foreground hover:underline"
+              >
+                {pageLabel(comment.path)}
+              </Link>
+            )}
           </>
         )}
       </div>

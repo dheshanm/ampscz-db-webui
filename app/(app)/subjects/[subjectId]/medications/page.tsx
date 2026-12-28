@@ -4,7 +4,7 @@ import { Reveal } from "@/components/reveal";
 import { MedicationsSkeleton } from "@/components/skeletons";
 import { SubjectTabs } from "@/components/subject/subject-header";
 import { getField } from "@/lib/dictionary";
-import { lastUpdates, medKey, medNameVariable, toTimelineRows } from "@/lib/medications";
+import { lastUpdates, medEvent, medKey, medNameVariable, toTimelineRows } from "@/lib/medications";
 import {
   getMedicationFormUpdates,
   getSubjectAgeReference,
@@ -46,12 +46,10 @@ async function MedicationsContent({ params, searchParams }: Pick<Props, "params"
 
   const data = toTimelineRows(meds, consent, today);
 
-  // Each entry links to its medication in the source form: past history is a
-  // screening form, current treatment a floating form, on the subject's arm.
-  const arm = subject?.cohort === "HC" ? 2 : 1;
+  // Each entry links to its medication in the source form.
   const hrefs = Object.fromEntries(
     [...data.rows, ...data.noMeds].map(({ med }) => {
-      const event = `${med.sourceForm.startsWith("past") ? "screening" : "floating_forms"}_arm_${arm}`;
+      const event = medEvent(med.sourceForm, subject?.cohort ?? null);
       return [medKey(med), routes.form(subjectId, event, med.sourceForm, scope, medNameVariable(med))];
     }),
   );

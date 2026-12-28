@@ -28,7 +28,7 @@ const CATCH_ALL_IDS = new Set([
   // Groups: birth control, corticosteroids, antihistamines, opioids, minerals, puberty blockers, other hormones
   48, 524, 525, 529, 718, 732, 753,
 ]);
-const isOneDrug = (r: TimelineRow) => r.family.key !== "unknown" && !CATCH_ALL_IDS.has(r.med.medId);
+export const isOneDrug = (r: TimelineRow) => r.family.key !== "unknown" && !CATCH_ALL_IDS.has(r.med.medId);
 
 /**
  * Records of one drug (med_id, as for the dose measures) share a lane, so that a

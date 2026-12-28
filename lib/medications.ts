@@ -27,13 +27,17 @@ export interface MedRow {
   startSource: string | null;
 }
 
-const isPast = (med: MedRow) => med.sourceForm.startsWith("past");
+const isPast = (med: Pick<MedRow, "sourceForm">) => med.sourceForm.startsWith("past");
 
 /** Identifies an entry within a subject. */
-export const medKey = (med: MedRow) => `${med.sourceForm}:${med.medIdx}`;
+export const medKey = (med: Pick<MedRow, "sourceForm" | "medIdx">) => `${med.sourceForm}:${med.medIdx}`;
 
 /** The source form's variable with the entry's medication (as read by compute_medication.py). */
 export const medNameVariable = (med: MedRow) => `chrpharm_med${med.medIdx}_name${isPast(med) ? "_past" : ""}`;
+
+/** Event of a medication form: past history is a screening form, current treatment a floating one, on the subject's arm. */
+export const medEvent = (sourceForm: string, cohort: string | null) =>
+  `${isPast({ sourceForm }) ? "screening" : "floating_forms"}_arm_${cohort === "HC" ? 2 : 1}`;
 
 /** What it was taken for, in a few words: the comment, or the choice unless that is only "Other". */
 export const shortIndication = ({ indication, indicationComment }: MedRow): string | null =>

@@ -9,11 +9,12 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { addComment } from "@/lib/annotations/actions";
-import type { ThreadFlag, ThreadItem } from "@/lib/annotations/thread";
+import { type VariableKey, variableLabel } from "@/lib/annotations/refs";
+import { isAbout, type ThreadFlag, type ThreadItem } from "@/lib/annotations/thread";
 import { fmtLocalTime } from "@/lib/format";
 import { withoutScope } from "@/lib/routes";
 import { Comment } from "./comment";
-import { COMMENTS_PANEL_ID, type Thread, useComments } from "./comments-provider";
+import { COMMENTS_PANEL_ID, type Thread, useComments, useVariableComments } from "./comments-provider";
 import { save } from "./save";
 
 /** The editor is large, so it is only loaded once someone opens the panel. */
@@ -80,32 +81,60 @@ function OpenPanel({ subjectId, linked }: { subjectId: string; linked: number | 
 }
 
 function ThreadView({ subjectId, thread, viewerId, linked, focus }: Thread & { linked: number | null; focus: boolean }) {
-  const { drafts } = useComments();
+  const { setOpen, drafts, about, setAbout, focusRequest } = useComments();
+  const { countOn } = useVariableComments();
+  const variable = about[subjectId];
+  const onVariable = variable ? countOn(variable) : 0;
   const here = withoutScope(usePathname(), useSearchParams().toString());
 
   return (
     <>
-      <Items thread={thread} viewerId={viewerId} linked={linked} />
-      <div className="grid shrink-0 gap-2 border-t p-4">
+      <Items thread={thread} viewerId={viewerId} linked={linked} variable={variable} />
+      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-2 border-t p-4">
         {viewerId === null ? (
           <p className="text-sm text-muted-foreground">Sign out and in again to write a comment.</p>
         ) : (
           <>
+            {variable && (
+              <div className="grid gap-0.5 rounded-lg bg-muted/60 py-1.5 pr-1.5 pl-2.5 text-xs">
+                <div className="flex items-center gap-1">
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    On <span className="font-mono font-medium">{variableLabel(variable)}</span>
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Comment on the subject instead"
+                    title="Comment on the subject instead"
+                    onClick={() => setAbout(subjectId, undefined)}
+                  >
+                    <X />
+                  </Button>
+                </div>
+                {onVariable > 0 && (
+                  <span className="text-muted-foreground">
+                    {onVariable} {onVariable === 1 ? "comment" : "comments"} on it, highlighted above
+                  </span>
+                )}
+              </div>
+            )}
             <Composer
               autoFocus={focus}
               initial={drafts.get(subjectId)}
-              label="Write a comment…"
+              focusRequest={focusRequest}
+              onEscape={() => setOpen(false)}
+              label="Write a comment. @ mentions a medication or variable"
               submitLabel="Comment"
               onChange={(doc) => drafts.set(subjectId, doc)}
               onSubmit={async (text) => {
-                const saved = await save(addComment(subjectId, text, here));
-                if (saved) drafts.delete(subjectId);
+                const saved = await save(addComment(subjectId, text, variable ?? null, here));
+                if (saved) {
+                  drafts.delete(subjectId);
+                  setAbout(subjectId, undefined);
+                }
                 return saved;
               }}
             />
-            <p className="text-xs text-muted-foreground">
-              Everyone can read this. Don&apos;t include names or other identifying details.
-            </p>
           </>
         )}
       </div>
@@ -113,7 +142,17 @@ function ThreadView({ subjectId, thread, viewerId, linked, focus }: Thread & { l
   );
 }
 
-function Items({ thread, viewerId, linked }: { thread: ThreadItem[]; viewerId: string | null; linked: number | null }) {
+function Items({
+  thread,
+  viewerId,
+  linked,
+  variable,
+}: {
+  thread: ThreadItem[];
+  viewerId: string | null;
+  linked: number | null;
+  variable: VariableKey | undefined;
+}) {
   const list = useRef<HTMLDivElement>(null);
   /** The linked comment that was scrolled to already. */
   const scrolledTo = useRef<number | null>(null);
@@ -130,6 +169,11 @@ function Items({ thread, viewerId, linked }: { thread: ThreadItem[]; viewerId: s
     } else el.scrollTop = el.scrollHeight;
   }, [linked, newest]);
 
+  // To the latest comment on the variable
+  useEffect(() => {
+    if (variable) [...(list.current?.querySelectorAll("[data-marked]") ?? [])].at(-1)?.scrollIntoView({ block: "center" });
+  }, [variable]);
+
   if (thread.length === 0) {
     return (
       <Empty>
@@ -142,13 +186,18 @@ function Items({ thread, viewerId, linked }: { thread: ThreadItem[]; viewerId: s
   }
   return (
     <div ref={list} className="min-h-0 flex-1 overflow-y-auto">
-      <ol className="grid gap-1 p-2">
+      <ol className="grid grid-cols-[minmax(0,1fr)] gap-1 p-2">
         {thread.map((item) => (
           <li key={item.id}>
             {item.kind === "flag" ? (
               <FlagChange flag={item} />
             ) : (
-              <Comment comment={item} own={item.authorId === viewerId} linked={item.id === linked} />
+              <Comment
+                comment={item}
+                own={item.authorId === viewerId}
+                linked={item.id === linked}
+                marked={variable !== undefined && isAbout(item, variable)}
+              />
             )}
           </li>
         ))}

@@ -1,0 +1,56 @@
+"use client";
+
+import { AlertTriangle } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import Link from "@/components/nav/app-link";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import type { ThreadRef } from "@/lib/annotations/refs";
+import { pickScope, withScope } from "@/lib/routes";
+import { cn } from "@/lib/utils";
+
+/** Look of a mention, in the text box and in a comment. */
+export const MENTION = "rounded bg-muted px-1 py-px font-medium box-decoration-clone";
+
+const KINDS = { drug: "Medication", entry: "Medication entry", variable: "Variable" };
+
+/** Link to what a comment refers to. Pointing at it shows what the data has now. */
+export function RefLink({ to }: { to: ThreadRef }) {
+  const scope = pickScope(Object.fromEntries(useSearchParams()));
+  return (
+    <HoverCard openDelay={250} closeDelay={100}>
+      <HoverCardTrigger asChild>
+        <Link
+          href={withScope(to.path, scope)}
+          prefetch={false}
+          className={cn(
+            MENTION,
+            "wrap-anywhere outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+            to.key.kind === "variable" && "font-mono text-xs",
+          )}
+        >
+          {to.inline && "@"}
+          {to.label}
+          {to.problem && (
+            <>
+              <AlertTriangle className="mb-0.5 ml-1 inline size-3 text-amber-600 dark:text-amber-400" aria-hidden />
+              <span className="sr-only"> (changed since)</span>
+            </>
+          )}
+        </Link>
+      </HoverCardTrigger>
+      <HoverCardContent className="w-80 text-xs" collisionPadding={8}>
+        <p className="text-muted-foreground">{KINDS[to.key.kind]}</p>
+        <p className="mb-1.5 font-medium wrap-anywhere">{to.label}</p>
+        {to.problem && <p className="mb-1.5 text-amber-700 dark:text-amber-400">Changed since the comment. {to.problem}</p>}
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+          {to.facts.map((f) => (
+            <div key={f.label} className="contents">
+              <dt className="text-muted-foreground tabular-nums">{f.label}</dt>
+              <dd className="wrap-anywhere whitespace-pre-line tabular-nums">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </HoverCardContent>
+    </HoverCard>
+  );
+}

@@ -35,6 +35,8 @@ A read-only, REDCap-style viewer for the forms data that
   - **Flag for review**: one flag per subject, on or off. *Subjects → Flagged for review* lists them (also from the Overview), and `j` / `k` then step through these only. After clearing the flag of the current one, they go on from its place.
   - **Featured**: an example of something, shown on the Overview with a caption and a link to the page it was featured on, with its settings (e.g. the range on the Medications tab).
   - **Comments**: one thread per subject, in a panel that stays open from page to page, beside the page if the window is wide enough (1280 px). Each comment links to the page it was written on; the thread also shows when the flag was set and cleared. Only the author can edit or delete a comment. *Copy link* in its menu gives a link to it (`?comment=<id>`). Unsent text is kept while moving between subjects, but not over a reload.
+  - **Comments on a variable**: point at a row in the form view and click the speech bubble next to the variable's name. The comment is about that variable at that visit. Variables with comments show their number, also in the longitudinal view.
+  - **Mentions**: `@` in a comment lists the subject's medications (a drug, or one of its entries with dose and dates) and, on a form page, the variables of that form. A mention links to the drug on the timeline (`?med=<med_id>`), the entry in its source form, or the variable. Pointing at it shows what the data has now.
 - **Fast navigation**: `⌘K` jumps to a subject, form or variable (on a form page also to the variable in that record). `[` / `]` move between timepoints, `j` / `k` between subjects (within the current site/network/cohort/mark filter), `g` opens the grid and `l` the longitudinal view.
 
 ## Setup
@@ -88,6 +90,8 @@ What users write is kept in a Postgres schema that belongs to this app, `lib/ann
 - **Migrations** run when the server starts, with Kysely's migrator. To change a table, add a file in `lib/annotations/migrations/` and list it in `index.ts`. Never change a deployed one, and only add, so that older code still runs after a rollback.
 - If the tables can't be created or reached, the log says so and the forms still work. It tries again every half minute.
 - Nothing refers to the pipeline's tables with a foreign key: it deletes and rebuilds rows, which would fail or take the comments along. Check IDs in the app when writing.
+- What a comment refers to is in `comment_refs`. A mention is one U+FFFC character in the text, matched to its rows by order (`lib/annotations/comment-text.ts`). The browser only sends keys: the server looks them up in the subject's data and writes the label (`lib/queries/comment-refs.ts`).
+- A medication entry is identified by its place in the form (`source_form`, `med_idx`), where a site can put another drug later. So `med_id` is stored too, and a link whose entry has changed says so.
 - Comments are stored as plain text, not in the format of the editor (Tiptap), and only hidden when deleted (`deleted_at`).
 - The comment panel belongs to the layout, so that it stays open. The subject's header hands it the thread (`show()` in `components/annotations/comments-provider.tsx`).
 - The author comes from `getAuthor()` (`lib/session.ts`), never from the browser.

@@ -39,6 +39,7 @@ export interface CommentsTable {
   id: Generated<number>;
   subject_id: string;
   author_id: string;
+  /** U+FFFC stands for a mention, see ./comment-text.ts. */
   body: string;
   /** The page it was written on. */
   path: string;
@@ -48,10 +49,30 @@ export interface CommentsTable {
   deleted_at: Date | null;
 }
 
+/** What a comment refers to. Which of the nullable columns are filled in depends on `kind`. */
+export interface CommentRefsTable {
+  comment_id: number;
+  /** 0: what the comment is about. From 1: mentions, in the order of the text. */
+  position: number;
+  inline: boolean;
+  /** As it was called when the comment was written. */
+  label: string;
+  kind: "drug" | "entry" | "variable" | "person";
+  med_id: number | null;
+  source_form: string | null;
+  med_idx: number | null;
+  event: string | null;
+  form: string | null;
+  field: string | null;
+  user_id: string | null;
+  read_at: Date | null;
+}
+
 /** Tables of the app's own schema, created by ./migrations. */
 export interface AnnotationsDB {
   users: UsersTable;
   flags: FlagsTable;
   featured: FeaturedTable;
   comments: CommentsTable;
+  comment_refs: CommentRefsTable;
 }

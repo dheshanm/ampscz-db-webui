@@ -3,6 +3,7 @@
 import { AlertTriangle, ChevronDown, GitBranch, Info, Link2 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { VariableComments } from "@/components/annotations/variable-comments";
 import Link from "@/components/nav/app-link";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -253,9 +254,9 @@ function sectionsOf(rendered: Block[], refs: ResolvedRefs): Section[] {
   return texts.filter((t, i) => t.text !== texts[i - 1]?.text);
 }
 
-/** The variable name, as a link to its row. */
+/** The variable name, as a link to its row, and the comments on it. */
 function FieldName({ name }: { name: string }) {
-  const { linkTo } = useFormContext();
+  const { linkTo, event, form } = useFormContext();
   const [copied, setCopied] = useState(false);
   const href = linkTo(name);
   return (
@@ -290,6 +291,7 @@ function FieldName({ name }: { name: string }) {
         <Link2 className="size-3" />
         {copied && <span role="status">Copied</span>}
       </button>
+      <VariableComments event={event} form={form} field={name} className="ml-1" />
     </span>
   );
 }
@@ -348,7 +350,7 @@ function TextRow({ field, branch, hidden, searching }: RowProps) {
   const forced = searching || field.name === linked;
   const missing = branch?.show ? missingCodesRead(branch, refs) : [];
   return (
-    <div id={rowId(field.name)} className={cn("px-4 py-2", SCROLL_MARGIN, field.name === linked && LINKED_ROW)}>
+    <div id={rowId(field.name)} className={cn("group/row px-4 py-2", SCROLL_MARGIN, field.name === linked && LINKED_ROW)}>
       <HiddenNote hidden={hidden} />
       <div
         className={cn(
@@ -386,7 +388,7 @@ function FieldRow({ field, data, branch, hidden }: RowProps) {
     <div
       id={rowId(field.name)}
       className={cn(
-        "grid gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
+        "group/row grid gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
         SCROLL_MARGIN,
         !has && field.name !== linked && "opacity-60",
         // Only the left side: `border-amber-500` would also color the line below.
@@ -617,6 +619,7 @@ function MatrixBlock({
                 key={f.name}
                 id={rowId(f.name)}
                 className={cn(
+                  "group/row",
                   SCROLL_MARGIN,
                   sel.size === 0 && !unknown && extras.length === 0 && f.name !== linked && "opacity-60",
                   hiddenWithData && "bg-amber-500/5",

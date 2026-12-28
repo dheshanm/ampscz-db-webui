@@ -37,6 +37,7 @@ import {
   type TimelineRow,
 } from "@/lib/medications";
 import { cn, HIT_AREA } from "@/lib/utils";
+import { LINKED_ROW } from "../equivalents/row-id";
 import { type Detail, details, DoseCell, EntryDetails } from "./entry-details";
 import { FieldCell, MissingChip } from "./gaps";
 import { NoMedsDetails } from "./no-meds-row";
@@ -311,11 +312,14 @@ function ColumnsMenu({ shown }: { shown: Record<MedColumnKey, boolean> }) {
 export function MedTable({
   rows,
   isDimmed,
+  isLinked,
   toolbar,
   ...context
 }: {
   rows: TimelineRow[];
   isDimmed: (r: TimelineRow) => boolean;
+  /** The URL points to it. */
+  isLinked?: (r: TimelineRow) => boolean;
   toolbar?: ReactNode;
 } & CellContext) {
   const [ref, width] = useElementWidth();
@@ -388,6 +392,7 @@ export function MedTable({
                     "scroll-my-16 transition-opacity",
                     r.flags.length > 0 && "bg-amber-500/5",
                     isDimmed(r) && "opacity-30",
+                    isLinked?.(r) && LINKED_ROW,
                   )}
                 >
                   {columns.map((c, i) => (

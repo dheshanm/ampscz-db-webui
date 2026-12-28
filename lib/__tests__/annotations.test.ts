@@ -1,12 +1,16 @@
+import type { JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
-import { docToText, textToDoc } from "../annotations/comment-text";
+import { commentToDoc, docToComment, MENTION_CHAR as M, splitMentions } from "../annotations/comment-text";
+import { type MedRow, toTimelineRows } from "../medications";
 import { MIGRATIONS } from "../annotations/migrations";
 import { pageLabel } from "../annotations/page-label";
+import { keyToRow, rowToKey } from "../annotations/ref-rows";
+import { matchSuggestions, medicationSuggestions, type RefKey, refId } from "../annotations/refs";
 import { annotationSchema } from "../annotations/schema-name";
 import { initials } from "../annotations/thread";
 import { COMMENT_MAX, commentInput, editInput, featureInput, isPageOf } from "../annotations/validate";
 import type { SubjectSummary } from "../queries/subjects";
-import { pickScope, routes, scopeQuery, withoutScope, withScope } from "../routes";
+import { pickScope, routes, pickMed, scopeQuery, withoutScope, withScope } from "../routes";
 import { neighborsOf, scopeSubjects } from "../subject-scope";
 
 const SIGN_IN = {
@@ -117,11 +121,11 @@ describe("marked subjects", () => {
 });
 
 describe("comments", () => {
-  const input = { subjectId: "AB1", body: "x", path: "/subjects/AB1" };
+  const input = { subjectId: "AB1", body: "x", refs: [], about: null, path: "/subjects/AB1" };
   const body = (raw: string) => commentInput.parse({ ...input, body: raw }).body;
 
   it("keep their lines, without what can't be stored or seen", () => {
-    expect(body("  a\r\n\r\n\r\n\r\nb\u0000\ufffc\tc \n")).toBe("a\n\nb\tc");
+    expect(body("  a\r\n\r\n\r\n\r\nb\u0000\tc \n")).toBe("a\n\nb\tc");
     expect(body("<b>&amp; 😀")).toBe("<b>&amp; 😀");
   });
 
@@ -131,18 +135,48 @@ describe("comments", () => {
     }
     expect(body("x".repeat(COMMENT_MAX))).toHaveLength(COMMENT_MAX);
     expect(commentInput.safeParse({ ...input, path: "/subjects/AB2" }).success).toBe(false);
-    for (const commentId of [0, 1.5, "1", null]) expect(editInput.safeParse({ commentId, body: "x" }).success).toBe(false);
+    for (const commentId of [0, 1.5, "1", null])
+      expect(editInput.safeParse({ commentId, body: "x", refs: [] }).success).toBe(false);
   });
 
-  it("are the same text after editing", () => {
-    for (const text of ["one line", "two\nlines", "a gap\n\nhere", ""]) expect(docToText(textToDoc(text))).toBe(text);
-    const doc = {
-      type: "doc",
-      content: [
-        { type: "paragraph", content: [{ type: "text", text: "a" }, { type: "hardBreak" }, { type: "text", text: "b" }] },
-      ],
-    };
-    expect(docToText(doc)).toBe("a\nb");
+  it("are the same after editing", () => {
+    const drug: RefKey = { kind: "drug", medId: 12 };
+    const entry: RefKey = { kind: "entry", sourceForm: "f", medIdx: 2, medId: 12 };
+    const cases: [string, RefKey[]][] = [
+      ["one line", []],
+      ["two\nlines", []],
+      ["a gap\n\nhere", []],
+      ["", []],
+      [`${M} then\n${M}${M}, end`, [drug, entry, drug]],
+    ];
+    for (const [body, refs] of cases) {
+      const doc = commentToDoc(
+        body,
+        refs.map((key) => ({ key, label: "x" })),
+      );
+      expect(docToComment(doc)).toEqual({ body, refs });
+    }
+  });
+
+  it("only have the mentions that were picked", () => {
+    const text = (t: string) => ({ type: "text", text: t });
+    const doc = (...content: object[]) => ({ type: "doc", content: [{ type: "paragraph", content }] }) as JSONContent;
+    expect(docToComment(doc(text("a"), { type: "hardBreak" }, text(`b${M}@c`)))).toEqual({ body: "a\nb@c", refs: [] });
+    expect(docToComment(doc({ type: "mention", attrs: { ref: null, label: "x" } }))).toEqual({ body: "@x", refs: [] });
+    expect(splitMentions(`${M}a${M}${M}`, [1, 2])).toEqual([1, "a", 2]);
+  });
+
+  it("have one reference per mention", () => {
+    const refs = [{ kind: "drug", medId: 12 }];
+    const ok = (v: object) => commentInput.safeParse({ ...input, ...v }).success;
+    expect(ok({ body: M, refs })).toBe(true);
+    expect(ok({ body: "x", refs })).toBe(false);
+    expect(ok({ body: `${M}${M}`, refs })).toBe(false);
+    expect(ok({ body: M, refs: [{ kind: "drug", medId: "12" }] })).toBe(false);
+    expect(ok({ body: M, refs: [{ kind: "page", path: "https://x" }] })).toBe(false);
+    expect(ok({ body: M.repeat(21), refs: Array(21).fill(refs[0]) })).toBe(false);
+    expect(ok({ about: { kind: "variable", event: "baseline_arm_1", form: "f", field: "v" } })).toBe(true);
+    expect(ok({ about: refs[0] })).toBe(false);
   });
 
   it("name the page they were written on", () => {
@@ -154,5 +188,65 @@ describe("comments", () => {
 
   it("show initials", () => {
     expect(["Ada Lovelace", "ada", "Lovelace, Ada B.", " "].map(initials)).toEqual(["AL", "A", "LB", "?"]);
+  });
+});
+
+describe("references", () => {
+  const med = (over: Partial<MedRow>): MedRow => ({
+    sourceForm: "current_pharmaceutical_treatment_floating_med_125",
+    medIdx: 1,
+    medId: 12,
+    medName: "risperidone",
+    medClass: "ANTIPSYCHOTIC",
+    indication: null,
+    indicationComment: null,
+    dosage: 2,
+    use: 1,
+    frequencyPerMonth: null,
+    compliance: 90,
+    start: "2024-03-01",
+    end: "2024-06-12",
+    stopped: true,
+    durationDays: null,
+    durationSource: null,
+    startSource: null,
+    ...over,
+  });
+  const suggest = (...meds: MedRow[]) => medicationSuggestions(toTimelineRows(meds, "2024-01-01", "2025-01-01").rows);
+
+  it("offer a drug, then its entries if there are several", () => {
+    expect(suggest(med({})).map((s) => s.key.kind)).toEqual(["drug"]);
+    const two = suggest(med({}), med({ medIdx: 2, dosage: 4, start: "2024-06-13", end: "2024-08-01" }));
+    expect(two.map((s) => s.key.kind)).toEqual(["drug", "entry", "entry"]);
+    expect(two.map((s) => s.label)).toContain("risperidone · 4 mg · 2024-06-13 to 2024-08-01");
+    expect(new Set(two.map((s) => refId(s.key))).size).toBe(3);
+  });
+
+  it("offer only entries for a code that stands for several drugs", () => {
+    const unnamed = { medId: 333, medName: "antipsychotic, name unknown" };
+    expect(suggest(med(unnamed), med({ ...unnamed, medIdx: 2 })).map((s) => s.key.kind)).toEqual(["entry", "entry"]);
+  });
+
+  it("are found by any words", () => {
+    const all = suggest(med({}), med({ medIdx: 2, dosage: 4 }));
+    expect(matchSuggestions(all, "RISP 4 mg", 9)).toHaveLength(1);
+    // Not "all 2 entries"
+    expect(matchSuggestions(all, "risp 2 mg", 9).map((s) => s.key.kind)).toEqual(["entry"]);
+    expect(matchSuggestions(all, "", 2)).toHaveLength(2);
+    expect(matchSuggestions(all, "home", 9)).toEqual([]);
+  });
+
+  it("are the same after being stored", () => {
+    const keys: RefKey[] = [
+      { kind: "drug", medId: 12 },
+      { kind: "entry", sourceForm: "f", medIdx: 3, medId: 12 },
+      { kind: "variable", event: "baseline_arm_1", form: "f", field: "v" },
+    ];
+    expect(keys.map((k) => rowToKey(keyToRow(k)))).toEqual(keys);
+  });
+
+  it("point to a drug on the timeline", () => {
+    const med = (q: string) => pickMed(new URLSearchParams(q));
+    expect([med("med=12"), med("med=-9"), med("med=x"), med("med=1e3"), med("")]).toEqual([12, -9, null, null, null]);
   });
 });

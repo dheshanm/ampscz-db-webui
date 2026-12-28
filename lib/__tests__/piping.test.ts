@@ -146,7 +146,7 @@ describe("links to a variable", () => {
   });
 
   it("recognises form pages only", () => {
-    expect(recordPathMatch("/subjects/S1/baseline_arm_1/f")).toEqual({ id: "S1", event: "baseline_arm_1" });
+    expect(recordPathMatch("/subjects/S1/baseline_arm_1/f")).toEqual({ id: "S1", event: "baseline_arm_1", form: "f" });
     expect(recordPathMatch("/subjects/S1/longitudinal/f")).toBeNull();
     expect(recordPathMatch("/subjects/S1/medications")).toBeNull();
   });
