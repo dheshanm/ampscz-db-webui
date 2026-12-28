@@ -58,11 +58,17 @@ export const routes = {
   },
 };
 
-/** What a link to the page someone is on should keep: everything but the list they came from. */
+/** What a link to the page someone is on should keep: everything but the list they came from, and the comment they opened. */
 export function withoutScope(pathname: string, search: string): string {
   const p = new URLSearchParams(search);
-  for (const k of ["site", "network", "cohort", "mark"]) p.delete(k);
+  for (const k of ["site", "network", "cohort", "mark", "comment"]) p.delete(k);
   return pathname + (p.size > 0 ? `?${p}` : "");
+}
+
+/** The opposite: a link made by `withoutScope`, opened from within a list. */
+export function withScope(path: string, scope: Scope): string {
+  const query = scopeQuery(scope).slice(1);
+  return query ? `${path}${path.includes("?") ? "&" : "?"}${query}` : path;
 }
 
 /** Matches /subjects/<id>/<rest> where rest is "<event>/<form>" or "longitudinal/<form>". */

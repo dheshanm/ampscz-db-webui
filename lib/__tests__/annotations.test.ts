@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { docToText, textToDoc } from "../annotations/comment-text";
 import { MIGRATIONS } from "../annotations/migrations";
+import { pageLabel } from "../annotations/page-label";
 import { annotationSchema } from "../annotations/schema-name";
-import { featureInput, isPageOf } from "../annotations/validate";
+import { initials } from "../annotations/thread";
+import { COMMENT_MAX, commentInput, editInput, featureInput, isPageOf } from "../annotations/validate";
 import type { SubjectSummary } from "../queries/subjects";
-import { pickScope, routes, scopeQuery, withoutScope } from "../routes";
+import { pickScope, routes, scopeQuery, withoutScope, withScope } from "../routes";
 import { neighborsOf, scopeSubjects } from "../subject-scope";
 
 const SIGN_IN = {
@@ -71,14 +74,22 @@ describe("mark in the URL", () => {
     expect(withoutScope("/subjects/AB1/medications", "mark=flagged&site=AB&from=2024-01-01")).toBe(
       "/subjects/AB1/medications?from=2024-01-01",
     );
-    expect(withoutScope("/subjects/AB1", "?site=AB")).toBe("/subjects/AB1");
+    expect(withoutScope("/subjects/AB1", "?site=AB&comment=3")).toBe("/subjects/AB1");
+  });
+
+  it("is added again when such a link is opened from a list", () => {
+    expect(withScope("/subjects/AB1/medications?full=1", { mark: "flagged" })).toBe(
+      "/subjects/AB1/medications?full=1&mark=flagged",
+    );
+    expect(withScope("/subjects/AB1", { mark: "flagged" })).toBe("/subjects/AB1?mark=flagged");
+    expect(withScope("/subjects/AB1?full=1", {})).toBe("/subjects/AB1?full=1");
   });
 });
 
 describe("marked subjects", () => {
   const all = ["A1", "A2", "A3", "B1", "B2"].map((id) => ({ id, siteId: id[0] }) as SubjectSummary);
   const flag = { by: "Alice", at: "2026-12-28T00:00:00.000Z" };
-  const marks = { flags: { A1: flag, A3: flag, B2: flag }, featured: {} };
+  const marks = { flags: { A1: flag, A3: flag, B2: flag }, featured: {}, comments: {} };
   const ids = (list: { id: string }[]) => list.map((s) => s.id);
 
   it("combine with the other filters", () => {
@@ -102,5 +113,46 @@ describe("marked subjects", () => {
     const rest = all.filter((s) => s.id === "A1" || s.id === "B2");
     expect(neighborsOf("A3", all, rest)).toEqual({ prev: "A1", next: "B2", position: 0, total: 2 });
     expect(neighborsOf("X9", all, rest)).toMatchObject({ prev: null, next: null, position: 0 });
+  });
+});
+
+describe("comments", () => {
+  const input = { subjectId: "AB1", body: "x", path: "/subjects/AB1" };
+  const body = (raw: string) => commentInput.parse({ ...input, body: raw }).body;
+
+  it("keep their lines, without what can't be stored or seen", () => {
+    expect(body("  a\r\n\r\n\r\n\r\nb\u0000\ufffc\tc \n")).toBe("a\n\nb\tc");
+    expect(body("<b>&amp; 😀")).toBe("<b>&amp; 😀");
+  });
+
+  it("need text, but not too much", () => {
+    for (const bad of ["", " \n ", "\u0000", "x".repeat(COMMENT_MAX + 1)]) {
+      expect(commentInput.safeParse({ ...input, body: bad }).success, bad.slice(0, 5)).toBe(false);
+    }
+    expect(body("x".repeat(COMMENT_MAX))).toHaveLength(COMMENT_MAX);
+    expect(commentInput.safeParse({ ...input, path: "/subjects/AB2" }).success).toBe(false);
+    for (const commentId of [0, 1.5, "1", null]) expect(editInput.safeParse({ commentId, body: "x" }).success).toBe(false);
+  });
+
+  it("are the same text after editing", () => {
+    for (const text of ["one line", "two\nlines", "a gap\n\nhere", ""]) expect(docToText(textToDoc(text))).toBe(text);
+    const doc = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "a" }, { type: "hardBreak" }, { type: "text", text: "b" }] },
+      ],
+    };
+    expect(docToText(doc)).toBe("a\nb");
+  });
+
+  it("name the page they were written on", () => {
+    expect(pageLabel("/subjects/AB1")).toBe("Record status");
+    expect(pageLabel("/subjects/AB1/medications?full=1")).toBe("Medications");
+    expect(pageLabel("/subjects/AB1/month_2_arm_1/perceived_stress_scale")).toBe("Perceived Stress Scale · Month 2");
+    expect(pageLabel("/subjects/AB1/longitudinal/perceived_stress_scale")).toBe("Perceived Stress Scale · all visits");
+  });
+
+  it("show initials", () => {
+    expect(["Ada Lovelace", "ada", "Lovelace, Ada B.", " "].map(initials)).toEqual(["AL", "A", "LB", "?"]);
   });
 });

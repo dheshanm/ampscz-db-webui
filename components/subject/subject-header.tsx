@@ -7,9 +7,11 @@ import { KeyboardNav } from "@/components/nav/keyboard-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
-import { tryMarks } from "@/lib/queries/annotations";
+import { GUEST } from "@/lib/annotations/users";
+import { tryMarks, tryThread } from "@/lib/queries/annotations";
 import { getSubject, getSubjectNeighbors } from "@/lib/queries/subjects";
 import { routes, type Scope } from "@/lib/routes";
+import { getViewer } from "@/lib/session";
 import { SUBJECT_VIEWS } from "@/lib/subject-views";
 import { cn } from "@/lib/utils";
 
@@ -29,10 +31,12 @@ export async function SubjectBar({
   scope: Scope;
   hrefFor: (id: string) => string;
 }) {
-  const [subject, nav, marks] = await Promise.all([
+  const [subject, nav, marks, thread, viewer] = await Promise.all([
     getSubject(subjectId),
     getSubjectNeighbors(subjectId, scope),
     tryMarks(),
+    tryThread(subjectId),
+    getViewer(),
   ]);
   // The page itself says "not found" (SubjectTabs).
   if (!subject) return null;
@@ -60,12 +64,14 @@ export async function SubjectBar({
         <span className="hidden max-w-40 truncate @min-[62rem]/header:inline">· {subject.siteName}</span>
       </Badge>
       {subject.cohort && <Badge variant={subject.cohort === "CHR" ? "default" : "outline"}>{subject.cohort}</Badge>}
-      {marks && (
+      {marks && thread && (
         <SubjectMarks
           key={subject.id}
           subjectId={subject.id}
           flag={marks.flags[subject.id] ?? null}
           featured={marks.featured[subject.id] ?? null}
+          thread={thread}
+          viewerId={viewer.signInRequired ? (viewer.user?.id ?? null) : GUEST.id}
         />
       )}
 

@@ -35,9 +35,23 @@ export interface FeaturedTable {
   removed_at: Date | null;
 }
 
+export interface CommentsTable {
+  id: Generated<number>;
+  subject_id: string;
+  author_id: string;
+  body: string;
+  /** The page it was written on. */
+  path: string;
+  created_at: CreatedAt;
+  edited_at: Date | null;
+  /** Hidden since then, but kept. */
+  deleted_at: Date | null;
+}
+
 /** Tables of the app's own schema, created by ./migrations. */
 export interface AnnotationsDB {
   users: UsersTable;
   flags: FlagsTable;
   featured: FeaturedTable;
+  comments: CommentsTable;
 }

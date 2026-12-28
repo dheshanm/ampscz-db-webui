@@ -3,6 +3,7 @@ import { z } from "zod";
 import { safeNextPath } from "../auth-config";
 
 export const CAPTION_MAX = 200;
+export const COMMENT_MAX = 4000;
 
 const subjectId = z.string().min(1).max(50);
 
@@ -16,6 +17,29 @@ export function isPageOf(subjectId: string, path: string): boolean {
 export const flagInput = z.object({ subjectId, on: z.boolean() });
 
 export const subjectInput = z.object({ subjectId });
+
+/** Without control characters (Postgres refuses NUL) and without U+FFFC, which is kept for mentions. */
+const body = z
+  .string()
+  .max(5 * COMMENT_MAX)
+  .transform((s) =>
+    s
+      .replace(/\r\n?/g, "\n")
+      .replace(/[\u0000-\u0008\u000b-\u001f\u007f\ufffc]/g, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim(),
+  )
+  .pipe(z.string().min(1, "Write something first.").max(COMMENT_MAX, `Use at most ${COMMENT_MAX} characters.`));
+
+const commentId = z.int().positive();
+
+export const commentInput = z
+  .object({ subjectId, body, path: z.string().max(2000) })
+  .refine((v) => isPageOf(v.subjectId, v.path), "That page isn't about this subject.");
+
+export const editInput = z.object({ commentId, body });
+
+export const commentIdInput = z.object({ commentId });
 
 export const featureInput = z
   .object({

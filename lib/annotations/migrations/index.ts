@@ -1,5 +1,6 @@
 import type { Migration } from "kysely/migration";
 import * as m0001 from "./0001_users_flags_featured";
+import * as m0002 from "./0002_comments";
 
 /**
  * In order of their names. Listed here instead of read from the folder, which doesn't exist in the
@@ -11,4 +12,5 @@ import * as m0001 from "./0001_users_flags_featured";
  */
 export const MIGRATIONS: Record<string, Migration> = {
   "0001_users_flags_featured": m0001,
+  "0002_comments": m0002,
 };

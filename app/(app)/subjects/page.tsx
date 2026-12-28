@@ -1,4 +1,4 @@
-import { Flag, Star } from "lucide-react";
+import { Flag, MessageSquare, Star } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "@/components/nav/app-link";
 import { Reveal } from "@/components/reveal";
@@ -108,12 +108,20 @@ async function SubjectsContent({ searchParams }: Pick<PageProps<"/subjects">, "s
 function SubjectMarkIcons({ id, marks }: { id: string; marks: Marks | null }) {
   const flag = marks?.flags[id];
   const featured = marks?.featured[id];
+  const comments = marks?.comments[id];
   return (
     <span className="flex items-center gap-1.5">
       {flag && (
         <span title={`Flagged for review by ${flag.by}`}>
           <Flag className="size-3.5 fill-current" aria-hidden />
           <span className="sr-only">Flagged for review by {flag.by}</span>
+        </span>
+      )}
+      {comments && (
+        <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums" title="Comments">
+          <MessageSquare className="size-3.5" aria-hidden />
+          {comments}
+          <span className="sr-only">comments</span>
         </span>
       )}
       {featured && (

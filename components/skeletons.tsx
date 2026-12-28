@@ -45,6 +45,7 @@ export function SubjectBarSkeleton() {
       <Skeleton className="h-5 w-11 rounded-full" />
       <Skeleton className="size-7" />
       <Skeleton className="hidden size-7 @min-[26rem]/header:block" />
+      <Skeleton className="size-7" />
       <div className="ml-auto flex items-center gap-1">
         <Skeleton className="mr-2 hidden h-4 w-20 @min-[46rem]/header:block @min-[72rem]/header:w-44" />
         <Skeleton className="h-7 w-9 @min-[36rem]/header:w-15" />

@@ -1,8 +1,8 @@
 "use client";
 
-import { Flag, Star } from "lucide-react";
+import { Flag, MessageSquare, Star } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { type ComponentProps, useId, useOptimistic, useState, useTransition } from "react";
+import { type ComponentProps, useId, useLayoutEffect, useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 import Link from "@/components/nav/app-link";
 import { Button } from "@/components/ui/button";
@@ -13,27 +13,61 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { featureSubject, restoreFlag, setFlag, unfeatureSubject } from "@/lib/annotations/actions";
 import type { FeaturedMark, FlagMark } from "@/lib/annotations/marks";
+import type { ThreadItem } from "@/lib/annotations/thread";
 import { CAPTION_MAX } from "@/lib/annotations/validate";
 import { fmtLocalTime } from "@/lib/format";
 import { withoutScope } from "@/lib/routes";
 import { cn, SELECTED } from "@/lib/utils";
+import { COMMENTS_PANEL_ID, type Thread, useComments } from "./comments-provider";
 import { save } from "./save";
 
-/** What people marked about a subject, in the app header: flag for review, and featured as an example. */
+/** What people wrote about a subject, in the app header: flag for review, featured as an example, comments. */
 export function SubjectMarks({
   subjectId,
   flag,
   featured,
+  thread,
+  viewerId,
 }: {
   subjectId: string;
   flag: FlagMark | null;
   featured: FeaturedMark | null;
+  thread: ThreadItem[];
+  /** Null if they have to sign in again before they can write. */
+  viewerId: string | null;
 }) {
   return (
     <div className="flex items-center gap-1">
       <FlagButton subjectId={subjectId} flag={flag} />
       <FeatureButton subjectId={subjectId} featured={featured} />
+      <CommentsButton subjectId={subjectId} thread={thread} viewerId={viewerId} />
     </div>
+  );
+}
+
+/** Opens the panel, and gives it the thread: the panel is part of the layout, which doesn't know the subject. */
+function CommentsButton({ subjectId, thread, viewerId }: Thread) {
+  const { open, setOpen, show } = useComments();
+  useLayoutEffect(() => show({ subjectId, thread, viewerId }), [show, subjectId, thread, viewerId]);
+  const n = thread.filter((t) => t.kind === "comment").length;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="outline"
+          size={n > 0 ? "sm" : "icon-sm"}
+          aria-expanded={open}
+          aria-controls={COMMENTS_PANEL_ID}
+          aria-label={n > 0 ? `Comments (${n})` : "Comments"}
+          className={cn("tabular-nums", open ? SELECTED : n === 0 && "text-muted-foreground")}
+          onClick={() => setOpen(!open)}
+        >
+          <MessageSquare />
+          {n > 0 && n}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{open ? "Close comments" : n > 0 ? "Read and write comments" : "Write a comment"}</TooltipContent>
+    </Tooltip>
   );
 }
 

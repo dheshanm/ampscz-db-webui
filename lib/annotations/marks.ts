@@ -1,4 +1,4 @@
-/** Open flags and featured subjects, by subject ID. Times are ISO strings. */
+/** Open flags, featured subjects and numbers of comments, by subject ID. Times are ISO strings. */
 
 export interface FlagMark {
   by: string;
@@ -15,4 +15,5 @@ export interface FeaturedMark {
 export interface Marks {
   flags: Record<string, FlagMark>;
   featured: Record<string, FeaturedMark>;
+  comments: Record<string, number>;
 }

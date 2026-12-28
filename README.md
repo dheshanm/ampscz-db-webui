@@ -31,9 +31,10 @@ A read-only, REDCap-style viewer for the forms data that
   - **Records**: click a bar or cell to list what it counts. Each record links to the variable in its form.
   - **Coverage**: how many of the form's records have the variable, per network. Some variables exist in only one: `chrsofas_entry_date_fu` is never recorded in PRESCIENT, `chrsofas_interview_date_fu` is recorded in both.
   - **Trajectories** of numeric variables across timepoints.
-- **Flags and featured subjects**: next to the subject's ID, on all its pages. Everyone sees them, with who set them and when.
+- **Flags, featured subjects and comments**: next to the subject's ID, on all its pages. Everyone sees them, with who set them and when.
   - **Flag for review**: one flag per subject, on or off. *Subjects → Flagged for review* lists them (also from the Overview), and `j` / `k` then step through these only. After clearing the flag of the current one, they go on from its place.
   - **Featured**: an example of something, shown on the Overview with a caption and a link to the page it was featured on, with its settings (e.g. the range on the Medications tab).
+  - **Comments**: one thread per subject, in a panel that stays open from page to page, beside the page if the window is wide enough (1280 px). Each comment links to the page it was written on; the thread also shows when the flag was set and cleared. Only the author can edit or delete a comment. *Copy link* in its menu gives a link to it (`?comment=<id>`). Unsent text is kept while moving between subjects, but not over a reload.
 - **Fast navigation**: `⌘K` jumps to a subject, form or variable (on a form page also to the variable in that record). `[` / `]` move between timepoints, `j` / `k` between subjects (within the current site/network/cohort/mark filter), `g` opens the grid and `l` the longitudinal view.
 
 ## Setup
@@ -87,11 +88,13 @@ What users write is kept in a Postgres schema that belongs to this app, `lib/ann
 - **Migrations** run when the server starts, with Kysely's migrator. To change a table, add a file in `lib/annotations/migrations/` and list it in `index.ts`. Never change a deployed one, and only add, so that older code still runs after a rollback.
 - If the tables can't be created or reached, the log says so and the forms still work. It tries again every half minute.
 - Nothing refers to the pipeline's tables with a foreign key: it deletes and rebuilds rows, which would fail or take the comments along. Check IDs in the app when writing.
+- Comments are stored as plain text, not in the format of the editor (Tiptap), and only hidden when deleted (`deleted_at`).
+- The comment panel belongs to the layout, so that it stays open. The subject's header hands it the thread (`show()` in `components/annotations/comments-provider.tsx`).
 - The author comes from `getAuthor()` (`lib/session.ts`), never from the browser.
 
 ## Stack
 
-Next.js 16 (App Router, Cache Components + Partial Prefetching), better-auth, shadcn/ui (Radix), Tailwind 4, Kysely + `pg`, Recharts, Vitest.
+Next.js 16 (App Router, Cache Components + Partial Prefetching), better-auth, shadcn/ui (Radix), Tailwind 4, Kysely + `pg`, Zod, Tiptap, Recharts, Vitest.
 
 Each page renders a static shell, and the data streams in behind `<Reveal>` (`<Suspense>` with a fade). DB queries are `"use cache"` functions with `cacheLife("hours")`. The pipeline refreshes the data daily, so repeat views and prefetched links are instant.
 
