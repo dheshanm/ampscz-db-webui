@@ -419,6 +419,14 @@ function toRow(med: MedRow, consent: string | null, today: string): TimelineRow 
   };
 }
 
+export function medStatus(r: TimelineRow): string {
+  if (r.kind === "undated") return "undated";
+  if (r.ongoing) return "ongoing";
+  if (r.med.stopped) return "stopped";
+  if (r.kind === "openEnd") return "end unknown";
+  return "—";
+}
+
 /** By start date ("from the start" first; the end date when unknown), then by name. */
 export function compareByStart(a: TimelineRow, b: TimelineRow): number {
   const date = (r: TimelineRow) => (r.fromStart ? `0 ${r.end.date ?? "9999"}` : (r.start.date ?? r.end.date ?? "9999"));
@@ -692,60 +700,4 @@ export function timeTicks(w: Window, px = Infinity): Tick[] {
     }
   }
   return ticks;
-}
-
-/* ------------------------------------------------------------------ table sort */
-
-export type MedSortKey = "name" | "class" | "indication" | "dose" | "compliance" | "start" | "end" | "duration" | "status";
-export type SortDir = "asc" | "desc";
-
-export function medStatus(r: TimelineRow): string {
-  if (r.kind === "undated") return "undated";
-  if (r.ongoing) return "ongoing";
-  if (r.med.stopped) return "stopped";
-  if (r.kind === "openEnd") return "end unknown";
-  return "—";
-}
-
-function sortValue(r: TimelineRow, key: MedSortKey): string | number | null {
-  switch (key) {
-    case "name":
-      return r.med.medName || null;
-    case "class":
-      return r.med.medClass || null;
-    case "indication":
-      return indicationText(r.med);
-    case "status": {
-      const s = medStatus(r);
-      return s === "—" ? null : s;
-    }
-    case "dose":
-      return cleanNumber(r.med.dosage);
-    case "compliance":
-      return cleanNumber(r.med.compliance);
-    case "start":
-      return r.fromStart ? "0000-01-01" : r.start.date;
-    case "end":
-      return r.end.date;
-    case "duration":
-      return r.med.durationDays;
-  }
-}
-
-const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
-
-/**
- * Sort table rows by a column. Missing values always go last (in both
- * directions); ties keep the incoming order (Array.prototype.sort is stable).
- * Returns a new array.
- */
-export function sortMedRows(rows: TimelineRow[], key: MedSortKey, dir: SortDir): TimelineRow[] {
-  const sign = dir === "asc" ? 1 : -1;
-  return [...rows].sort((a, b) => {
-    const va = sortValue(a, key);
-    const vb = sortValue(b, key);
-    if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1;
-    const c = typeof va === "number" && typeof vb === "number" ? va - vb : collator.compare(String(va), String(vb));
-    return sign * c;
-  });
 }

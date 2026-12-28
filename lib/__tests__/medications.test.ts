@@ -26,7 +26,6 @@ import {
   rowGaps,
   indicationText,
   shortIndication,
-  sortMedRows,
   spanDays,
   studyDay,
   noMedsPeriods,
@@ -381,16 +380,11 @@ describe("no meds", () => {
     ]);
   });
 
-  it("sorts and draws answers from the start before every date, unlike an unknown start", () => {
-    const { noMeds, rows } = split([
+  it("draws answers from the start before every date, unlike an unknown start", () => {
+    const { noMeds } = split([
       none({ medIdx: 1, start: null, end: "2023-01-31" }),
       none({ medIdx: 2, start: null, end: "2023-01-31", startSource: "from_start" }),
-      med({ medIdx: 3, start: "1995-01-01" }),
     ]);
-    const ids = (dir: "asc" | "desc") => sortMedRows([...rows, ...noMeds], "start", dir).map((r) => r.med.medIdx);
-    expect(ids("asc")).toEqual([2, 3, 1]);
-    expect(ids("desc")).toEqual([3, 2, 1]);
-
     const [fromStart, unknown] = noMeds;
     expect([fromStart.startUnknown, unknown.startUnknown]).toEqual([false, true]);
     const w = { start: "2020-01-01", end: "2025-01-01" };
@@ -615,65 +609,9 @@ describe("placeChips", () => {
   });
 });
 
-describe("sortMedRows", () => {
-  const { rows } = toTimelineRows(
-    [
-      med({ medIdx: 1, medName: "zoloft", dosage: 100, start: "2024-03-01" }),
-      med({ medIdx: 2, medName: "Abilify", dosage: 2.5, start: null }),
-      med({ medIdx: 3, medName: "lithium", dosage: 10, start: "2023-01-01" }),
-      med({ medIdx: 4, medName: "Lithium", dosage: null, start: "2024-03-01" }),
-    ],
-    "2024-01-10",
-    "2025-06-01",
-  );
-  const ids = (rs: typeof rows) => rs.map((r) => r.med.medIdx);
-
-  it("keeps missing values last in both directions", () => {
-    // Timeline (input) order is [3, 2, 4, 1]; 4 and 1 share a start date, so they keep that order.
-    expect(ids(rows)).toEqual([3, 2, 4, 1]);
-    expect(ids(sortMedRows(rows, "start", "asc"))).toEqual([3, 4, 1, 2]);
-    expect(ids(sortMedRows(rows, "start", "desc"))).toEqual([4, 1, 3, 2]);
-  });
-
-  it("sorts doses numerically", () => {
-    expect(ids(sortMedRows(rows, "dose", "asc"))).toEqual([2, 3, 1, 4]);
-  });
-
-  it("sorts by compliance, missing last", () => {
-    const { rows: rs } = toTimelineRows(
-      [med({ medIdx: 1, compliance: 90 }), med({ medIdx: 2 }), med({ medIdx: 3, compliance: 0 })],
-      "2024-01-10",
-      "2025-06-01",
-    );
-    expect(ids(sortMedRows(rs, "compliance", "asc"))).toEqual([3, 1, 2]);
-    expect(ids(sortMedRows(rs, "compliance", "desc"))).toEqual([1, 3, 2]);
-  });
-
-  it("sorts by indication, missing last", () => {
-    const { rows: rs } = toTimelineRows(
-      [
-        med({ medIdx: 1, indication: null, indicationComment: null }),
-        med({ medIdx: 2, indication: "Sleep problems" }),
-        med({ medIdx: 3, indication: "Other", indicationComment: "Acne" }),
-      ],
-      "2024-01-10",
-      "2025-06-01",
-    );
-    expect(ids(sortMedRows(rs, "indication", "asc"))).toEqual([3, 2, 1]);
-    expect(ids(sortMedRows(rs, "indication", "desc"))).toEqual([2, 3, 1]);
-  });
-
-  it("sorts names case-insensitively and keeps ties in input order", () => {
-    expect(ids(sortMedRows(rows, "name", "asc"))).toEqual([2, 3, 4, 1]);
-  });
-
-  it("does not mutate the input", () => {
-    const before = ids(rows);
-    sortMedRows(rows, "dose", "desc");
-    expect(ids(rows)).toEqual(before);
-  });
-
-  it("derives status labels", () => {
-    expect(medStatus(rows.find((r) => r.med.medIdx === 2)!)).toBe("stopped");
+describe("medStatus", () => {
+  it("says whether an entry was stopped", () => {
+    const { rows } = toTimelineRows([med({ stopped: true }), med({ medIdx: 2, stopped: false })], null, "2025-06-01");
+    expect(rows.map(medStatus)).toEqual(["stopped", "ongoing"]);
   });
 });

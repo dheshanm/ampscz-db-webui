@@ -1,11 +1,10 @@
 "use client";
 
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Info, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, ChevronRight, RotateCcw, X } from "lucide-react";
 import { type CSSProperties, Fragment, type PointerEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "@/components/nav/app-link";
 import { PressButton } from "@/components/press-button";
-import { TooltipCard } from "@/components/tooltip-card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -19,7 +18,6 @@ import {
   type ExposureClass,
   exposureCurve,
   exposureOf,
-  isInconclusive,
   measuresAt,
   prepareMeds,
 } from "@/lib/medication-exposure";
@@ -45,32 +43,24 @@ import {
   clampRange,
   type ClassFamily,
   classFamily,
-  type CleanDate,
   compareByTimeline,
   countedFrom,
-  effectiveDailyDose,
   FAMILY_ORDER,
-  type FieldState,
   fieldStates,
   formatDays,
   formatStudyDay,
   type Gap,
   groupVisitsByDate,
   type Highlight,
-  indicationText,
   isIntermittent,
   isNoMeds,
   type LastUpdates,
   matchesHighlight,
-  type MedSortKey,
-  medStatus,
   noMedsPeriods,
   outsideWindow,
   placeChip,
   placeChips,
-  type SortDir,
   shortIndication,
-  sortMedRows,
   spanDays,
   positionPct,
   studyDay,
@@ -88,6 +78,7 @@ import { revealFirst } from "@/lib/scroll-to";
 import { cn, HIT_AREA } from "@/lib/utils";
 import { DailyDose } from "./daily-dose";
 import { DateSlider } from "./date-slider";
+import { complianceText, details, DoseCell, EntryDetails, doseText, medUseLabel, rowName } from "./entry-details";
 import { EquivalentIcon, equivalentText } from "./equivalent-icon";
 import { ExposureCurve } from "./exposure-curve";
 import { ExposureLegend } from "./exposure-legend";
@@ -96,7 +87,8 @@ import { HitArea } from "./hit-area";
 import { barFill, countGaps, FieldCell, FILLS, GapSummary, isUnknownMed, MissingChip, TOOLTIP_WARN } from "./gaps";
 import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
 import { Legend } from "./legend";
-import { NoMedsDetails, NoMedsList, NoMedsRow } from "./no-meds-row";
+import { MedTable } from "./med-table";
+import { NoMedsList, NoMedsRow } from "./no-meds-row";
 import { SortableLanes } from "./sortable-lanes";
 import { LANE_REM, LINE_REM, TRACK_LABEL, TRACK_LABEL_TEXT, TrackLabels } from "./track-labels";
 import { useTrackWidth } from "./use-track-width";
@@ -134,8 +126,6 @@ const APP_HEADER_PX = 48;
 
 const visitLabel = (g: VisitGroup) => g.events.map(eventShortLabel).join(" · ");
 
-/** Code first: the names of the special codes are long and get truncated. */
-const rowName = (r: TimelineRow) => (isUnknownMed(r) ? `${r.med.medId}: ${r.med.medName}` : r.med.medName);
 /** The latest entry names its lane. */
 const laneName = ({ rows }: LaneData) => rowName(rows[rows.length - 1]);
 
@@ -588,14 +578,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
       {placed.length > 0 && (
         <details className="text-sm">
           <summary className={cn("relative w-fit cursor-pointer text-xs text-muted-foreground", HIT_AREA)}>Table view</summary>
-          <div className="mt-2 space-y-2">
-            {data.noMeds.length > 0 && (
-              <label className="flex w-fit cursor-pointer items-center gap-2 text-xs">
-                <Switch size="sm" checked={noMedsInTable} onCheckedChange={setNoMedsInTable} />
-                Show “no meds” entries
-                <span className="text-muted-foreground tabular-nums">({data.noMeds.length})</span>
-              </label>
-            )}
+          <div className="mt-2">
             <MedTable
               rows={tableRows.filter(isShown)}
               meds={data.rows}
@@ -603,6 +586,15 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
               useLabels={useLabels}
               hrefs={hrefs}
               isDimmed={isDimmed}
+              toolbar={
+                data.noMeds.length > 0 && (
+                  <label className="flex w-fit cursor-pointer items-center gap-2 text-xs">
+                    <Switch size="sm" checked={noMedsInTable} onCheckedChange={setNoMedsInTable} />
+                    Show “no meds” entries
+                    <span className="text-muted-foreground tabular-nums">({data.noMeds.length})</span>
+                  </label>
+                )
+              }
             />
           </div>
         </details>
@@ -941,137 +933,6 @@ function AxisRow({
 }
 
 /* ------------------------------------------------------------------ rows */
-
-function medUseLabel(r: TimelineRow, useLabels: Record<string, string>): string | null {
-  if (fieldStates(r.med).use === "missing") return null;
-  return r.med.use === 1 ? "daily" : r.med.use === 2 ? "intermittent" : (useLabels[String(r.med.use)] ?? String(r.med.use));
-}
-
-function dateText(d: CleanDate, consent: string | null): string {
-  if (d.date) return consent ? `${d.date} (${formatStudyDay(studyDay(d.date, consent))})` : d.date;
-  if (d.reason) return `unknown: ${d.reason}, recorded as ${d.raw}`;
-  return "unknown";
-}
-
-/** Dose and compliance as shown in the columns. Empty when not known. */
-const doseText = (r: TimelineRow) => (r.med.dosage === null ? "" : `${fmtNum(r.med.dosage)} mg`);
-const fmtAverage = (n: number) => n.toLocaleString("en-US", { maximumSignificantDigits: 3 });
-const complianceText = (r: TimelineRow) => (r.med.compliance === null ? "" : `${fmtNum(r.med.compliance)}%`);
-
-/** The dose; for intermittent use this is the dose per intake, so its frequency goes with it. */
-function DoseCell({ row: r, inline }: { row: TimelineRow; inline?: boolean }) {
-  const f = fieldStates(r.med);
-  const strong = affectsDoseMeasures(r.med);
-  const Tag = inline ? "span" : "div";
-  return (
-    <>
-      <FieldCell label="Dose" value={doseText(r)} state={f.dose} strong={strong} />
-      {isIntermittent(r.med) && (
-        <Tag
-          className={cn("whitespace-nowrap text-muted-foreground tabular-nums", inline ? "ml-1" : "text-[11px] leading-tight")}
-        >
-          × {f.frequency === "known" ? r.med.frequencyPerMonth : <MissingChip label="Frequency" strong={strong} />}/mo
-        </Tag>
-      )}
-    </>
-  );
-}
-
-interface Detail {
-  label: string;
-  value: string;
-  state: FieldState;
-}
-
-/** What the entry does to the derived measures, if anything. */
-function effectText(r: TimelineRow): string | null {
-  if (isInconclusive(r.med)) return "Makes the cumulative totals NA from its start on";
-  if (!affectsDoseMeasures(r.med)) return null;
-  const f = fieldStates(r.med);
-  if (f.dose === "missing") return "Without a dose, the prescribed and taken doses are NA";
-  if (isIntermittent(r.med))
-    return f.frequency === "missing" ? "Without a frequency, the prescribed and taken doses are NA" : null;
-  if (f.compliance !== "known") return "Without compliance, the taken dose is NA";
-  return null;
-}
-
-/** Every field is listed: one that is left out can't be told apart from one that is missing. */
-function details(r: TimelineRow, consent: string | null, useLabels: Record<string, string>): Detail[] {
-  const m = r.med;
-  const f = fieldStates(m);
-  const field = (label: string, state: FieldState, value: () => string): Detail => ({
-    label,
-    state,
-    value: state === "known" ? value() : state === "missing" ? "missing" : "not asked (intermittent use)",
-  });
-  const plain = (label: string, value: string): Detail => ({ label, value, state: "known" });
-  const date = (label: string, d: CleanDate): Detail => ({
-    label,
-    value: dateText(d, consent),
-    state: d.date ? "known" : "missing",
-  });
-  const indication = indicationText(m);
-
-  const out = [
-    plain("Class", m.medClass || "—"),
-    field("Indication", indication ? "known" : "missing", () => indication ?? ""),
-    field(isIntermittent(m) ? "Dose per intake" : "Dose", f.dose, () => doseText(r)),
-    field("Use", f.use, () => useLabels[String(m.use)] ?? String(m.use)),
-  ];
-  // Only asked for intermittent use, where its absence says something.
-  if (f.frequency !== "notAsked") out.push(field("Frequency", f.frequency, () => `${m.frequencyPerMonth} / month`));
-  const { mg } = effectiveDailyDose(m);
-  if (isIntermittent(m) && mg !== null) out.push(plain("Average", `${fmtAverage(mg)} mg / day (used for the dose measures)`));
-  out.push(
-    field("Compliance", f.compliance, () => complianceText(r)),
-    date("Start", r.start),
-    date(r.ongoing ? "Ongoing as of" : "End", r.end),
-  );
-  if (m.durationDays !== null)
-    out.push(
-      plain(
-        "Duration",
-        `${m.durationDays} days${m.durationSource && m.durationSource !== "dates" ? ` (from ${m.durationSource})` : ""}`,
-      ),
-    );
-  const effect = effectText(r);
-  if (effect) out.push(plain("Effect", effect));
-  out.push(plain("Source", `${m.sourceForm} · med ${m.medIdx}`));
-  return out;
-}
-
-/** Fields the dose measures are computed from. */
-const MEASURE_FIELDS = new Set(["Dose", "Dose per intake", "Frequency", "Compliance", "Start", "End", "Ongoing as of"]);
-
-/** All fields of an entry, and what is wrong with its dates. `warn`: warning text, readable on the background it is shown on. */
-function EntryDetails({ row: r, info, warn }: { row: TimelineRow; info: Detail[]; warn: string }) {
-  const strong = affectsDoseMeasures(r.med);
-  return (
-    <>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5">
-        {info.map((d) => (
-          <div key={d.label} className="contents">
-            <dt className="opacity-70">{d.label}</dt>
-            <dd
-              className={cn(
-                "wrap-anywhere",
-                d.state === "missing" && (strong && MEASURE_FIELDS.has(d.label) ? warn : "italic opacity-80"),
-                d.state === "notAsked" && "opacity-60",
-              )}
-            >
-              {d.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {r.flags.map((f) => (
-        <div key={f} className={cn("mt-1", warn)}>
-          ⚠ {f}
-        </div>
-      ))}
-    </>
-  );
-}
 
 const complianceKey = (r: TimelineRow) => `${fieldStates(r.med).compliance} ${complianceText(r)}`;
 /** Not judged on the lines of a lane: those depend on the window, and the columns must not change with it. */
@@ -1452,94 +1313,6 @@ function Segment({
 
 /* ------------------------------------------------------------------ tables */
 
-/** Everything the timeline says about an entry, for what the columns of a table have no room for. */
-function EntryInfo({
-  row: r,
-  meds,
-  consent,
-  useLabels,
-}: {
-  row: TimelineRow;
-  /** The medications a "no meds" answer can contradict. */
-  meds: TimelineRow[];
-  consent: string | null;
-  useLabels: Record<string, string>;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={`Details of ${rowName(r)}`}
-          className={cn(
-            "relative block cursor-help rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-            HIT_AREA,
-          )}
-        >
-          <Info className="size-3.5" aria-hidden />
-        </button>
-      </TooltipTrigger>
-      <TooltipCard className="max-w-sm">
-        {isNoMeds(r) ? (
-          <NoMedsDetails periods={noMedsPeriods([r])} meds={meds} consent={consent} />
-        ) : (
-          <>
-            <div className="mb-1 text-sm font-medium">{rowName(r)}</div>
-            <EntryDetails row={r} info={details(r, consent, useLabels)} warn="font-medium text-amber-700 dark:text-amber-400" />
-          </>
-        )}
-      </TooltipCard>
-    </Tooltip>
-  );
-}
-
-const MED_COLUMNS: { key: MedSortKey; label: string }[] = [
-  { key: "name", label: "Medication" },
-  { key: "class", label: "Class" },
-  { key: "indication", label: "Indication" },
-  { key: "dose", label: "Dose / use" },
-  { key: "compliance", label: "Compliance" },
-  { key: "start", label: "Start" },
-  { key: "end", label: "End" },
-  { key: "duration", label: "Duration" },
-  { key: "status", label: "Status" },
-];
-
-function SortHeader({
-  column,
-  sort,
-  onToggle,
-  last,
-  className,
-}: {
-  column: { key: MedSortKey; label: string };
-  sort: { key: MedSortKey; dir: SortDir } | null;
-  onToggle: (key: MedSortKey) => void;
-  last: boolean;
-  className?: string;
-}) {
-  const active = sort?.key === column.key ? sort.dir : null;
-  const Icon = active === "asc" ? ArrowUp : active === "desc" ? ArrowDown : ArrowUpDown;
-  const next = active === null ? "ascending" : active === "asc" ? "descending" : "default order";
-  return (
-    <th
-      // The last one has room for the hit area of its button, which would make the table scroll.
-      className={cn("py-1.5 font-medium", last ? "pr-1" : "pr-3", className)}
-      aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : "none"}
-    >
-      <button
-        type="button"
-        onClick={() => onToggle(column.key)}
-        aria-label={`Sort by ${column.label}, ${next}`}
-        className={cn("relative inline-flex items-center gap-1 hover:text-foreground", HIT_AREA, active && "text-foreground")}
-      >
-        {column.label}
-        <Icon className={cn("size-3", !active && "opacity-40")} />
-      </button>
-    </th>
-  );
-}
-
 function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <section className="rounded-lg border">
@@ -1548,158 +1321,5 @@ function Section({ title, note, children }: { title: string; note?: string; chil
       </div>
       <div className="p-3">{children}</div>
     </section>
-  );
-}
-
-/** As dateText, but a date only wraps before its study day, not at its hyphens. */
-function DateCell({ date: d, consent }: { date: CleanDate; consent: string | null }) {
-  if (!d.date) return dateText(d, consent);
-  return (
-    <>
-      <span className="whitespace-nowrap">{d.date}</span>
-      {consent && (
-        <>
-          {" "}
-          <span className="whitespace-nowrap">({formatStudyDay(studyDay(d.date, consent))})</span>
-        </>
-      )}
-    </>
-  );
-}
-
-function MedTable({
-  rows,
-  meds,
-  consent,
-  useLabels,
-  hrefs,
-  isDimmed,
-}: {
-  rows: TimelineRow[];
-  /** All medications of the subject, shown here or not. */
-  meds: TimelineRow[];
-  consent: string | null;
-  useLabels: Record<string, string>;
-  hrefs: Record<string, string>;
-  isDimmed: (r: TimelineRow) => boolean;
-}) {
-  // null = default (timeline) order. Each table instance sorts independently.
-  const [sort, setSort] = useState<{ key: MedSortKey; dir: SortDir } | null>(null);
-  const sorted = useMemo(() => (sort ? sortMedRows(rows, sort.key, sort.dir) : rows), [rows, sort]);
-  // Click cycles: ascending → descending → default order.
-  const toggle = (key: MedSortKey) =>
-    setSort((cur) => (cur?.key !== key ? { key, dir: "asc" } : cur.dir === "asc" ? { key, dir: "desc" } : null));
-
-  return (
-    // In a narrow window, long values are cut off so that the table fits: the info card has them in full.
-    <div className="@container overflow-x-auto">
-      <table className="w-full text-xs">
-        <thead className="text-left text-muted-foreground">
-          <tr className="border-b">
-            {MED_COLUMNS.map((c, i) => (
-              <Fragment key={c.key}>
-                <SortHeader
-                  column={c}
-                  sort={sort}
-                  onToggle={toggle}
-                  last={i === MED_COLUMNS.length - 1}
-                  // No wider than its names: the info icon stays next to them.
-                  className={c.key === "name" ? "w-px" : undefined}
-                />
-                {c.key === "name" && (
-                  <th className="w-px py-1.5 pr-3">
-                    <span className="sr-only">Details</span>
-                  </th>
-                )}
-              </Fragment>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {sorted.map((r) => (
-            <tr
-              key={r.key}
-              data-entries={r.key}
-              className={cn(
-                "scroll-my-16 transition-opacity",
-                r.flags.length > 0 && "bg-amber-500/5",
-                isDimmed(r) && "opacity-30",
-              )}
-            >
-              <td className="py-1 pr-3">
-                {/* td ignores max-width in auto table layout: truncate an inner block */}
-                <Link
-                  href={hrefs[r.key]}
-                  prefetch={false}
-                  className="block max-w-36 truncate hover:underline @min-[80rem]:max-w-72"
-                  title={rowName(r)}
-                >
-                  {rowName(r)}
-                </Link>
-              </td>
-              <td className="py-1 pr-3">
-                <EntryInfo row={r} meds={meds} consent={consent} useLabels={useLabels} />
-              </td>
-              <td className="py-1 pr-3">
-                <span
-                  className={cn("mr-1.5 inline-block size-2 rounded-sm", isNoMeds(r) && "border border-foreground/60")}
-                  style={isNoMeds(r) ? undefined : { background: r.family.color }}
-                />
-                {r.med.medClass}
-              </td>
-              <td className="py-1 pr-3">
-                {isNoMeds(r) ? (
-                  "—"
-                ) : indicationText(r.med) ? (
-                  <span className="block max-w-32 truncate @min-[80rem]:max-w-48" title={indicationText(r.med) ?? undefined}>
-                    {indicationText(r.med)}
-                  </span>
-                ) : (
-                  <MissingChip label="Indication" strong={false} />
-                )}
-              </td>
-              <td className="py-1 pr-3">
-                {isNoMeds(r) ? (
-                  "—"
-                ) : (
-                  <>
-                    <DoseCell row={r} inline />
-                    {` · ${medUseLabel(r, useLabels) ?? "use missing"}`}
-                  </>
-                )}
-              </td>
-              <td className="py-1 pr-3">
-                {isNoMeds(r) ? (
-                  "—"
-                ) : (
-                  <FieldCell
-                    label="Compliance"
-                    value={complianceText(r)}
-                    state={fieldStates(r.med).compliance}
-                    strong={affectsDoseMeasures(r.med)}
-                  />
-                )}
-              </td>
-              <td className="py-1 pr-3 tabular-nums">
-                {r.fromStart ? "from the start" : <DateCell date={r.start} consent={consent} />}
-              </td>
-              <td className="py-1 pr-3 tabular-nums">
-                <DateCell date={r.end} consent={consent} />
-              </td>
-              <td className="py-1 pr-3">
-                {r.med.durationDays !== null ? `${r.med.durationDays} d` : "—"}
-                {r.med.durationSource && r.med.durationSource !== "dates" && (
-                  <span className="hidden text-muted-foreground @min-[80rem]:inline"> ({r.med.durationSource})</span>
-                )}
-              </td>
-              <td className="py-1">
-                {medStatus(r)}
-                {r.flags.length > 0 && <span className="ml-1 text-amber-700 dark:text-amber-400"> ⚠ {r.flags.join("; ")}</span>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
