@@ -7,9 +7,11 @@ import { Citation, SourceName } from "@/components/equivalents/citation";
 import { STATUS_META, StatusBadge } from "@/components/equivalents/status";
 import { SubjectCount } from "@/components/equivalents/subject-count";
 import { SearchBox } from "@/components/search-box";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { otherSources, publishesValue } from "@/lib/equivalents-sources";
 import { formatStatuses, parseStatuses, STATUS_ORDER } from "@/lib/equivalents-status";
 import { splitDrugName, type Usage } from "@/lib/equivalents-usage";
 import {
@@ -17,6 +19,7 @@ import {
   EQUIVALENCE_TABLES,
   type EquivalenceTable,
   factorPerMg,
+  getSource,
   NEEDS_REVIEW,
   tableDisplay,
 } from "@/lib/medication-equivalents";
@@ -347,7 +350,7 @@ const times = (ratio: number) => `${fmt(ratio, 2)}×`;
 
 /** The span of the published values, and how far from the one in the table they are. */
 function OtherSources({ entry }: { entry: EquivalenceEntry }) {
-  const values = (entry.alternatives ?? []).map((a) => a.value);
+  const values = otherSources(entry).map((a) => a.value);
   if (values.length === 0) return <span className="text-muted-foreground/60">—</span>;
   const [min, max] = [Math.min(...values), Math.max(...values)];
   if (min === max && min === entry.value) return <span className="text-muted-foreground">same</span>;
@@ -361,8 +364,7 @@ function OtherSources({ entry }: { entry: EquivalenceEntry }) {
 }
 
 function Details({ entry, table }: { entry: EquivalenceEntry; table: EquivalenceTable }) {
-  const { reference } = tableDisplay(table);
-  const alternatives = entry.alternatives ?? [];
+  const others = otherSources(entry);
   return (
     <div className="grid max-w-5xl gap-x-8 gap-y-3 text-xs lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="space-y-3">
@@ -372,35 +374,72 @@ function Details({ entry, table }: { entry: EquivalenceEntry; table: Equivalence
           {table.keyedBy === "med_id" ? "med_id" : "Looked up as"} <code className="text-foreground">{entry.key}</code>
         </p>
       </div>
-      {alternatives.length > 0 && (
+      {/* With nothing to compare, it would only repeat the row above. */}
+      {others.length > 0 && (
         <table className="h-fit w-full">
           <thead className="text-left text-muted-foreground [&_th]:pb-1 [&_th]:font-medium">
             <tr>
-              <th>Other sources</th>
+              <th>Source</th>
               <th className="text-right">Value</th>
               <th className="pl-4 text-right">1 mg equals</th>
-              <th className="pl-4 text-right" title="The published value divided by the one in the table">
+              <th className="pl-4 text-right" title="The value divided by the one in use">
                 Ratio
               </th>
             </tr>
           </thead>
           <tbody className="[&_td]:border-t [&_td]:py-1">
-            {alternatives.map((a) => (
-              <tr key={a.source}>
-                <td>
-                  <SourceName id={a.source} />
-                </td>
-                <td className="text-right font-mono tabular-nums">{fmt(a.value)}</td>
-                <td className="pl-4 text-right font-mono whitespace-nowrap tabular-nums" title={`mg ${reference}`}>
-                  {fmt(factorPerMg(table, a.value), 3)} mg
-                </td>
-                <td className="pl-4 text-right font-mono tabular-nums">{times(a.value / entry.value)}</td>
-              </tr>
+            <SourceRow table={table} value={entry.value} inUse={entry.value} className="font-medium">
+              <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                {publishesValue(entry) ? (
+                  <SourceName id={entry.source} />
+                ) : (
+                  <span
+                    title={`The table cites ${getSource(entry.source)?.short ?? entry.source}, which does not give this value`}
+                  >
+                    No matching source
+                  </span>
+                )}
+                {/* The border, because the fill is too close to the open row in the light theme. */}
+                <Badge variant="secondary" className="border-border">
+                  In use
+                </Badge>
+              </span>
+            </SourceRow>
+            {others.map((a) => (
+              <SourceRow key={a.source} table={table} value={a.value} inUse={entry.value}>
+                <SourceName id={a.source} />
+              </SourceRow>
             ))}
           </tbody>
         </table>
       )}
     </div>
+  );
+}
+
+/** A value of one source, and how many times the value in use it is. `children`: name of the source. */
+function SourceRow({
+  table,
+  value,
+  inUse,
+  className,
+  children,
+}: {
+  table: EquivalenceTable;
+  value: number;
+  inUse: number;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <tr className={className}>
+      <td>{children}</td>
+      <td className="pl-4 text-right font-mono tabular-nums">{fmt(value)}</td>
+      <td className="pl-4 text-right font-mono whitespace-nowrap tabular-nums" title={`mg ${tableDisplay(table).reference}`}>
+        {fmt(factorPerMg(table, value), 3)} mg
+      </td>
+      <td className="pl-4 text-right font-mono tabular-nums">{times(value / inUse)}</td>
+    </tr>
   );
 }
 
