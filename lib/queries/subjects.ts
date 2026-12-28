@@ -4,6 +4,9 @@ import { sql } from "kysely";
 import { cacheLife } from "next/cache";
 import { db } from "../db";
 import { type Cohort, sortEvents } from "../events";
+import type { Scope } from "../routes";
+import { neighborsOf, scopeSubjects } from "../subject-scope";
+import { tryMarks } from "./annotations";
 
 export interface SubjectSummary {
   id: string;
@@ -38,16 +41,7 @@ export async function listSubjects(): Promise<SubjectSummary[]> {
           .as("agg"),
       (join) => join.onRef("agg.subject_id", "=", "s.id"),
     )
-    .select([
-      "s.id",
-      "s.site_id",
-      "si.site_name",
-      "si.network_id",
-      "agg.n_forms",
-      "agg.last_mdate",
-      "agg.arm1",
-      "agg.arm2",
-    ])
+    .select(["s.id", "s.site_id", "si.site_name", "si.network_id", "agg.n_forms", "agg.last_mdate", "agg.arm1", "agg.arm2"])
     .orderBy("s.id")
     .execute();
 
@@ -66,34 +60,9 @@ export async function getSubject(id: string): Promise<SubjectSummary | null> {
   return (await listSubjects()).find((s) => s.id === id) ?? null;
 }
 
-/** Filter applied to subject lists and prev/next navigation (carried in the URL). */
-export interface SubjectScope {
-  site?: string;
-  network?: string;
-  cohort?: string;
-  q?: string;
-}
-
-export function scopeSubjects(subjects: SubjectSummary[], scope: SubjectScope): SubjectSummary[] {
-  const q = scope.q?.trim().toUpperCase();
-  return subjects.filter(
-    (s) =>
-      (!scope.site || s.siteId === scope.site) &&
-      (!scope.network || s.network === scope.network) &&
-      (!scope.cohort || s.cohort === scope.cohort) &&
-      (!q || s.id.includes(q)),
-  );
-}
-
-export async function getSubjectNeighbors(id: string, scope: SubjectScope) {
-  const list = scopeSubjects(await listSubjects(), { ...scope, q: undefined });
-  const i = list.findIndex((s) => s.id === id);
-  return {
-    prev: i > 0 ? list[i - 1].id : null,
-    next: i >= 0 && i < list.length - 1 ? list[i + 1].id : null,
-    position: i + 1,
-    total: list.length,
-  };
+export async function getSubjectNeighbors(id: string, scope: Scope) {
+  const [all, marks] = await Promise.all([listSubjects(), scope.mark ? tryMarks() : null]);
+  return neighborsOf(id, all, scopeSubjects(all, scope, marks));
 }
 
 export interface RecordCell {

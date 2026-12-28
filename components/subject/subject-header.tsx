@@ -1,11 +1,13 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { SubjectMarks } from "@/components/annotations/subject-marks";
 import Link from "@/components/nav/app-link";
 import { KeyboardNav } from "@/components/nav/keyboard-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
+import { tryMarks } from "@/lib/queries/annotations";
 import { getSubject, getSubjectNeighbors } from "@/lib/queries/subjects";
 import { routes, type Scope } from "@/lib/routes";
 import { SUBJECT_VIEWS } from "@/lib/subject-views";
@@ -27,11 +29,16 @@ export async function SubjectBar({
   scope: Scope;
   hrefFor: (id: string) => string;
 }) {
-  const [subject, nav] = await Promise.all([getSubject(subjectId), getSubjectNeighbors(subjectId, scope)]);
+  const [subject, nav, marks] = await Promise.all([
+    getSubject(subjectId),
+    getSubjectNeighbors(subjectId, scope),
+    tryMarks(),
+  ]);
   // The page itself says "not found" (SubjectTabs).
   if (!subject) return null;
-  const scopeLabel = [scope.network, scope.site, scope.cohort].filter(Boolean).join(" · ") || "all subjects";
-  const position = nav.position > 0 ? `${nav.position} / ${nav.total}` : "not in scope";
+  const scopeLabel = [scope.mark, scope.network, scope.site, scope.cohort].filter(Boolean).join(" · ") || "all subjects";
+  const inList = nav.position > 0;
+  const position = inList ? `${nav.position} / ${nav.total}` : "not in this list";
   const prev = nav.prev && hrefFor(nav.prev);
   const next = nav.next && hrefFor(nav.next);
 
@@ -41,23 +48,34 @@ export async function SubjectBar({
       <Link href={routes.subject(subject.id, scope)} className="font-mono text-base font-semibold tracking-tight">
         {subject.id}
       </Link>
-      <Badge variant="secondary" className="hidden @min-[44rem]/header:inline-flex">
+      <Badge variant="secondary" className="hidden @min-[54rem]/header:inline-flex">
         {subject.network}
       </Badge>
       <Badge
         variant="outline"
-        className="hidden @min-[44rem]/header:inline-flex"
+        className="hidden @min-[54rem]/header:inline-flex"
         title={`${subject.siteId} · ${subject.siteName}`}
       >
         {subject.siteId}
-        <span className="hidden max-w-40 truncate @min-[52rem]/header:inline">· {subject.siteName}</span>
+        <span className="hidden max-w-40 truncate @min-[62rem]/header:inline">· {subject.siteName}</span>
       </Badge>
       {subject.cohort && <Badge variant={subject.cohort === "CHR" ? "default" : "outline"}>{subject.cohort}</Badge>}
+      {marks && (
+        <SubjectMarks
+          key={subject.id}
+          subjectId={subject.id}
+          flag={marks.flags[subject.id] ?? null}
+          featured={marks.featured[subject.id] ?? null}
+        />
+      )}
 
       <div className="ml-auto flex items-center gap-1 text-sm text-muted-foreground">
-        <span className="mr-2 hidden tabular-nums @min-[38rem]/header:inline" title={`${position} in ${scopeLabel}`}>
+        <span
+          className="mr-2 hidden tabular-nums @min-[46rem]/header:inline"
+          title={inList ? `${position} in ${scopeLabel}` : `Not in the list: ${scopeLabel}`}
+        >
           {position}
-          <span className="hidden @min-[60rem]/header:inline"> in {scopeLabel}</span>
+          {inList && <span className="hidden @min-[72rem]/header:inline"> in {scopeLabel}</span>}
         </span>
         <Button variant="outline" size="sm" asChild>
           {prev ? (
@@ -87,7 +105,7 @@ export async function SubjectBar({
 }
 
 function KeyHint({ children }: { children: string }) {
-  return <Kbd className="hidden @min-[30rem]/header:inline-flex">{children}</Kbd>;
+  return <Kbd className="hidden @min-[36rem]/header:inline-flex">{children}</Kbd>;
 }
 
 /** First line of every subject page: the tabs of SUBJECT_VIEWS. The subject itself is in the app header (SubjectBar). */

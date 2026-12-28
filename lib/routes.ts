@@ -7,12 +7,17 @@ export interface Scope {
   site?: string;
   network?: string;
   cohort?: string;
+  /** Only subjects that someone flagged or featured. */
+  mark?: Mark;
 }
+
+export const MARKS = ["flagged", "featured"] as const;
+export type Mark = (typeof MARKS)[number];
 
 /** Query string carrying the subject-list scope used for prev/next navigation, and the linked variable. */
 export function scopeQuery(scope: Scope, field?: string | null): string {
   const p = new URLSearchParams();
-  for (const k of ["site", "network", "cohort"] as const) if (scope[k]) p.set(k, scope[k]!);
+  for (const k of ["site", "network", "cohort", "mark"] as const) if (scope[k]) p.set(k, scope[k]!);
   if (field) p.set("field", field);
   const s = p.toString();
   return s ? `?${s}` : "";
@@ -25,7 +30,12 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 export const pickField = (sp: SearchParams): string | undefined => one(sp.field)?.trim() || undefined;
 
 export function pickScope(sp: SearchParams): Scope {
-  return { site: one(sp.site), network: one(sp.network), cohort: one(sp.cohort) };
+  return {
+    site: one(sp.site),
+    network: one(sp.network),
+    cohort: one(sp.cohort),
+    mark: MARKS.find((m) => m === one(sp.mark)),
+  };
 }
 
 export const routes = {
@@ -47,6 +57,13 @@ export const routes = {
     return `/explore?${p.toString()}`;
   },
 };
+
+/** What a link to the page someone is on should keep: everything but the list they came from. */
+export function withoutScope(pathname: string, search: string): string {
+  const p = new URLSearchParams(search);
+  for (const k of ["site", "network", "cohort", "mark"]) p.delete(k);
+  return pathname + (p.size > 0 ? `?${p}` : "");
+}
 
 /** Matches /subjects/<id>/<rest> where rest is "<event>/<form>" or "longitudinal/<form>". */
 export function subjectFormPathMatch(pathname: string): { id: string; rest: string } | null {

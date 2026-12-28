@@ -23,6 +23,12 @@ export function formatValue(value: unknown, validation?: string | null): string 
   return JSON.stringify(value);
 }
 
+/**
+ * When someone wrote something, in the reader's time zone: "2026-12-28 15:24". Only in the browser,
+ * after hydration: the server would use its own zone.
+ */
+export const fmtLocalTime = (iso: string) => new Date(iso).toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
+
 /** "perceived_stress_scale" -> "Perceived Stress Scale" */
 export function humanize(name: string): string {
   return name

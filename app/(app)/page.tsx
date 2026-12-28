@@ -1,16 +1,20 @@
+import { Star } from "lucide-react";
 import { connection } from "next/server";
 import Link from "@/components/nav/app-link";
 import { Reveal } from "@/components/reveal";
 import { OverviewSkeleton } from "@/components/skeletons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { listSubjects } from "@/lib/queries/subjects";
+import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
+import type { Marks } from "@/lib/annotations/marks";
+import { tryMarks } from "@/lib/queries/annotations";
+import { listSubjects, type SubjectSummary } from "@/lib/queries/subjects";
 import { requireUser } from "@/lib/session";
 
 export default function OverviewPage() {
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        Read-only view of <code>forms.forms</code> as loaded by the ampscz-formsdb pipeline. Press{" "}
+        The data in <code>forms.forms</code>, as loaded by the ampscz-formsdb pipeline. Press{" "}
         <kbd className="rounded border px-1 font-mono text-xs">⌘K</kbd> to jump to a subject, form or variable.
       </p>
       <Reveal fallback={<OverviewSkeleton />}>
@@ -24,7 +28,7 @@ async function OverviewContent() {
   // Request-time only: never query the DB during `next build`.
   await connection();
   await requireUser();
-  const subjects = await listSubjects();
+  const [subjects, marks] = await Promise.all([listSubjects(), tryMarks()]);
 
   type Row = { siteId: string; siteName: string; network: string; CHR: number; HC: number; total: number };
   const bySite = new Map<string, Row>();
@@ -54,7 +58,16 @@ async function OverviewContent() {
         {[...byNetwork].map(([n, c]) => (
           <Stat key={n} label={n} value={c.total} href={`/subjects?network=${n}`} sub={`${c.CHR} CHR · ${c.HC} HC`} />
         ))}
+        {marks && (
+          <Stat
+            label="Flagged for review"
+            value={subjects.filter((s) => marks.flags[s.id]).length}
+            href="/subjects?mark=flagged"
+          />
+        )}
       </div>
+
+      {marks && <FeaturedSubjects subjects={subjects} marks={marks} />}
 
       <Card>
         <CardHeader>
@@ -90,6 +103,40 @@ async function OverviewContent() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** Examples that people picked, newest first. Nothing if there are none. */
+function FeaturedSubjects({ subjects, marks }: { subjects: SubjectSummary[]; marks: Marks }) {
+  const byId = new Map(subjects.map((s) => [s.id, s]));
+  const featured = Object.entries(marks.featured).flatMap(([id, f]) => {
+    const subject = byId.get(id);
+    return subject ? [{ subject, ...f }] : [];
+  });
+  if (featured.length === 0) return null;
+  return (
+    <section className="space-y-3">
+      <h2 className="text-base font-medium">Featured subjects</h2>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {featured.map(({ subject: s, caption, path, by }) => (
+          <li key={s.id}>
+            <Item asChild variant="outline" className="h-full items-start">
+              <Link href={path} title={`Featured by ${by}`}>
+                <ItemMedia variant="icon">
+                  <Star className="fill-current" aria-hidden />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle className="line-clamp-2">{caption}</ItemTitle>
+                  <ItemDescription>
+                    <span className="font-mono">{s.id}</span> · {[s.siteName, s.cohort].filter(Boolean).join(" · ")}
+                  </ItemDescription>
+                </ItemContent>
+              </Link>
+            </Item>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

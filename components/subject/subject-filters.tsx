@@ -15,7 +15,7 @@ export interface FilterOption {
   network?: string;
 }
 
-/** URL-backed filters: the same `site/network/cohort` params scope prev/next on subject pages. */
+/** URL-backed filters: the same `site/network/cohort/mark` params scope prev/next on subject pages. */
 export function SubjectFilters({
   networks,
   sites,
@@ -73,6 +73,15 @@ export function SubjectFilters({
           { value: "HC", label: "HC" },
         ]}
         onChange={(v) => set("cohort", v)}
+      />
+      <FilterSelect
+        placeholder="Marked or not"
+        value={sp.get("mark") ?? ""}
+        options={[
+          { value: "flagged", label: "Flagged for review" },
+          { value: "featured", label: "Featured" },
+        ]}
+        onChange={(v) => set("mark", v)}
       />
       {pending && <span className="text-xs text-muted-foreground">Updating…</span>}
     </div>

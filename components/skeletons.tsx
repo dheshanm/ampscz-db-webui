@@ -40,13 +40,15 @@ export function SubjectBarSkeleton() {
           <SubjectId />
         </Suspense>
       </span>
-      <Skeleton className="hidden h-5 w-16 rounded-full @min-[44rem]/header:block" />
-      <Skeleton className="hidden h-5 w-9 rounded-full @min-[44rem]/header:block @min-[52rem]/header:w-24" />
+      <Skeleton className="hidden h-5 w-16 rounded-full @min-[54rem]/header:block" />
+      <Skeleton className="hidden h-5 w-9 rounded-full @min-[54rem]/header:block @min-[62rem]/header:w-24" />
       <Skeleton className="h-5 w-11 rounded-full" />
+      <Skeleton className="size-7" />
+      <Skeleton className="hidden size-7 @min-[26rem]/header:block" />
       <div className="ml-auto flex items-center gap-1">
-        <Skeleton className="mr-2 hidden h-4 w-20 @min-[38rem]/header:block @min-[60rem]/header:w-44" />
-        <Skeleton className="h-7 w-9 @min-[30rem]/header:w-15" />
-        <Skeleton className="h-7 w-9 @min-[30rem]/header:w-15" />
+        <Skeleton className="mr-2 hidden h-4 w-20 @min-[46rem]/header:block @min-[72rem]/header:w-44" />
+        <Skeleton className="h-7 w-9 @min-[36rem]/header:w-15" />
+        <Skeleton className="h-7 w-9 @min-[36rem]/header:w-15" />
       </div>
     </div>
   );
@@ -320,9 +322,9 @@ function Controls({ widths }: { widths: string[] }) {
 export function SubjectsSkeleton() {
   return (
     <Loading className="space-y-3">
-      <Controls widths={["w-48", "w-44", "w-44", "w-44"]} />
+      <Controls widths={["w-48", "w-44", "w-44", "w-44", "w-44"]} />
       <Skeleton className="h-5 w-40" />
-      <Rows columns={["Subject", "Network", "Site", "Cohort", "Form records", "Last source update"]} rows={18} />
+      <Rows columns={["Subject", "Network", "Site", "Cohort", "Marks", "Form records", "Last source update"]} rows={18} />
     </Loading>
   );
 }
@@ -383,7 +385,7 @@ export function OverviewSkeleton() {
   return (
     <Loading className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {range(5).map((i) => (
+        {range(6).map((i) => (
           <Card key={i}>
             <CardHeader className="pb-1">
               <Skeleton className="h-4 w-20" />

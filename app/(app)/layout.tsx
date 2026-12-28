@@ -3,6 +3,7 @@ import { AppSidebar } from "@/components/nav/app-sidebar";
 import { CommandMenu } from "@/components/nav/command-menu";
 import { UserCard } from "@/components/nav/user-card";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/sonner";
 import { getViewer } from "@/lib/session";
 
 export default function AppLayout({ children, header }: LayoutProps<"/">) {
@@ -24,6 +25,7 @@ export default function AppLayout({ children, header }: LayoutProps<"/">) {
         </header>
         <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
       </SidebarInset>
+      <Toaster />
     </SidebarProvider>
   );
 }

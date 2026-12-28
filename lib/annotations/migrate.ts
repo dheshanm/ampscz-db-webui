@@ -10,23 +10,26 @@ const LATEST = Object.keys(MIGRATIONS).sort().at(-1)!;
 
 // On globalThis because instrumentation and the pages are separate bundles, each with its own copy
 // of this module. `latest` makes a migration added during development run without a restart.
-const globalForReady = globalThis as unknown as { __ampsczAnnotationsReady?: { latest: string; done: Promise<void> } };
+const globalForReady = globalThis as unknown as {
+  __ampsczAnnotationsReady?: { latest: string; done: Promise<void>; failedAt?: number };
+};
+
+/** Every subject page asks. Without this pause, each would wait for the connection to time out. */
+const RETRY_AFTER_MS = 30_000;
 
 /**
- * Creates or updates the app's own tables, once per server. Throws if that isn't possible, and the
- * next call tries again: the database may only have been unreachable for a moment.
+ * Creates or updates the app's own tables, once per server. Throws if that isn't possible, and tries
+ * again half a minute later: the database may only have been unreachable for a moment.
  */
 export function annotationsReady(): Promise<void> {
   const current = globalForReady.__ampsczAnnotationsReady;
-  if (current?.latest === LATEST) return current.done;
+  const retry = current?.failedAt !== undefined && Date.now() - current.failedAt > RETRY_AFTER_MS;
+  if (current?.latest === LATEST && !retry) return current.done;
 
-  const done = migrate();
-  const entry = { latest: LATEST, done };
+  const entry: typeof current = { latest: LATEST, done: migrate() };
   globalForReady.__ampsczAnnotationsReady = entry;
-  done.catch(() => {
-    if (globalForReady.__ampsczAnnotationsReady === entry) globalForReady.__ampsczAnnotationsReady = undefined;
-  });
-  return done;
+  entry.done.catch(() => (entry.failedAt = Date.now()));
+  return entry.done;
 }
 
 async function migrate(): Promise<void> {

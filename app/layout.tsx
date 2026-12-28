@@ -10,7 +10,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: { default: "AMPSCZ Forms", template: "%s · AMPSCZ Forms" },
-  description: "Read-only viewer for AMPSCZ forms data",
+  description: "Viewer for AMPSCZ forms data",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

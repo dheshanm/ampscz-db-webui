@@ -71,7 +71,7 @@ export function AppSidebar({ userCard }: { userCard: ReactNode }) {
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">AMPSCZ Forms</span>
-                  <span className="truncate text-xs text-muted-foreground">Read-only viewer</span>
+                  <span className="truncate text-xs text-muted-foreground">Forms data viewer</span>
                 </div>
               </Link>
             </SidebarMenuButton>

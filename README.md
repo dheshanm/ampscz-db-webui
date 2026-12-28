@@ -31,7 +31,10 @@ A read-only, REDCap-style viewer for the forms data that
   - **Records**: click a bar or cell to list what it counts. Each record links to the variable in its form.
   - **Coverage**: how many of the form's records have the variable, per network. Some variables exist in only one: `chrsofas_entry_date_fu` is never recorded in PRESCIENT, `chrsofas_interview_date_fu` is recorded in both.
   - **Trajectories** of numeric variables across timepoints.
-- **Fast navigation**: `⌘K` jumps to a subject, form or variable (on a form page also to the variable in that record). `[` / `]` move between timepoints, `j` / `k` between subjects (within the current site/network/cohort filter), `g` opens the grid and `l` the longitudinal view.
+- **Flags and featured subjects**: next to the subject's ID, on all its pages. Everyone sees them, with who set them and when.
+  - **Flag for review**: one flag per subject, on or off. *Subjects → Flagged for review* lists them (also from the Overview), and `j` / `k` then step through these only. After clearing the flag of the current one, they go on from its place.
+  - **Featured**: an example of something, shown on the Overview with a caption and a link to the page it was featured on, with its settings (e.g. the range on the Medications tab).
+- **Fast navigation**: `⌘K` jumps to a subject, form or variable (on a form page also to the variable in that record). `[` / `]` move between timepoints, `j` / `k` between subjects (within the current site/network/cohort/mark filter), `g` opens the grid and `l` the longitudinal view.
 
 ## Setup
 
@@ -74,7 +77,7 @@ Optional, and controlled by environment variables only (see `.env.example`). It 
 
 ## The app's own tables
 
-What users write is kept in a Postgres schema that belongs to this app, `lib/annotations/`. (So far only the tables; the features that use them follow.)
+What users write is kept in a Postgres schema that belongs to this app, `lib/annotations/`.
 
 | Server | Schema |
 |---|---|
@@ -82,7 +85,7 @@ What users write is kept in a Postgres schema that belongs to this app, `lib/ann
 | Anything else: development, `pnpm start` without a login | `webui_dev`, with "Guest" as the author |
 
 - **Migrations** run when the server starts, with Kysely's migrator. To change a table, add a file in `lib/annotations/migrations/` and list it in `index.ts`. Never change a deployed one, and only add, so that older code still runs after a rollback.
-- If the tables can't be created or reached, the log says so and the forms still work. The next use tries again.
+- If the tables can't be created or reached, the log says so and the forms still work. It tries again every half minute.
 - Nothing refers to the pipeline's tables with a foreign key: it deletes and rebuilds rows, which would fail or take the comments along. Check IDs in the app when writing.
 - The author comes from `getAuthor()` (`lib/session.ts`), never from the browser.
 
