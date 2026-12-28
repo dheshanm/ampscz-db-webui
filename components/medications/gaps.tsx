@@ -1,5 +1,5 @@
 import { BadgeCheck } from "lucide-react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { PressButton } from "@/components/press-button";
 import { affectsDoseMeasures, type FieldState, fieldStates, type Gap, GAPS, rowGaps, type TimelineRow } from "@/lib/medications";
 import { cn } from "@/lib/utils";
@@ -64,7 +64,17 @@ export function NotAsked({ label }: { label: string }) {
 }
 
 /** One field of an entry: its value, a "?" when it is missing, or "n/a" when it was never asked. */
-export function FieldCell({ label, value, state, strong }: { label: string; value: string; state: FieldState; strong: boolean }) {
+export function FieldCell({
+  label,
+  value,
+  state,
+  strong,
+}: {
+  label: string;
+  value: ReactNode;
+  state: FieldState;
+  strong: boolean;
+}) {
   if (state === "known") return <span className="whitespace-nowrap tabular-nums">{value}</span>;
   return state === "missing" ? <MissingChip label={label} strong={strong} /> : <NotAsked label={label} />;
 }

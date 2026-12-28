@@ -36,6 +36,7 @@ import {
   toLanes,
   toSections,
 } from "@/lib/medication-lanes";
+import { complianceText, doseText, medUseLabel, rowName } from "@/lib/medication-text";
 import {
   affectsDoseMeasures,
   type Chip,
@@ -78,7 +79,7 @@ import { revealFirst } from "@/lib/scroll-to";
 import { cn, HIT_AREA } from "@/lib/utils";
 import { DailyDose } from "./daily-dose";
 import { DateSlider } from "./date-slider";
-import { complianceText, details, DoseCell, EntryDetails, doseText, medUseLabel, rowName } from "./entry-details";
+import { details, DoseCell, EntryDetails } from "./entry-details";
 import { EquivalentIcon, equivalentText } from "./equivalent-icon";
 import { ExposureCurve } from "./exposure-curve";
 import { ExposureLegend } from "./exposure-legend";

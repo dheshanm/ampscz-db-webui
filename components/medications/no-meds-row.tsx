@@ -1,5 +1,6 @@
 "use client";
 
+import { MarkText } from "@/components/mark-text";
 import Link from "@/components/nav/app-link";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { drugName } from "@/lib/medication-exposure";
@@ -230,7 +231,7 @@ export function NoMedsDetails({
           const days = consent && periods.length <= 3 ? [r.startDay, r.endDay].filter((d) => d !== null).map(formatStudyDay) : [];
           return (
             <li key={p.key}>
-              {periodText(r)}
+              <MarkText>{periodText(r)}</MarkText>
               {days.length > 0 && <span className="opacity-70"> ({[...new Set(days)].join(" to ")})</span>}
               {taken.length > 0 && <div className="pl-3">Also recorded in this period: {taken.join(", ")}</div>}
             </li>

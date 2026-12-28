@@ -2,20 +2,28 @@
 
 import { useTable } from "@tanstack/react-table";
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Columns3, Info } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import Link from "@/components/nav/app-link";
+import { FOUND, MarkText, MarkWords } from "@/components/mark-text";
+import { SearchBox } from "@/components/search-box";
 import { TooltipCard } from "@/components/tooltip-card";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
+import { hasWord, searchWords } from "@/lib/match-text";
 import {
+  cellTexts,
+  foundInHidden,
+  matchesSearch,
   MED_COLUMNS,
   type MedColumnKey,
   medTableColumns,
   medTableFeatures,
+  ongoingUntil,
   OPTIONAL_COLUMNS,
   visibleColumns,
 } from "@/lib/medication-table";
+import { complianceText, dateText, medUseLabel, rowName } from "@/lib/medication-text";
 import {
   affectsDoseMeasures,
   type CleanDate,
@@ -29,7 +37,7 @@ import {
   type TimelineRow,
 } from "@/lib/medications";
 import { cn, HIT_AREA } from "@/lib/utils";
-import { complianceText, dateText, details, DoseCell, EntryDetails, medUseLabel, rowName } from "./entry-details";
+import { type Detail, details, DoseCell, EntryDetails } from "./entry-details";
 import { FieldCell, MissingChip } from "./gaps";
 import { NoMedsDetails } from "./no-meds-row";
 import { useColumnChoice } from "./use-column-choice";
@@ -46,17 +54,24 @@ interface CellContext {
   hrefs: Record<string, string>;
 }
 
-/** Everything the timeline says about an entry, for what the columns of a table have no room for. */
-function EntryInfo({ row: r, meds, consent, useLabels }: { row: TimelineRow } & CellContext) {
+/**
+ * Everything the timeline says about an entry, for what the columns of a table have no room for.
+ * `found`: the search found something that only this card shows.
+ */
+function EntryInfo({ row: r, found, meds, consent, useLabels }: { row: TimelineRow; found: boolean } & CellContext) {
+  // On the timeline, the bar shows it. Here it goes before the last field, the source form.
+  const status: Detail = { label: "Status", value: medStatus(r), state: "known" };
+  const info = details(r, consent, useLabels);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label={`Details of ${rowName(r)}`}
+          aria-label={`Details of ${rowName(r)}${found ? ", with a match" : ""}`}
           className={cn(
             "relative block cursor-help rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
             HIT_AREA,
+            found && cn("text-foreground", FOUND),
           )}
         >
           <Info className="size-3.5" aria-hidden />
@@ -67,8 +82,14 @@ function EntryInfo({ row: r, meds, consent, useLabels }: { row: TimelineRow } & 
           <NoMedsDetails periods={noMedsPeriods([r])} meds={meds} consent={consent} />
         ) : (
           <>
-            <div className="mb-1 text-sm font-medium">{rowName(r)}</div>
-            <EntryDetails row={r} info={details(r, consent, useLabels)} warn="font-medium text-amber-700 dark:text-amber-400" />
+            <div className="mb-1 text-sm font-medium">
+              <MarkText>{rowName(r)}</MarkText>
+            </div>
+            <EntryDetails
+              row={r}
+              info={[...info.slice(0, -1), status, ...info.slice(-1)]}
+              warn="font-medium text-amber-700 dark:text-amber-400"
+            />
           </>
         )}
       </TooltipCard>
@@ -76,7 +97,11 @@ function EntryInfo({ row: r, meds, consent, useLabels }: { row: TimelineRow } & 
   );
 }
 
-function NameCell({ row: r, href }: { row: TimelineRow; href: string }) {
+/** Cut off to fit, unless the search found something in it, which could be in the part that is cut off. */
+const cutOff = (text: string, words: string[]) =>
+  words.some((w) => hasWord(text, w)) ? "whitespace-normal wrap-anywhere" : "truncate";
+
+function NameCell({ row: r, href, words }: { row: TimelineRow; href: string; words: string[] }) {
   return (
     <div className="flex max-w-52 items-center gap-1.5 @max-[45rem]:max-w-32 @min-[104rem]:max-w-76">
       <span
@@ -84,8 +109,8 @@ function NameCell({ row: r, href }: { row: TimelineRow; href: string }) {
         style={isNoMeds(r) ? undefined : { background: r.family.color }}
         title={isNoMeds(r) ? undefined : r.family.label}
       />
-      <Link href={href} prefetch={false} className="min-w-0 truncate hover:underline" title={rowName(r)}>
-        {rowName(r)}
+      <Link href={href} prefetch={false} className={cn("min-w-0 hover:underline", cutOff(rowName(r), words))} title={rowName(r)}>
+        <MarkText>{rowName(r)}</MarkText>
       </Link>
       {/* Here and not in a column that can be hidden. */}
       {r.flags.length > 0 && (
@@ -99,31 +124,42 @@ function NameCell({ row: r, href }: { row: TimelineRow; href: string }) {
 }
 
 /** Where cells wrap, a date would otherwise break at its hyphens. */
-const NoWrap = ({ children }: { children: ReactNode }) => <span className="whitespace-nowrap">{children}</span>;
+const NoWrap = ({ children }: { children: string }) => (
+  <span className="whitespace-nowrap">
+    <MarkText>{children}</MarkText>
+  </span>
+);
 
 /** A date with its study day. Why a date is unknown is in the info card. */
 function DateCell({ date: d, consent }: { date: CleanDate; consent: string | null }) {
-  if (!d.date) return <span title={dateText(d, consent)}>unknown</span>;
+  if (!d.date)
+    return (
+      <span title={dateText(d, consent)}>
+        <MarkText>unknown</MarkText>
+      </span>
+    );
   return (
     <>
       <NoWrap>{d.date}</NoWrap>
       {consent && (
         <>
           {" "}
-          <NoWrap>({formatStudyDay(studyDay(d.date, consent))})</NoWrap>
+          <NoWrap>{`(${formatStudyDay(studyDay(d.date, consent))})`}</NoWrap>
         </>
       )}
     </>
   );
 }
 
-/** Without the status beside it, the end of an ongoing entry would read as the day it was stopped. */
 function EndCell({ row: r, consent, statusShown }: { row: TimelineRow; consent: string | null; statusShown: boolean }) {
-  if (statusShown || !r.ongoing || !r.end.date) return <DateCell date={r.end} consent={consent} />;
+  if (!r.end.date || !ongoingUntil(r, statusShown)) return <DateCell date={r.end} consent={consent} />;
   const day = consent ? ` (${formatStudyDay(studyDay(r.end.date, consent))})` : "";
   return (
     <span title={`Ongoing as of ${r.end.date}${day}`}>
-      <NoWrap>{r.end.date}</NoWrap> <span className="text-muted-foreground">ongoing</span>
+      <NoWrap>{r.end.date}</NoWrap>{" "}
+      <span className="text-muted-foreground">
+        <MarkText>ongoing</MarkText>
+      </span>
     </span>
   );
 }
@@ -132,17 +168,18 @@ function Cell({
   column,
   row: r,
   statusShown,
+  words,
   consent,
   useLabels,
   hrefs,
-}: { column: MedColumnKey; row: TimelineRow; statusShown: boolean } & CellContext): ReactNode {
+}: { column: MedColumnKey; row: TimelineRow; statusShown: boolean; words: string[] } & CellContext): ReactNode {
   switch (column) {
     case "name":
-      return <NameCell row={r} href={hrefs[r.key]} />;
+      return <NameCell row={r} href={hrefs[r.key]} words={words} />;
     case "class":
       return (
         <span className="block max-w-40 truncate" title={r.med.medClass}>
-          {r.med.medClass}
+          <MarkText>{r.med.medClass}</MarkText>
         </span>
       );
     case "indication": {
@@ -150,8 +187,8 @@ function Cell({
       const text = indicationText(r.med);
       if (!text) return <MissingChip label="Indication" strong={false} />;
       return (
-        <span className="block max-w-40 truncate @min-[104rem]:max-w-72" title={text}>
-          {text}
+        <span className={cn("block max-w-40 @min-[104rem]:max-w-72", cutOff(text, words))} title={text}>
+          <MarkText>{text}</MarkText>
         </span>
       );
     }
@@ -160,7 +197,8 @@ function Cell({
       return (
         <>
           <DoseCell row={r} inline />
-          {` · ${medUseLabel(r, useLabels) ?? "use missing"}`}
+          {" · "}
+          <MarkText>{medUseLabel(r, useLabels) ?? "use missing"}</MarkText>
         </>
       );
     case "compliance":
@@ -174,7 +212,7 @@ function Cell({
         />
       );
     case "start":
-      return r.fromStart ? "from the start" : <DateCell date={r.start} consent={consent} />;
+      return r.fromStart ? <MarkText>from the start</MarkText> : <DateCell date={r.start} consent={consent} />;
     case "end":
       return <EndCell row={r} consent={consent} statusShown={statusShown} />;
     case "duration":
@@ -187,7 +225,7 @@ function Cell({
         </>
       );
     case "status":
-      return medStatus(r);
+      return <MarkText>{medStatus(r)}</MarkText>;
   }
 }
 
@@ -234,7 +272,7 @@ function ColumnsMenu({ shown }: { shown: Record<MedColumnKey, boolean> }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="xs">
+        <Button variant="outline" size="sm">
           <Columns3 aria-hidden /> Columns
           {hidden > 0 && <span className="text-muted-foreground tabular-nums">· {hidden} hidden</span>}
         </Button>
@@ -269,7 +307,7 @@ function ColumnsMenu({ shown }: { shown: Record<MedColumnKey, boolean> }) {
   );
 }
 
-/** Entries as a table. `toolbar`: shown above it, beside the menu for its columns; without one there is no menu. */
+/** Entries as a table. `toolbar`: shown above it, beside the search and the menu for its columns; without one there are none. */
 export function MedTable({
   rows,
   isDimmed,
@@ -283,6 +321,9 @@ export function MedTable({
   const [ref, width] = useElementWidth();
   const [choice] = useColumnChoice();
   const shown = visibleColumns(width ?? Infinity, choice);
+  const [query, setQuery] = useState("");
+  const words = searchWords(query);
+  const textsOf = (r: TimelineRow) => cellTexts(r, context.consent, context.useLabels);
   // Click on a header: ascending → descending → timeline order. Each table is sorted on its own.
   const table = useTable({
     features: medTableFeatures,
@@ -290,71 +331,98 @@ export function MedTable({
     data: rows,
     getRowId: (r) => r.key,
     enableMultiSort: false,
-    state: { columnVisibility: shown },
+    // In hidden columns too, and each word can be in another column: so once per row, not per column.
+    getColumnCanGlobalFilter: (c) => c.id === "name",
+    globalFilterFn: (r, _column, q: string) => matchesSearch(Object.values(textsOf(r.original)), searchWords(q)),
+    state: { columnVisibility: shown, globalFilter: query },
   });
   const columns = table.getVisibleLeafColumns();
+  const found = table.getRowModel().rows;
 
   return (
     // Not measured yet: the columns that fit aren't known, and would change under the reader's eyes.
     <div ref={ref} className={cn("@container space-y-2", width === null && "invisible")}>
       {toolbar !== undefined && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <ColumnsMenu shown={shown} />
+          <div className="flex items-center gap-2">
+            <SearchBox label="Search medications" placeholder="Search…" value={query} onChange={setQuery} />
+            <ColumnsMenu shown={shown} />
+          </div>
           {toolbar}
+          <span aria-live="polite" className="text-xs text-muted-foreground tabular-nums">
+            {query ? `${found.length} of ${rows.length}` : rows.length} {rows.length === 1 ? "entry" : "entries"}
+          </span>
         </div>
       )}
-      <div className="overflow-x-auto">
-        {/* Too narrow even for the columns that always show: their cells wrap. */}
-        <table className="w-full text-xs @min-[45rem]:whitespace-nowrap">
-          <thead className="text-left text-muted-foreground">
-            <tr className="border-b">
-              {columns.map((c, i) => (
-                <Fragment key={c.id}>
-                  <SortHeader
-                    label={MED_COLUMNS[c.id as MedColumnKey].label}
-                    sorted={c.getIsSorted()}
-                    onToggle={() => c.toggleSorting()}
-                    last={i === columns.length - 1}
-                    // No wider than its names: the info icon stays next to them.
-                    className={c.id === "name" ? "w-px" : undefined}
-                  />
-                  {c.id === "name" && (
-                    <th className="w-px py-1.5 pr-3">
-                      <span className="sr-only">Details</span>
-                    </th>
-                  )}
-                </Fragment>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {table.getRowModel().rows.map(({ original: r }) => (
-              <tr
-                key={r.key}
-                data-entries={r.key}
-                className={cn(
-                  "scroll-my-16 transition-opacity",
-                  r.flags.length > 0 && "bg-amber-500/5",
-                  isDimmed(r) && "opacity-30",
-                )}
-              >
+      <MarkWords words={words}>
+        <div className="overflow-x-auto">
+          {/* Too narrow even for the columns that always show: their cells wrap. */}
+          <table className="w-full text-xs @min-[45rem]:whitespace-nowrap">
+            <thead className="text-left text-muted-foreground">
+              <tr className="border-b">
                 {columns.map((c, i) => (
                   <Fragment key={c.id}>
-                    <td className={cn("py-1 tabular-nums", i < columns.length - 1 && "pr-3")}>
-                      <Cell column={c.id as MedColumnKey} row={r} statusShown={shown.status} {...context} />
-                    </td>
+                    <SortHeader
+                      label={MED_COLUMNS[c.id as MedColumnKey].label}
+                      sorted={c.getIsSorted()}
+                      onToggle={() => c.toggleSorting()}
+                      last={i === columns.length - 1}
+                      // No wider than its names: the info icon stays next to them.
+                      className={c.id === "name" ? "w-px" : undefined}
+                    />
                     {c.id === "name" && (
-                      <td className="py-1 pr-3">
-                        <EntryInfo row={r} {...context} />
-                      </td>
+                      <th className="w-px py-1.5 pr-3">
+                        <span className="sr-only">Details</span>
+                      </th>
                     )}
                   </Fragment>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y">
+              {found.map(({ original: r }) => (
+                <tr
+                  key={r.key}
+                  data-entries={r.key}
+                  className={cn(
+                    "scroll-my-16 transition-opacity",
+                    r.flags.length > 0 && "bg-amber-500/5",
+                    isDimmed(r) && "opacity-30",
+                  )}
+                >
+                  {columns.map((c, i) => (
+                    <Fragment key={c.id}>
+                      <td className={cn("py-1 tabular-nums", i < columns.length - 1 && "pr-3")}>
+                        <Cell column={c.id as MedColumnKey} row={r} statusShown={shown.status} words={words} {...context} />
+                      </td>
+                      {c.id === "name" && (
+                        <td className="py-1 pr-3">
+                          <EntryInfo row={r} found={foundInHidden(r, textsOf(r), shown, words)} {...context} />
+                        </td>
+                      )}
+                    </Fragment>
+                  ))}
+                </tr>
+              ))}
+              {query && found.length === 0 && (
+                <tr>
+                  {/* One more column, for the info icons. */}
+                  <td colSpan={columns.length + 1} className="py-4 text-center text-muted-foreground">
+                    No medication matches “{query}”.{" "}
+                    <button
+                      type="button"
+                      onClick={() => setQuery("")}
+                      className="underline underline-offset-2 hover:text-foreground"
+                    >
+                      Clear
+                    </button>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </MarkWords>
     </div>
   );
 }

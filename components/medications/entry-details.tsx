@@ -1,4 +1,4 @@
-import { fmtNum } from "@/lib/format";
+import { MarkText } from "@/components/mark-text";
 import { isInconclusive } from "@/lib/medication-exposure";
 import {
   affectsDoseMeasures,
@@ -6,33 +6,15 @@ import {
   effectiveDailyDose,
   type FieldState,
   fieldStates,
-  formatStudyDay,
   indicationText,
   isIntermittent,
-  studyDay,
   type TimelineRow,
 } from "@/lib/medications";
+import { complianceText, dateText, doseText } from "@/lib/medication-text";
 import { cn } from "@/lib/utils";
-import { FieldCell, isUnknownMed, MissingChip } from "./gaps";
+import { FieldCell, MissingChip } from "./gaps";
 
-/** Code first: the names of the special codes are long and get truncated. */
-export const rowName = (r: TimelineRow) => (isUnknownMed(r) ? `${r.med.medId}: ${r.med.medName}` : r.med.medName);
-
-export function medUseLabel(r: TimelineRow, useLabels: Record<string, string>): string | null {
-  if (fieldStates(r.med).use === "missing") return null;
-  return r.med.use === 1 ? "daily" : r.med.use === 2 ? "intermittent" : (useLabels[String(r.med.use)] ?? String(r.med.use));
-}
-
-export function dateText(d: CleanDate, consent: string | null): string {
-  if (d.date) return consent ? `${d.date} (${formatStudyDay(studyDay(d.date, consent))})` : d.date;
-  if (d.reason) return `unknown: ${d.reason}, recorded as ${d.raw}`;
-  return "unknown";
-}
-
-/** Dose and compliance as shown in the columns. Empty when not known. */
-export const doseText = (r: TimelineRow) => (r.med.dosage === null ? "" : `${fmtNum(r.med.dosage)} mg`);
 const fmtAverage = (n: number) => n.toLocaleString("en-US", { maximumSignificantDigits: 3 });
-export const complianceText = (r: TimelineRow) => (r.med.compliance === null ? "" : `${fmtNum(r.med.compliance)}%`);
 
 /** The dose; for intermittent use this is the dose per intake, so its frequency goes with it. */
 export function DoseCell({ row: r, inline }: { row: TimelineRow; inline?: boolean }) {
@@ -41,19 +23,27 @@ export function DoseCell({ row: r, inline }: { row: TimelineRow; inline?: boolea
   const Tag = inline ? "span" : "div";
   return (
     <>
-      <FieldCell label="Dose" value={doseText(r)} state={f.dose} strong={strong} />
+      <FieldCell label="Dose" value={<MarkText>{doseText(r)}</MarkText>} state={f.dose} strong={strong} />
       {isIntermittent(r.med) && (
         <Tag
           className={cn("whitespace-nowrap text-muted-foreground tabular-nums", inline ? "ml-1" : "text-[11px] leading-tight")}
         >
-          × {f.frequency === "known" ? r.med.frequencyPerMonth : <MissingChip label="Frequency" strong={strong} />}/mo
+          ×{" "}
+          {f.frequency === "known" ? (
+            <MarkText>{`${r.med.frequencyPerMonth}/mo`}</MarkText>
+          ) : (
+            <>
+              <MissingChip label="Frequency" strong={strong} />
+              /mo
+            </>
+          )}
         </Tag>
       )}
     </>
   );
 }
 
-interface Detail {
+export interface Detail {
   label: string;
   value: string;
   state: FieldState;
@@ -119,6 +109,20 @@ export function details(r: TimelineRow, consent: string | null, useLabels: Recor
 /** Fields the dose measures are computed from. */
 const MEASURE_FIELDS = new Set(["Dose", "Dose per intake", "Frequency", "Compliance", "Start", "End", "Ongoing as of"]);
 
+/** Those that a search of the table looks in. */
+const SEARCHED_FIELDS = new Set([
+  "Class",
+  "Indication",
+  "Dose",
+  "Dose per intake",
+  "Use",
+  "Frequency",
+  "Start",
+  "End",
+  "Ongoing as of",
+  "Status",
+]);
+
 /** All fields of an entry, and what is wrong with its dates. `warn`: warning text, readable on the background it is shown on. */
 export function EntryDetails({ row: r, info, warn }: { row: TimelineRow; info: Detail[]; warn: string }) {
   const strong = affectsDoseMeasures(r.med);
@@ -135,7 +139,7 @@ export function EntryDetails({ row: r, info, warn }: { row: TimelineRow; info: D
                 d.state === "notAsked" && "opacity-60",
               )}
             >
-              {d.value}
+              {SEARCHED_FIELDS.has(d.label) ? <MarkText>{d.value}</MarkText> : d.value}
             </dd>
           </div>
         ))}

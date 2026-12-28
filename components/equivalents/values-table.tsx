@@ -1,13 +1,13 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, ChevronRight, Search } from "lucide-react";
-import { Fragment, type ReactNode, useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, Check, ChevronRight } from "lucide-react";
+import { Fragment, type ReactNode, useState } from "react";
 import { ClassSwatch } from "@/components/class-swatch";
 import { Citation, SourceName } from "@/components/equivalents/citation";
 import { STATUS_META, StatusBadge } from "@/components/equivalents/status";
 import { SubjectCount } from "@/components/equivalents/subject-count";
+import { SearchBox } from "@/components/search-box";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatStatuses, parseStatuses, STATUS_ORDER } from "@/lib/equivalents-status";
@@ -120,6 +120,7 @@ export function ValuesTable({ tableId, usage, linked }: { tableId: string; usage
     <section aria-label="Values" className="space-y-2">
       <div className="sticky top-21 z-10 -mx-1 flex flex-wrap items-center gap-2 bg-background px-1 py-2 xl:h-12 xl:flex-nowrap">
         <SearchBox
+          label="Search drugs"
           // Tables keyed by name have no brands.
           placeholder={table.keyedBy === "med_id" ? "Drug or brand…" : "Drug…"}
           value={sp.get("q") ?? ""}
@@ -452,35 +453,5 @@ function TextButton({ onClick, children }: { onClick: () => void; children: Reac
     >
       {children}
     </button>
-  );
-}
-
-/** Typing shows at once; the URL, and with it the table, follows after a short pause. */
-function SearchBox({ placeholder, value, onChange }: { placeholder: string; value: string; onChange: (value: string) => void }) {
-  const [text, setText] = useState(value);
-  /** The value the text was last in step with, to notice when it is changed from elsewhere ("View all"). */
-  const [synced, setSynced] = useState(value);
-  if (value !== synced) {
-    setSynced(value);
-    if (value !== text.trim()) setText(value);
-  }
-  useEffect(() => {
-    if (text.trim() === value) return;
-    const timer = setTimeout(() => onChange(text.trim()), 150);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text]);
-  return (
-    <div className="relative">
-      <Search aria-hidden className="absolute top-1.5 left-2 size-4 text-muted-foreground" />
-      <Input
-        type="search"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={placeholder}
-        aria-label="Search drugs"
-        className="h-7 w-44 pl-7.5 md:text-[0.8rem]"
-      />
-    </div>
   );
 }

@@ -2,8 +2,12 @@ import { useTable } from "@tanstack/react-table";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { searchWords } from "../match-text";
 import {
+  cellTexts,
   type ColumnChoice,
+  foundInHidden,
+  matchesSearch,
   MED_COLUMNS,
   type MedColumnKey,
   medTableColumns,
@@ -142,5 +146,62 @@ describe("parseColumnChoice", () => {
       class: false,
       status: true,
     });
+  });
+});
+
+describe("search", () => {
+  const [seroquel] = toRows([
+    med({
+      medName: "quetiapine/Seroquel",
+      medClass: "ANTIPSYCHOTIC",
+      indication: "Other",
+      indicationComment: "Mood swing",
+      dosage: 25,
+      compliance: 95,
+      start: "2024-01-20",
+      stopped: false,
+    }),
+  ]);
+  const texts = (r: TimelineRow) => cellTexts(r, "2024-01-10", {});
+  const finds = (query: string, r = seroquel) => matchesSearch(Object.values(texts(r)), searchWords(query));
+
+  it("needs every word, in any column", () => {
+    expect(finds("sero")).toBe(true);
+    expect(finds("MOOD antipsychotic 25 daily")).toBe(true);
+    expect(finds("2024-01-20")).toBe(true);
+    expect(finds("ongoing")).toBe(true);
+    expect(finds("sero lithium")).toBe(false);
+  });
+
+  it("leaves out compliance, or its numbers would match a dose", () => {
+    expect(finds("95")).toBe(false);
+  });
+
+  it("finds the frequency of intermittent use, and a missing use", () => {
+    const [prn, unknown] = toRows([
+      med({ medIdx: 1, dosage: 10, use: 2, frequencyPerMonth: 16 }),
+      med({ medIdx: 2, dosage: 10, use: null }),
+    ]);
+    expect(finds("16/mo intermittent", prn)).toBe(true);
+    expect(finds("missing", unknown)).toBe(true);
+  });
+
+  it("has no dose or indication for a “no meds” answer", () => {
+    const [none] = toRows([med({ medId: 999, medName: "NO MEDS", medClass: "NO_MEDS" })]);
+    expect(finds("daily", none)).toBe(false);
+    expect(finds("no meds", none)).toBe(true);
+  });
+
+  it("tells when a word is only in a hidden column", () => {
+    const inHidden = (query: string, choice: ColumnChoice) =>
+      foundInHidden(seroquel, texts(seroquel), visibleColumns(Infinity, choice), searchWords(query));
+    expect(inHidden("mood", {})).toBe(false);
+    expect(inHidden("mood", { indication: false })).toBe(true);
+    expect(inHidden("sero mood", { indication: false })).toBe(true);
+    expect(inHidden("", { indication: false })).toBe(false);
+    // Without the status, the end says "ongoing" in place of the study day.
+    expect(inHidden("ongoing", { status: false })).toBe(false);
+    expect(inHidden("52)", {})).toBe(false);
+    expect(inHidden("52)", { status: false })).toBe(true);
   });
 });
