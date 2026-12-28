@@ -94,7 +94,7 @@ describe("toSections", () => {
         s.entries,
         s.lanes.map((l) => l.rows.map((r) => r.med.medIdx)),
       ]);
-    // Starts first of all, so the order by class shows.
+    // Starts first of all, although its class comes second.
     const antidepressant = med({ medIdx: 5, medId: 300, medClass: "ANTIDEPRESSANT", start: "2022-01-01" });
     const benzodiazepine = med({ medIdx: 6, medId: 400, medClass: "BENZODIAZEPINE", start: "2024-01-05" });
 
@@ -114,11 +114,15 @@ describe("toSections", () => {
       ]);
     });
 
-    it("goes class by class, whatever the order they were selected in", () => {
-      expect(withSelected(["antidepressant", "antipsychotic"])).toEqual([
-        ["selected", 5, [[4, 3, 1], [2], [5]]],
-        ["current", 1, [[6]]],
-      ]);
+    it("sorts several classes by start, not by class", () => {
+      for (const selected of [
+        ["antidepressant", "antipsychotic"],
+        ["antipsychotic", "antidepressant"],
+      ])
+        expect(withSelected(selected)).toEqual([
+          ["selected", 5, [[5], [4, 3, 1], [2]]],
+          ["current", 1, [[6]]],
+        ]);
     });
 
     it("leaves no other section when all are selected, and adds none for a class without records", () => {

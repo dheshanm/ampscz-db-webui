@@ -7,7 +7,6 @@ import {
   compareByStart,
   type DoseFields,
   effectiveDailyDose,
-  FAMILY_ORDER,
   isIntermittent,
   positionPct,
   type TimelineRow,
@@ -59,15 +58,13 @@ export interface LaneSection {
  * is one lane.
  *
  * Records of the `selected` classes (ClassFamily keys) come before these, in a section
- * of their own: always merged, and class by class.
+ * of their own, which is always merged and in start order.
  */
 export function toSections(rows: TimelineRow[], merged: boolean, selected: string[] = []): LaneSection[] {
   const section = (key: LaneSection["key"], own: TimelineRow[]) => ({ key, lanes: toLanes(own), entries: own.length });
   const byStart = [...rows].sort(compareByStart);
-  const pinned = FAMILY_ORDER.filter((f) => selected.includes(f.key)).flatMap((f) =>
-    byStart.filter((r) => r.family.key === f.key),
-  );
-  const isRest = (r: TimelineRow) => !selected.includes(r.family.key);
+  const isSelected = (r: TimelineRow) => selected.includes(r.family.key);
+  const isRest = (r: TimelineRow) => !isSelected(r);
   const rest = merged
     ? [section("all", byStart.filter(isRest))]
     : (["current", "past"] as const).map((g) =>
@@ -76,7 +73,7 @@ export function toSections(rows: TimelineRow[], merged: boolean, selected: strin
           rows.filter((r) => r.group === g && isRest(r)),
         ),
       );
-  return [section("selected", pinned), ...rest].filter((s) => s.entries > 0);
+  return [section("selected", byStart.filter(isSelected)), ...rest].filter((s) => s.entries > 0);
 }
 
 /* ------------------------------------------------------------------ segments */
