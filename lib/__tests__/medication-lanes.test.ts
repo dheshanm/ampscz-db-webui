@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { complianceRange, doseKey, doseLevels, hitPadding, packLines, rowExtent, toLanes, toSections } from "../medication-lanes";
+import {
+  complianceRange,
+  doseKey,
+  doseLevels,
+  hitPadding,
+  mergeOrder,
+  orderLanes,
+  packLines,
+  rowExtent,
+  toLanes,
+  toSections,
+} from "../medication-lanes";
 import { type MedRow, toTimelineRows } from "../medications";
 
 const PAST = "past_pharmaceutical_treatment";
@@ -134,6 +145,38 @@ describe("toSections", () => {
   it("leaves out an empty section", () => {
     expect(sections(meds.slice(0, 1), false)).toEqual([["current", 1, [[1]]]]);
     expect(sections([], true)).toEqual([]);
+  });
+});
+
+describe("orderLanes", () => {
+  const lanes = ["a", "b", "c", "d"].map((key) => ({ key, rows: [] }));
+  const keys = (order: string[]) => orderLanes(lanes, order).map((l) => l.key);
+
+  it("puts the lanes in the chosen order, the others after them as they were", () => {
+    expect(keys([])).toEqual(["a", "b", "c", "d"]);
+    expect(keys(["d", "b", "a", "c"])).toEqual(["d", "b", "a", "c"]);
+    expect(keys(["d", "b"])).toEqual(["d", "b", "a", "c"]);
+  });
+
+  it("ignores lanes that aren't there", () => {
+    expect(keys(["x", "c", "y"])).toEqual(["c", "a", "b", "d"]);
+  });
+});
+
+describe("mergeOrder", () => {
+  it("takes the new order when every lane is shown", () => {
+    expect(mergeOrder([], ["b", "a"])).toEqual(["b", "a"]);
+    expect(mergeOrder(["b", "a", "c"], ["c", "b", "a"])).toEqual(["c", "b", "a"]);
+  });
+
+  it("leaves lanes that aren't shown in their place", () => {
+    expect(mergeOrder(["a", "x", "b", "y", "c"], ["c", "a", "b"])).toEqual(["c", "x", "a", "y", "b"]);
+  });
+
+  it("adds new lanes, and always gives the order that was dropped", () => {
+    const next = mergeOrder(["a", "x", "b"], ["new", "b", "a"]);
+    expect(next).toEqual(["new", "x", "b", "a"]);
+    expect(next.filter((k) => k !== "x")).toEqual(["new", "b", "a"]);
   });
 });
 

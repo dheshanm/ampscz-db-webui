@@ -76,6 +76,22 @@ export function toSections(rows: TimelineRow[], merged: boolean, selected: strin
   return [section("selected", byStart.filter(isSelected)), ...rest].filter((s) => s.entries > 0);
 }
 
+/** Lanes in the chosen `order` (their keys). Those it doesn't have come after them, as they were. */
+export function orderLanes(lanes: Lane[], order: string[]): Lane[] {
+  const place = (l: Lane) => (order.includes(l.key) ? order.indexOf(l.key) : order.length);
+  return [...lanes].sort((a, b) => place(a) - place(b));
+}
+
+/**
+ * The chosen order after the lanes that are shown were put in the order `shown`. They
+ * share out the places they had, so that a lane that isn't shown now keeps its own.
+ */
+export function mergeOrder(order: string[], shown: string[]): string[] {
+  const next = [...shown];
+  const kept = order.map((key) => (shown.includes(key) ? next.shift()! : key));
+  return [...kept, ...next];
+}
+
 /* ------------------------------------------------------------------ segments */
 
 /** Width (in % of the track) of the fade used for an unknown start or end. */

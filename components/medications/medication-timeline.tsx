@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, RotateCcw, X } from "lucide-react";
 import { type CSSProperties, type PointerEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "@/components/nav/app-link";
@@ -29,6 +29,8 @@ import {
   type Extent,
   hitPadding,
   type Lane as LaneData,
+  mergeOrder,
+  orderLanes,
   packLines,
   rowExtent,
   type LaneSection,
@@ -93,6 +95,7 @@ import { barFill, countGaps, FieldCell, FILLS, GapSummary, isUnknownMed, Missing
 import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
 import { Legend } from "./legend";
 import { NoMedsList, NoMedsRow } from "./no-meds-row";
+import { SortableLanes } from "./sortable-lanes";
 import { LANE_REM, LINE_REM, TRACK_LABEL, TRACK_LABEL_TEXT, TrackLabels } from "./track-labels";
 import { useTrackWidth } from "./use-track-width";
 import { useViewState } from "./use-view-state";
@@ -131,6 +134,8 @@ const visitLabel = (g: VisitGroup) => g.events.map(eventShortLabel).join(" · ")
 
 /** Code first: the names of the special codes are long and get truncated. */
 const rowName = (r: TimelineRow) => (isUnknownMed(r) ? `${r.med.medId}: ${r.med.medName}` : r.med.medName);
+/** The latest entry names its lane. */
+const laneName = ({ rows }: LaneData) => rowName(rows[rows.length - 1]);
 
 interface Props {
   data: SubjectMedications;
@@ -165,6 +170,8 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const [gap, setGap] = useState<Gap | null>(null);
   const [families, setFamilies] = useState<string[]>([]);
   const [hideOthers, setHideOthers] = useState(false);
+  /** Lane keys by section, where the user changed the order. */
+  const [orders, setOrders] = useState<Partial<Record<LaneSection["key"], string[]>>>({});
   /** Class under the pointer in the legend. */
   const [hovered, setHovered] = useState<string | null>(null);
   const [noMedsInTable, setNoMedsInTable] = useState(false);
@@ -252,9 +259,13 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   // With a 777 / 888 record, the measures of a class without records can still be NA.
   const neverUsed = (cls: ExposureClass) => prepared.byClass[cls].length === 0 && prepared.inconclusive.length === 0;
   // Full history (all there is without a consent date) has the bars of past entries, so a drug is followed in one row.
-  const sections = toSections(placed, zoomable, selection.families);
+  const sections = toSections(placed, zoomable, selection.families).map((s) => {
+    const lanes = orderLanes(s.lanes, orders[s.key] ?? []);
+    return { ...s, lanes, reordered: lanes.some((l, i) => l !== s.lanes[i]) };
+  });
   const pinned = sections.filter((s) => s.key === "selected");
   const unpinned = hiding ? [] : sections.filter((s) => s.key !== "selected");
+  const reordered = [...pinned, ...unpinned].some((s) => s.reordered);
   const shownCurves = hiding ? curves.filter((c) => selection.families.includes(classFamily(c.medClass).key)) : curves;
   // Judged on the merged rows, which need the most room: the columns must not change with the view.
   const labelLayout = LABEL_LAYOUT[toLanes(placed).some(needsWideColumns) ? "wide" : "narrow"];
@@ -292,19 +303,25 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
             ` · past medications last updated ${updates.past}`}
         </span>
       </div>
-      {g.lanes.map((l) => (
-        <Lane
-          key={l.key}
-          lane={l}
-          w={w}
-          trackPx={trackPx}
-          consent={consent}
-          useLabels={useLabels}
-          hrefs={hrefs}
-          table={table}
-          isDimmed={isDimmed}
-        />
-      ))}
+      <SortableLanes
+        id={`medications-${g.key}`}
+        lanes={g.lanes}
+        nameOf={laneName}
+        onOrder={(keys) => setOrders((all) => ({ ...all, [g.key]: mergeOrder(all[g.key] ?? [], keys) }))}
+      >
+        {(l) => (
+          <Lane
+            lane={l}
+            w={w}
+            trackPx={trackPx}
+            consent={consent}
+            useLabels={useLabels}
+            hrefs={hrefs}
+            table={table}
+            isDimmed={isDimmed}
+          />
+        )}
+      </SortableLanes>
     </section>
   );
 
@@ -373,6 +390,12 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
               <Switch size="sm" checked={hideOthers} onCheckedChange={setHideOthers} />
               Hide other classes
             </label>
+          )}
+          {/* Not in the timeline, where it would be on every screenshot of it. */}
+          {reordered && (
+            <Button size="xs" variant="ghost" title="Sort the medications by start date again" onClick={() => setOrders({})}>
+              <RotateCcw aria-hidden /> Reset order
+            </Button>
           )}
           <Legend rows={data.rows} updated={updated} table={table} />
           {selectedFamilies.length > 0 && selection.gap && !data.rows.some((r) => matchesHighlight(r, selection)) && (
@@ -1153,7 +1176,7 @@ function Lane({
 
   const allDimmed = rows.every(isDimmed);
   const latest = rows[rows.length - 1];
-  const name = rowName(latest);
+  const name = laneName(lane);
   /** Its row on the Dose equivalents page, if any. The bars lead to the form. */
   const drug = findDrug(latest.med, table);
   const strong = affectsDoseMeasures(latest.med);
@@ -1167,7 +1190,8 @@ function Lane({
   return (
     <div
       data-entries={rows.map((r) => r.key).join(" ")}
-      className="grid border-t transition-opacity hover:bg-muted/40"
+      // Of the wrapper in SortableLanes, so that it stays with the pointer on the handle.
+      className="grid border-t transition-opacity group-hover/lane:bg-muted/40"
       style={{ gridTemplateColumns: "var(--label-w) minmax(0,1fr)" }}
     >
       <div className="grid gap-x-2 px-3" style={{ gridTemplateColumns: LABEL_COLS }}>
