@@ -39,6 +39,13 @@ export const medNameVariable = (med: MedRow) => `chrpharm_med${med.medIdx}_name$
 export const shortIndication = ({ indication, indicationComment }: MedRow): string | null =>
   indicationComment?.trim() || (indication && indication !== "Other" ? indication : null);
 
+/** What it was taken for, in full: the choice, and the comment in brackets. null = neither is filled in. */
+export function indicationText({ indication, indicationComment }: MedRow): string | null {
+  const choice = indication?.trim();
+  const comment = indicationComment?.trim();
+  return choice && comment ? `${choice} (${comment})` : choice || comment || null;
+}
+
 /* ------------------------------------------------------------------ missing fields */
 
 const MISSING_NUMBERS = new Set([-9, -3, 99999, 999999]);
@@ -689,7 +696,7 @@ export function timeTicks(w: Window, px = Infinity): Tick[] {
 
 /* ------------------------------------------------------------------ table sort */
 
-export type MedSortKey = "name" | "class" | "dose" | "compliance" | "start" | "end" | "duration" | "status";
+export type MedSortKey = "name" | "class" | "indication" | "dose" | "compliance" | "start" | "end" | "duration" | "status";
 export type SortDir = "asc" | "desc";
 
 export function medStatus(r: TimelineRow): string {
@@ -706,6 +713,8 @@ function sortValue(r: TimelineRow, key: MedSortKey): string | number | null {
       return r.med.medName || null;
     case "class":
       return r.med.medClass || null;
+    case "indication":
+      return indicationText(r.med);
     case "status": {
       const s = medStatus(r);
       return s === "—" ? null : s;

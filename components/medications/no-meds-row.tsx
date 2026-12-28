@@ -201,34 +201,50 @@ function PeriodTooltip({
       <TooltipContent className="max-w-sm text-xs">
         {/* single block child: TooltipContent is inline-flex */}
         <div className="min-w-0 space-y-1">
-          <div className="font-medium">No medications reported</div>
-          <ul className="space-y-0.5">
-            {periods.map((p) => {
-              const [r] = p.rows;
-              const taken = [...new Set(takenDuring(r, meds).map((m) => shortName(m.med)))];
-              // Of many periods, only the dates.
-              const days =
-                consent && periods.length <= 3 ? [r.startDay, r.endDay].filter((d) => d !== null).map(formatStudyDay) : [];
-              return (
-                <li key={p.key}>
-                  {periodText(r)}
-                  {days.length > 0 && <span className="opacity-70"> ({[...new Set(days)].join(" to ")})</span>}
-                  {taken.length > 0 && <div className="pl-3">Also recorded in this period: {taken.join(", ")}</div>}
-                </li>
-              );
-            })}
-          </ul>
-          <div className="opacity-70">
-            {[...new Set(periods.flatMap((p) => p.rows.map((r) => r.med.sourceForm)))].map((form) => (
-              <div key={form} className="wrap-anywhere">
-                {form}
-              </div>
-            ))}
-          </div>
+          <NoMedsDetails periods={periods} meds={meds} consent={consent} />
           <div className="opacity-70">Click to go to {periods.length === 1 ? "this" : "the last"} entry in the source form</div>
         </div>
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+/** The periods, the medications also recorded in them, and the source forms. */
+export function NoMedsDetails({
+  periods,
+  meds,
+  consent,
+}: {
+  periods: NoMedsPeriod[];
+  meds: TimelineRow[];
+  consent: string | null;
+}) {
+  return (
+    <div className="space-y-1">
+      <div className="font-medium">No medications reported</div>
+      <ul className="space-y-0.5">
+        {periods.map((p) => {
+          const [r] = p.rows;
+          const taken = [...new Set(takenDuring(r, meds).map((m) => shortName(m.med)))];
+          // Of many periods, only the dates.
+          const days = consent && periods.length <= 3 ? [r.startDay, r.endDay].filter((d) => d !== null).map(formatStudyDay) : [];
+          return (
+            <li key={p.key}>
+              {periodText(r)}
+              {days.length > 0 && <span className="opacity-70"> ({[...new Set(days)].join(" to ")})</span>}
+              {taken.length > 0 && <div className="pl-3">Also recorded in this period: {taken.join(", ")}</div>}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="opacity-70">
+        {[...new Set(periods.flatMap((p) => p.rows.map((r) => r.med.sourceForm)))].map((form) => (
+          <div key={form} className="wrap-anywhere">
+            {form}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

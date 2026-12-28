@@ -1,10 +1,11 @@
 "use client";
 
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, RotateCcw, X } from "lucide-react";
-import { type CSSProperties, type PointerEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Info, RotateCcw, X } from "lucide-react";
+import { type CSSProperties, Fragment, type PointerEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "@/components/nav/app-link";
 import { PressButton } from "@/components/press-button";
+import { TooltipCard } from "@/components/tooltip-card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -56,6 +57,7 @@ import {
   type Gap,
   groupVisitsByDate,
   type Highlight,
+  indicationText,
   isIntermittent,
   isNoMeds,
   type LastUpdates,
@@ -94,7 +96,7 @@ import { HitArea } from "./hit-area";
 import { barFill, countGaps, FieldCell, FILLS, GapSummary, isUnknownMed, MissingChip, TOOLTIP_WARN } from "./gaps";
 import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
 import { Legend } from "./legend";
-import { NoMedsList, NoMedsRow } from "./no-meds-row";
+import { NoMedsDetails, NoMedsList, NoMedsRow } from "./no-meds-row";
 import { SortableLanes } from "./sortable-lanes";
 import { LANE_REM, LINE_REM, TRACK_LABEL, TRACK_LABEL_TEXT, TrackLabels } from "./track-labels";
 import { useTrackWidth } from "./use-track-width";
@@ -566,7 +568,14 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
           title={`Undated entries (${shownUndated.length})`}
           note="No usable start or end date, so they can't be placed on the timeline."
         >
-          <MedTable rows={shownUndated} consent={consent} useLabels={useLabels} hrefs={hrefs} isDimmed={isDimmed} />
+          <MedTable
+            rows={shownUndated}
+            meds={data.rows}
+            consent={consent}
+            useLabels={useLabels}
+            hrefs={hrefs}
+            isDimmed={isDimmed}
+          />
         </Section>
       )}
 
@@ -589,6 +598,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
             )}
             <MedTable
               rows={tableRows.filter(isShown)}
+              meds={data.rows}
               consent={consent}
               useLabels={useLabels}
               hrefs={hrefs}
@@ -1000,11 +1010,11 @@ function details(r: TimelineRow, consent: string | null, useLabels: Record<strin
     value: dateText(d, consent),
     state: d.date ? "known" : "missing",
   });
-  const indication = [m.indication, m.indicationComment && (m.indication ? `(${m.indicationComment})` : m.indicationComment)];
+  const indication = indicationText(m);
 
   const out = [
     plain("Class", m.medClass || "—"),
-    field("Indication", m.indication || m.indicationComment ? "known" : "missing", () => indication.filter(Boolean).join(" ")),
+    field("Indication", indication ? "known" : "missing", () => indication ?? ""),
     field(isIntermittent(m) ? "Dose per intake" : "Dose", f.dose, () => doseText(r)),
     field("Use", f.use, () => useLabels[String(m.use)] ?? String(m.use)),
   ];
@@ -1032,6 +1042,36 @@ function details(r: TimelineRow, consent: string | null, useLabels: Record<strin
 
 /** Fields the dose measures are computed from. */
 const MEASURE_FIELDS = new Set(["Dose", "Dose per intake", "Frequency", "Compliance", "Start", "End", "Ongoing as of"]);
+
+/** All fields of an entry, and what is wrong with its dates. `warn`: warning text, readable on the background it is shown on. */
+function EntryDetails({ row: r, info, warn }: { row: TimelineRow; info: Detail[]; warn: string }) {
+  const strong = affectsDoseMeasures(r.med);
+  return (
+    <>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5">
+        {info.map((d) => (
+          <div key={d.label} className="contents">
+            <dt className="opacity-70">{d.label}</dt>
+            <dd
+              className={cn(
+                "wrap-anywhere",
+                d.state === "missing" && (strong && MEASURE_FIELDS.has(d.label) ? warn : "italic opacity-80"),
+                d.state === "notAsked" && "opacity-60",
+              )}
+            >
+              {d.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {r.flags.map((f) => (
+        <div key={f} className={cn("mt-1", warn)}>
+          ⚠ {f}
+        </div>
+      ))}
+    </>
+  );
+}
 
 const complianceKey = (r: TimelineRow) => `${fieldStates(r.med).compliance} ${complianceText(r)}`;
 /** Not judged on the lines of a lane: those depend on the window, and the columns must not change with it. */
@@ -1351,7 +1391,6 @@ function Segment({
       ? "linear-gradient(to right, black 30%, transparent)"
       : undefined;
   const fill = FILLS[barFill(r)](color);
-  const strong = affectsDoseMeasures(r.med);
   const info = details(r, consent, useLabels);
   const name = rowName(r);
   const labels = [
@@ -1395,27 +1434,7 @@ function Segment({
           {/* single block child: TooltipContent is inline-flex */}
           <div className="min-w-0">
             <div className="mb-1 font-medium">{name}</div>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5">
-              {info.map((d) => (
-                <div key={d.label} className="contents">
-                  <dt className="opacity-70">{d.label}</dt>
-                  <dd
-                    className={cn(
-                      "wrap-anywhere",
-                      d.state === "missing" && (strong && MEASURE_FIELDS.has(d.label) ? TOOLTIP_WARN : "italic opacity-80"),
-                      d.state === "notAsked" && "opacity-60",
-                    )}
-                  >
-                    {d.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            {r.flags.map((f) => (
-              <div key={f} className={cn("mt-1", TOOLTIP_WARN)}>
-                ⚠ {f}
-              </div>
-            ))}
+            <EntryDetails row={r} info={info} warn={TOOLTIP_WARN} />
             <div className="mt-1 opacity-70">Click to go to this entry in the source form</div>
           </div>
         </TooltipContent>
@@ -1433,9 +1452,51 @@ function Segment({
 
 /* ------------------------------------------------------------------ tables */
 
+/** Everything the timeline says about an entry, for what the columns of a table have no room for. */
+function EntryInfo({
+  row: r,
+  meds,
+  consent,
+  useLabels,
+}: {
+  row: TimelineRow;
+  /** The medications a "no meds" answer can contradict. */
+  meds: TimelineRow[];
+  consent: string | null;
+  useLabels: Record<string, string>;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Details of ${rowName(r)}`}
+          className={cn(
+            "relative block cursor-help rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+            HIT_AREA,
+          )}
+        >
+          <Info className="size-3.5" aria-hidden />
+        </button>
+      </TooltipTrigger>
+      <TooltipCard className="max-w-sm">
+        {isNoMeds(r) ? (
+          <NoMedsDetails periods={noMedsPeriods([r])} meds={meds} consent={consent} />
+        ) : (
+          <>
+            <div className="mb-1 text-sm font-medium">{rowName(r)}</div>
+            <EntryDetails row={r} info={details(r, consent, useLabels)} warn="font-medium text-amber-700 dark:text-amber-400" />
+          </>
+        )}
+      </TooltipCard>
+    </Tooltip>
+  );
+}
+
 const MED_COLUMNS: { key: MedSortKey; label: string }[] = [
   { key: "name", label: "Medication" },
   { key: "class", label: "Class" },
+  { key: "indication", label: "Indication" },
   { key: "dose", label: "Dose / use" },
   { key: "compliance", label: "Compliance" },
   { key: "start", label: "Start" },
@@ -1449,18 +1510,21 @@ function SortHeader({
   sort,
   onToggle,
   last,
+  className,
 }: {
   column: { key: MedSortKey; label: string };
   sort: { key: MedSortKey; dir: SortDir } | null;
   onToggle: (key: MedSortKey) => void;
   last: boolean;
+  className?: string;
 }) {
   const active = sort?.key === column.key ? sort.dir : null;
   const Icon = active === "asc" ? ArrowUp : active === "desc" ? ArrowDown : ArrowUpDown;
   const next = active === null ? "ascending" : active === "asc" ? "descending" : "default order";
   return (
     <th
-      className={cn("py-1.5 font-medium", !last && "pr-3")}
+      // The last one has room for the hit area of its button, which would make the table scroll.
+      className={cn("py-1.5 font-medium", last ? "pr-1" : "pr-3", className)}
       aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : "none"}
     >
       <button
@@ -1487,14 +1551,33 @@ function Section({ title, note, children }: { title: string; note?: string; chil
   );
 }
 
+/** As dateText, but a date only wraps before its study day, not at its hyphens. */
+function DateCell({ date: d, consent }: { date: CleanDate; consent: string | null }) {
+  if (!d.date) return dateText(d, consent);
+  return (
+    <>
+      <span className="whitespace-nowrap">{d.date}</span>
+      {consent && (
+        <>
+          {" "}
+          <span className="whitespace-nowrap">({formatStudyDay(studyDay(d.date, consent))})</span>
+        </>
+      )}
+    </>
+  );
+}
+
 function MedTable({
   rows,
+  meds,
   consent,
   useLabels,
   hrefs,
   isDimmed,
 }: {
   rows: TimelineRow[];
+  /** All medications of the subject, shown here or not. */
+  meds: TimelineRow[];
   consent: string | null;
   useLabels: Record<string, string>;
   hrefs: Record<string, string>;
@@ -1508,12 +1591,27 @@ function MedTable({
     setSort((cur) => (cur?.key !== key ? { key, dir: "asc" } : cur.dir === "asc" ? { key, dir: "desc" } : null));
 
   return (
-    <div className="overflow-x-auto">
+    // In a narrow window, long values are cut off so that the table fits: the info card has them in full.
+    <div className="@container overflow-x-auto">
       <table className="w-full text-xs">
         <thead className="text-left text-muted-foreground">
           <tr className="border-b">
             {MED_COLUMNS.map((c, i) => (
-              <SortHeader key={c.key} column={c} sort={sort} onToggle={toggle} last={i === MED_COLUMNS.length - 1} />
+              <Fragment key={c.key}>
+                <SortHeader
+                  column={c}
+                  sort={sort}
+                  onToggle={toggle}
+                  last={i === MED_COLUMNS.length - 1}
+                  // No wider than its names: the info icon stays next to them.
+                  className={c.key === "name" ? "w-px" : undefined}
+                />
+                {c.key === "name" && (
+                  <th className="w-px py-1.5 pr-3">
+                    <span className="sr-only">Details</span>
+                  </th>
+                )}
+              </Fragment>
             ))}
           </tr>
         </thead>
@@ -1530,9 +1628,17 @@ function MedTable({
             >
               <td className="py-1 pr-3">
                 {/* td ignores max-width in auto table layout: truncate an inner block */}
-                <Link href={hrefs[r.key]} prefetch={false} className="block max-w-72 truncate hover:underline" title={rowName(r)}>
+                <Link
+                  href={hrefs[r.key]}
+                  prefetch={false}
+                  className="block max-w-36 truncate hover:underline @min-[80rem]:max-w-72"
+                  title={rowName(r)}
+                >
                   {rowName(r)}
                 </Link>
+              </td>
+              <td className="py-1 pr-3">
+                <EntryInfo row={r} meds={meds} consent={consent} useLabels={useLabels} />
               </td>
               <td className="py-1 pr-3">
                 <span
@@ -1540,6 +1646,17 @@ function MedTable({
                   style={isNoMeds(r) ? undefined : { background: r.family.color }}
                 />
                 {r.med.medClass}
+              </td>
+              <td className="py-1 pr-3">
+                {isNoMeds(r) ? (
+                  "—"
+                ) : indicationText(r.med) ? (
+                  <span className="block max-w-32 truncate @min-[80rem]:max-w-48" title={indicationText(r.med) ?? undefined}>
+                    {indicationText(r.med)}
+                  </span>
+                ) : (
+                  <MissingChip label="Indication" strong={false} />
+                )}
               </td>
               <td className="py-1 pr-3">
                 {isNoMeds(r) ? (
@@ -1563,12 +1680,16 @@ function MedTable({
                   />
                 )}
               </td>
-              <td className="py-1 pr-3 tabular-nums">{r.fromStart ? "from the start" : dateText(r.start, consent)}</td>
-              <td className="py-1 pr-3 tabular-nums">{dateText(r.end, consent)}</td>
+              <td className="py-1 pr-3 tabular-nums">
+                {r.fromStart ? "from the start" : <DateCell date={r.start} consent={consent} />}
+              </td>
+              <td className="py-1 pr-3 tabular-nums">
+                <DateCell date={r.end} consent={consent} />
+              </td>
               <td className="py-1 pr-3">
                 {r.med.durationDays !== null ? `${r.med.durationDays} d` : "—"}
                 {r.med.durationSource && r.med.durationSource !== "dates" && (
-                  <span className="text-muted-foreground"> ({r.med.durationSource})</span>
+                  <span className="hidden text-muted-foreground @min-[80rem]:inline"> ({r.med.durationSource})</span>
                 )}
               </td>
               <td className="py-1">

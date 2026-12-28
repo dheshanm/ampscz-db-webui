@@ -24,6 +24,7 @@ import {
   positionPct,
   resizeRange,
   rowGaps,
+  indicationText,
   shortIndication,
   sortMedRows,
   spanDays,
@@ -66,6 +67,15 @@ describe("shortIndication", () => {
     expect(shortIndication(med({ indication: "Other", indicationComment: "Acne" }))).toBe("Acne");
     expect(shortIndication(med({ indication: "Sleep problems" }))).toBe("Sleep problems");
     expect(shortIndication(med({ indication: "Other" }))).toBeNull();
+  });
+});
+
+describe("indicationText", () => {
+  it("gives the choice with its comment, or the one that is filled in", () => {
+    expect(indicationText(med({ indication: "Other", indicationComment: "Acne" }))).toBe("Other (Acne)");
+    expect(indicationText(med({ indication: "Sleep problems", indicationComment: " " }))).toBe("Sleep problems");
+    expect(indicationText(med({ indication: null, indicationComment: "Acne" }))).toBe("Acne");
+    expect(indicationText(med({ indication: null, indicationComment: null }))).toBeNull();
   });
 });
 
@@ -637,6 +647,20 @@ describe("sortMedRows", () => {
     );
     expect(ids(sortMedRows(rs, "compliance", "asc"))).toEqual([3, 1, 2]);
     expect(ids(sortMedRows(rs, "compliance", "desc"))).toEqual([1, 3, 2]);
+  });
+
+  it("sorts by indication, missing last", () => {
+    const { rows: rs } = toTimelineRows(
+      [
+        med({ medIdx: 1, indication: null, indicationComment: null }),
+        med({ medIdx: 2, indication: "Sleep problems" }),
+        med({ medIdx: 3, indication: "Other", indicationComment: "Acne" }),
+      ],
+      "2024-01-10",
+      "2025-06-01",
+    );
+    expect(ids(sortMedRows(rs, "indication", "asc"))).toEqual([3, 2, 1]);
+    expect(ids(sortMedRows(rs, "indication", "desc"))).toEqual([2, 3, 1]);
   });
 
   it("sorts names case-insensitively and keeps ties in input order", () => {
