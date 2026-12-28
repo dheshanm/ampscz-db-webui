@@ -47,6 +47,17 @@
             "date": "2026-12-28",
             "printed": "oral DDD 400 mg against chlorpromazine DDD 300 mg"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 3333.3333,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.4 g (400 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AL05"
+          }
         }
       ]
     },
@@ -123,6 +134,17 @@
             "date": "2026-12-28",
             "printed": "4 mg per 100 mg/day chlorpromazine"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 125.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 15 mg (15 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AX12"
+          }
         }
       ]
     },
@@ -132,7 +154,20 @@
       "value": 187.5,
       "source": "woods2003",
       "status": "disputed",
-      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 375.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 15 mg (15 mg), parenteral, against chlorpromazine's parenteral DDD 100 mg, like for like, rather than its oral 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AX12"
+          }
+        }
+      ]
     },
     {
       "key": 547,
@@ -140,7 +175,20 @@
       "value": 187.5,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 110.8333,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 13.3 mg (13.3 mg), depot (recommended dose divided by the dosing interval, so already mg/day), against chlorpromazine's oral DDD 300 mg, as chlorpromazine has no depot form; the ratio x 2500 is this table's basis",
+            "atc": "N05AX12"
+          }
+        }
+      ]
     },
     {
       "key": 723,
@@ -203,6 +251,17 @@
             "date": "2026-12-28",
             "printed": "4 mg per 100 mg/day chlorpromazine"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 166.6667,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 20 mg (20 mg), sublingual, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AH05"
+          }
         }
       ]
     },
@@ -212,7 +271,7 @@
       "value": 125.0,
       "source": "maudsley_t15",
       "status": "defect",
-      "note": "WRONG med_id. 732 is 'Puberty blockers' in the REDCap dictionary; asenapine patch/Secuado is 729. Inert today because 732 is UNCATEGORIZED and the lookup is gated on med_class = ANTIPSYCHOTIC. Held."
+      "note": "WRONG key. In the medication dictionary this table is keyed by, 732 is not the asenapine patch; asenapine patch/Secuado is 729. Held."
     },
     {
       "key": 574,
@@ -247,6 +306,17 @@
             "date": "2026-12-28",
             "printed": "2 mg in Table 1.5, halved"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 25.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 3 mg (3 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AX16"
+          }
         }
       ]
     },
@@ -276,6 +346,17 @@
             "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
             "date": "2026-12-28",
             "printed": "3 mg in Table 1.5, halved"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 25.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 3 mg (3 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AX15"
           }
         }
       ]
@@ -343,6 +424,17 @@
             "date": "2026-12-28",
             "printed": "oral DDD 300 mg against chlorpromazine DDD 300 mg"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 2500.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.3 g (300 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AA01"
+          }
         }
       ]
     },
@@ -352,7 +444,20 @@
       "value": 2500.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 2500.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.1 g (100 mg), parenteral, against chlorpromazine's parenteral DDD 100 mg, like for like, rather than its oral 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AA01"
+          }
+        }
+      ]
     },
     {
       "key": 69,
@@ -397,6 +502,17 @@
             "date": "2026-12-28",
             "printed": "120 mg per 100 mg/day chlorpromazine"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 2500.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.3 g (300 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AH02"
+          }
         }
       ]
     },
@@ -426,7 +542,20 @@
       "value": 100.0,
       "source": "unknown",
       "status": "disputed",
-      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 62.5,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 2.5 mg (2.5 mg), parenteral, against chlorpromazine's parenteral DDD 100 mg, like for like, rather than its oral 300 mg; the ratio x 2500 is this table's basis. WHO bases this DDD on treatment of post-operative nausea and vomiting, not psychosis",
+            "atc": "N05AD08"
+          }
+        }
+      ]
     },
     {
       "key": 220,
@@ -434,7 +563,7 @@
       "value": 50.0,
       "source": "gardner2010",
       "status": "verified",
-      "note": "Gardner 2010 exactly (fluphenazine 12 mg against olanzapine 20), and Maudsley Table 1.4 agrees at 2. Previously attributed to Davis 1974, which in fact gives 1.2. The provenance of this project's copy is unknown, but the value itself is published by two independent sources.",
+      "note": "Gardner 2010 exactly (fluphenazine 12 mg against olanzapine 20), and Maudsley Table 1.4 agrees at 2. Previously attributed to Davis 1974, which in fact gives 1.2. How the value first entered this table is unknown, but the value itself is published by two independent sources.",
       "verified": {
         "source": "gardner2010",
         "locus": "Table 1, oral agents, p. 687",
@@ -481,6 +610,17 @@
             "date": "2026-12-28",
             "printed": "oral DDD 10 mg against chlorpromazine DDD 300 mg"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 83.3333,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 10 mg (10 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AB02"
+          }
         }
       ]
     },
@@ -490,7 +630,20 @@
       "value": 50.0,
       "source": "gardner2010",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 8.3333,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 1 mg (1 mg), depot (recommended dose divided by the dosing interval, so already mg/day), against chlorpromazine's oral DDD 300 mg, as chlorpromazine has no depot form; the ratio x 2500 is this table's basis",
+            "atc": "N05AB02"
+          }
+        }
+      ]
     },
     {
       "key": 122,
@@ -575,6 +728,17 @@
             "date": "2026-12-28",
             "printed": "1.6 mg per 100 mg/day chlorpromazine"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 66.6667,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 8 mg (8 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AD01"
+          }
         }
       ]
     },
@@ -584,7 +748,20 @@
       "value": 50.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 200.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 8 mg (8 mg), parenteral, against chlorpromazine's parenteral DDD 100 mg, like for like, rather than its oral 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AD01"
+          }
+        }
+      ]
     },
     {
       "key": 124,
@@ -592,7 +769,20 @@
       "value": 50.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 27.5,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 3.3 mg (3.3 mg), depot (recommended dose divided by the dosing interval, so already mg/day), against chlorpromazine's oral DDD 300 mg, as chlorpromazine has no depot form; the ratio x 2500 is this table's basis",
+            "atc": "N05AD01"
+          }
+        }
+      ]
     },
     {
       "key": 532,
@@ -631,6 +821,17 @@
             "date": "2026-12-28",
             "printed": "3.2 mg per 100 mg/day chlorpromazine"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 150.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 18 mg (18 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AX14"
+          }
         }
       ]
     },
@@ -640,7 +841,7 @@
       "value": 525.0,
       "source": "unknown",
       "status": "defect",
-      "note": "Too weak, and the source it cited does not contain the drug: lumateperone does not appear anywhere in the Maudsley 13th edition, the edition consulted. The sole published value on this scale is ICSAD-2's, 7.0, which ICSAD-2 itself rates Low confidence; this entry is three times weaker. Cross-check within this project: the factor here is 50/525 = 0.095 against the Leucht table's 0.182, while olanzapine's two factors agree within 4%. Held.",
+      "note": "Too weak, and the source it cited does not contain the drug: lumateperone does not appear anywhere in the Maudsley 13th edition, the edition consulted. The sole published value on this scale is ICSAD-2's, 7.0, which ICSAD-2 itself rates Low confidence; this entry is three times weaker. Cross-check against the Leucht table: the factor here is 50/525 = 0.095 against 0.182 there, while olanzapine's two factors agree within 4%. Held.",
       "alternatives": [
         {
           "source": "icsad2",
@@ -700,6 +901,17 @@
             "locus": "Table 2, chlorpromazine 100 mg equivalent column",
             "date": "2026-12-28",
             "printed": "16 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 500.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 60 mg (60 mg), oral (as hydrochloride), against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AE05"
           }
         }
       ]
@@ -777,6 +989,17 @@
             "date": "2026-12-28",
             "printed": "3 mg per 100 mg/day chlorpromazine"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 83.3333,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 10 mg (10 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AH03"
+          }
         }
       ]
     },
@@ -786,7 +1009,20 @@
       "value": 125.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 250.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 10 mg (10 mg), parenteral, against chlorpromazine's parenteral DDD 100 mg, like for like, rather than its oral 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AH03"
+          }
+        }
+      ]
     },
     {
       "key": 720,
@@ -794,7 +1030,20 @@
       "value": 125.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 83.3333,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 10 mg (10 mg), depot (recommended dose divided by the dosing interval, so already mg/day), against chlorpromazine's oral DDD 300 mg, as chlorpromazine has no depot form; the ratio x 2500 is this table's basis",
+            "atc": "N05AH03"
+          }
+        }
+      ]
     },
     {
       "key": 531,
@@ -849,6 +1098,17 @@
             "date": "2026-12-28",
             "printed": "1.2 mg per 100 mg/day chlorpromazine"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 50.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 6 mg (6 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AX13"
+          }
         }
       ]
     },
@@ -858,7 +1118,20 @@
       "value": 50.0,
       "source": "icsad2",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision. Leucht's calculator additionally requires PP1M to be divided by 12.5 rather than by the injection interval (Gopal et al. Curr Med Res Opin 2010;26:377-387, PMID 20001492)."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision. Leucht's calculator additionally requires PP1M to be divided by 12.5 rather than by the injection interval (Gopal et al. Curr Med Res Opin 2010;26:377-387, PMID 20001492).",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 20.8333,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 2.5 mg (2.5 mg), depot (recommended dose divided by the dosing interval, so already mg/day; expressed as paliperidone, not the palmitate ester), against chlorpromazine's oral DDD 300 mg, as chlorpromazine has no depot form; the ratio x 2500 is this table's basis",
+            "atc": "N05AX13"
+          }
+        }
+      ]
     },
     {
       "key": 722,
@@ -866,7 +1139,20 @@
       "value": 50.0,
       "source": "icsad2",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision. ICSAD-2 Table 3 does publish a 3-monthly paliperidone palmitate figure, 525 mg paliperidone (819 mg ester) per 90 days against oral olanzapine 20 mg/day, so an LAI scheme for this drug now exists."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision. ICSAD-2 Table 3 does publish a 3-monthly paliperidone palmitate figure, 525 mg paliperidone (819 mg ester) per 90 days against oral olanzapine 20 mg/day, so an LAI scheme for this drug now exists.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 20.8333,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 2.5 mg (2.5 mg), depot (recommended dose divided by the dosing interval, so already mg/day; expressed as paliperidone, not the palmitate ester), against chlorpromazine's oral DDD 300 mg, as chlorpromazine has no depot form; the ratio x 2500 is this table's basis",
+            "atc": "N05AX13"
+          }
+        }
+      ]
     },
     {
       "key": 408,
@@ -911,6 +1197,17 @@
             "date": "2026-12-28",
             "printed": "oral DDD 4 mg against chlorpromazine DDD 300 mg"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 33.3333,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 4 mg (4 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AG02"
+          }
         }
       ]
     },
@@ -920,7 +1217,7 @@
       "value": 200.0,
       "source": "unknown",
       "status": "disputed",
-      "note": "Combination product (amitriptyline + perphenazine). The recorded dose is ambiguous - which component does it refer to? Flagged '???' in the original source. Absent from the Leucht table, so the two tables disagree on whether this drug counts at all. The perphenazine value it carries is itself unsourced."
+      "note": "Combination product (amitriptyline + perphenazine). A single dose is ambiguous - which component does it refer to? Absent from the Leucht table, so the two tables disagree on whether this drug counts at all. The perphenazine value it carries is itself unsourced."
     },
     {
       "key": 270,
@@ -969,6 +1266,17 @@
             "date": "2026-12-28",
             "printed": "oral DDD 30 mg against chlorpromazine DDD 300 mg"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 250.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 30 mg (30 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AB03"
+          }
         }
       ]
     },
@@ -978,7 +1286,20 @@
       "value": 200.0,
       "source": "unknown",
       "status": "disputed",
-      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 250.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 10 mg (10 mg), parenteral, against chlorpromazine's parenteral DDD 100 mg, like for like, rather than its oral 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AB03"
+          }
+        }
+      ]
     },
     {
       "key": 235,
@@ -1052,6 +1373,17 @@
             "locus": "Table 2, chlorpromazine 100 mg equivalent column",
             "date": "2026-12-28",
             "printed": "60 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 3333.3333,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.4 g (400 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AH04"
           }
         }
       ]
@@ -1129,6 +1461,17 @@
             "date": "2026-12-28",
             "printed": "0.8 mg per 100 mg/day chlorpromazine"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 41.6667,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 5 mg (5 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AX08"
+          }
         }
       ]
     },
@@ -1138,7 +1481,20 @@
       "value": 50.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 22.5,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 2.7 mg (2.7 mg), depot (recommended dose divided by the dosing interval, so already mg/day), against chlorpromazine's oral DDD 300 mg, as chlorpromazine has no depot form; the ratio x 2500 is this table's basis",
+            "atc": "N05AX08"
+          }
+        }
+      ]
     },
     {
       "key": 452,
@@ -1146,7 +1502,20 @@
       "value": 50.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 22.5,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 2.7 mg (2.7 mg), depot (recommended dose divided by the dosing interval, so already mg/day), against chlorpromazine's oral DDD 300 mg, as chlorpromazine has no depot form; the ratio x 2500 is this table's basis",
+            "atc": "N05AX08"
+          }
+        }
+      ]
     },
     {
       "key": 184,
@@ -1184,6 +1553,17 @@
             "locus": "Table 1, oral DDD column",
             "date": "2026-12-28",
             "printed": "oral DDD 30 mg against chlorpromazine DDD 300 mg"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 250.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 30 mg (30 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AF04"
           }
         }
       ]
@@ -1230,6 +1610,17 @@
             "locus": "Table 1, oral DDD column",
             "date": "2026-12-28",
             "printed": "oral DDD 300 mg against chlorpromazine DDD 300 mg"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 2500.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.3 g (300 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AC02"
           }
         }
       ]
@@ -1287,6 +1678,17 @@
             "date": "2026-12-28",
             "printed": "oral DDD 20 mg against chlorpromazine DDD 300 mg"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 166.6667,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 20 mg (20 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AB06"
+          }
         }
       ]
     },
@@ -1296,7 +1698,20 @@
       "value": 125.0,
       "source": "maudsley_t15",
       "status": "disputed",
-      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 200.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 8 mg (8 mg), parenteral, against chlorpromazine's parenteral DDD 100 mg, like for like, rather than its oral 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AB06"
+          }
+        }
+      ]
     },
     {
       "key": 304,
@@ -1371,6 +1786,17 @@
             "date": "2026-12-28",
             "printed": "16 mg per 100 mg/day chlorpromazine"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 666.6667,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 80 mg (80 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AE04"
+          }
         }
       ]
     },
@@ -1380,7 +1806,20 @@
       "value": 1500.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision.",
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 1000.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 40 mg (40 mg), parenteral, against chlorpromazine's parenteral DDD 100 mg, like for like, rather than its oral 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AE04"
+          }
+        }
+      ]
     },
     {
       "key": 538,
@@ -1388,7 +1827,7 @@
       "value": 1500.0,
       "source": "woods2003",
       "status": "verified",
-      "note": "Blinded-study code, carrying ziprasidone's value. Classed SPECIAL CODE in the REDCap dictionary, not ANTIPSYCHOTIC, so this factor is never reached by the class-gated lookup.",
+      "note": "Code for blinded trial medication (ziprasidone or placebo), carrying ziprasidone's value. The code alone does not say which of the two was taken.",
       "verified": {
         "source": "woods2003",
         "locus": "Table 1, p. 665",
@@ -1455,6 +1894,17 @@
             "date": "2026-12-28",
             "printed": "16 mg per 100 mg/day chlorpromazine"
           }
+        },
+        {
+          "source": "who_ddd",
+          "value": 666.6667,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 80 mg (80 mg), oral, against chlorpromazine's oral DDD 300 mg; the ratio x 2500 is this table's basis",
+            "atc": "N05AE04"
+          }
         }
       ]
     }
@@ -1494,7 +1944,7 @@
       "key": 406,
       "drug": "mesoridazine/Serentil",
       "candidate": null,
-      "reason": "Withdrawn drug; no value located in the sources checked."
+      "reason": "Withdrawn drug. Published values span 1.3x: 66.7 per CPZ 100 (WHO DDD 200 mg, the same in Leucht 2016), 55.3 (Davis 1974, as reproduced in Leucht 2015 Table 2) and 50 (Gardner 2010). Adopting one is a choice. An earlier version of this entry said no value had been located; that was wrong."
     },
     {
       "key": 11,
@@ -1512,7 +1962,7 @@
       "key": 410,
       "drug": "triflupromazine/Vesprin",
       "candidate": null,
-      "reason": "Withdrawn drug; no value located in the sources checked."
+      "reason": "Withdrawn drug. Published values span 2x: 33.3 per CPZ 100 (WHO DDD 100 mg, the same in Leucht 2016), 28.4 (Davis 1974, as reproduced in Leucht 2015 Table 2) and 16.7 (Gardner 2010, three respondents, Low confidence). Adopting one is a choice. An earlier version of this entry said no value had been located; that was wrong."
     },
     {
       "key": 13,
@@ -1525,7 +1975,7 @@
       "drug": "asenapine patch/Secuado",
       "candidate": 125.0,
       "source": "maudsley_t15",
-      "reason": "The correct med_id for the asenapine patch. The factor is currently attached to 732 (Puberty blockers) by mistake. Moving it changes no number today.",
+      "reason": "The correct key for the asenapine patch. The factor is currently attached to 732 by mistake.",
       "verified": {
         "source": "maudsley_t15",
         "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
@@ -1544,7 +1994,7 @@
       "drug": "sulpiride/Dolmatil",
       "candidate": 5000.0,
       "source": "maudsley_t15",
-      "reason": "Maudsley Table 1.4 gives sulpiride 200 mg per CPZ 100 (= 5000 on this scale). The value already sits unused in the legacy drug_equivalent_dose dict; med_id 767 now exists in the dictionary, so it can be folded in.",
+      "reason": "Maudsley Table 1.4 gives sulpiride 200 mg per CPZ 100 (= 5000 on this scale).",
       "verified": {
         "source": "maudsley_t15",
         "locus": "Table 1.4, p. 14",

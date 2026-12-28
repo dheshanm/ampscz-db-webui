@@ -6,13 +6,13 @@
       "pmid": "12823080",
       "doi": "10.4088/jcp.v64n0607",
       "method": "Chlorpromazine equivalents derived from fixed-dose studies.",
-      "caveat": "Verified against the PDF (Table 1, p. 665): all six published values match. Two things the table is often credited with are not in it. Woods states that no fixed-dose studies existed for clozapine, so his method could not be applied; the widely repeated clozapine 50 mg is his citation of the APA 1997 guideline, not his own estimate. And his chlorpromazine anchor is the APA's '2 mg haloperidol = 100 mg chlorpromazine' convention, which Leucht 2014 calls 'based on an APA guideline statement and not empirical evidence' against Davis's 1.6 mg. Now a ~2x outlier against ICSAD-1, ICSAD-2 and the DDD method for quetiapine and ziprasidone. Retained because NAPLS-2 used this table (Woods et al. Schizophr Res 2013;148:99-104, PMID 23787224)."
+      "caveat": "Verified against the PDF (Table 1, p. 665): all six published values match. Two things the table is often credited with are not in it. Woods states that no fixed-dose studies existed for clozapine, so his method could not be applied; the widely repeated clozapine 50 mg is his citation of the APA 1997 guideline, not his own estimate. And his chlorpromazine anchor is the APA's '2 mg haloperidol = 100 mg chlorpromazine' convention, which Leucht 2014 calls 'based on an APA guideline statement and not empirical evidence' against Davis's 1.6 mg. Now a ~2x outlier against ICSAD-1, ICSAD-2 and the DDD method for quetiapine and ziprasidone."
     },
     "maudsley_t15": {
       "short": "Maudsley 13th",
       "citation": "Taylor DM, Barnes TRE, Young AH. The Maudsley Prescribing Guidelines in Psychiatry. 13th ed. Chichester: Wiley; 2018. ISBN 9781119442608. Table 1.4, first-generation antipsychotics (p. 14) and Table 1.5, second-generation antipsychotics (p. 15).",
       "method": "Expert consensus from clinical experience, expert panel opinion and early dopamine binding studies. Table 1.4 is anchored to chlorpromazine 100 mg/day. Table 1.5 declares NO anchor.",
-      "caveat": "Checked against the 13th edition; later editions were not consulted. Table 1.5 names no reference drug - olanzapine 10 mg is an ordinary row - so its scale comes from the book's own prose, 'Very approximately, 100 mg chlorpromazine is equivalent to 1.5 mg risperidone', against Table 1.5's risperidone 3 mg. Table 1.5 therefore sits at about 200 mg chlorpromazine and is halved to reach this project's scale; Table 1.4 is already chlorpromazine-anchored and is not. The two Maudsley tables are not on a common scale. The authors call the values 'a rough guide ... no substitute for clinical titration'. Clozapine is deliberately excluded. Lumateperone, thioridazine, loxapine and levomepromazine have no equivalence value in this edition."
+      "caveat": "Checked against the 13th edition; later editions were not consulted. Table 1.5 names no reference drug - olanzapine 10 mg is an ordinary row - so its scale comes from the book's own prose, 'Very approximately, 100 mg chlorpromazine is equivalent to 1.5 mg risperidone', against Table 1.5's risperidone 3 mg. Table 1.5 therefore sits at about 200 mg chlorpromazine and is halved to reach the chlorpromazine 100 mg scale used here; Table 1.4 is already chlorpromazine-anchored and is not. The two Maudsley tables are not on a common scale. The authors call the values 'a rough guide ... no substitute for clinical titration'. Clozapine is deliberately excluded. Lumateperone, thioridazine, loxapine and levomepromazine have no equivalence value in this edition."
     },
     "icsad2": {
       "short": "ICSAD-2 2023",
@@ -20,7 +20,7 @@
       "pmid": "37842908",
       "doi": "10.1177/02698811231205688",
       "method": "Two-stage Delphi, 72 experts, 24 countries. Reference: oral olanzapine 20 mg/day. The chlorpromazine column is not newly surveyed - it is carried over from ICSAD-1's 600 mg/day.",
-      "caveat": "Olanzapine-anchored; this project converts with ICSAD's own published chlorpromazine ratio (600 mg CPZ = 20 mg olanzapine), i.e. divide by 6. ICSAD-2 supersedes ICSAD-1 for 26 drugs only; for the rest ICSAD-1 still stands. Expert confidence was rated Low for iloperidone, lumateperone and pimavanserin. Short-acting injectables reached 0% consensus (average CV 78%) and the authors call those estimates 'imprecise and unreliable'. The authors warn that 'linearity of equivalency at lower or higher doses cannot be assumed', and that the figures answer a vignette of a moderately symptomatic adult man treated at least 2 years, with efficacy prioritised over tolerability."
+      "caveat": "Olanzapine-anchored; converted here with ICSAD's own published chlorpromazine ratio (600 mg CPZ = 20 mg olanzapine), i.e. divide by 6. ICSAD-2 supersedes ICSAD-1 for 26 drugs only; for the rest ICSAD-1 still stands. Expert confidence was rated Low for iloperidone, lumateperone and pimavanserin. Short-acting injectables reached 0% consensus (average CV 78%) and the authors call those estimates 'imprecise and unreliable'. The authors warn that 'linearity of equivalency at lower or higher doses cannot be assumed', and that the figures answer a vignette of a moderately symptomatic adult man treated at least 2 years, with efficacy prioritised over tolerability."
     },
     "gardner2010": {
       "short": "ICSAD-1 2010",
@@ -28,7 +28,7 @@
       "pmid": "20360319",
       "doi": "10.1176/appi.ajp.2009.09060802",
       "method": "Expert consensus (ICSAD-1), 43 experts. Oral agents anchored to oral olanzapine 20 mg/day, with a published chlorpromazine ratio of 600 mg/day. Short-acting injectables are anchored SEPARATELY to haloperidol lactate 5 mg IM; long-acting injectables to oral olanzapine 20 mg/day, per injection at a stated interval.",
-      "caveat": "Three anchors are in play and they are not interchangeable. The authors disclaim linearity: 'there is a tacit, but unrealistic, pharmacological assumption of linearity of dosing across a broad range of doses'. Consensus was reached for 83% of oral agents but only 46% of short-acting injectables. A separate -20% adjustment is recommended for short-acting IM versus oral, and -30% for first episode (<6 months of treatment) - directly relevant to a CHR cohort. Several uncommon agents rest on 3-5 respondents. Published typo: the oxypertine versus-olanzapine ratio is printed 0.83 where the arithmetic gives 0.083."
+      "caveat": "Three anchors are in play and they are not interchangeable. The authors disclaim linearity: 'there is a tacit, but unrealistic, pharmacological assumption of linearity of dosing across a broad range of doses'. Consensus was reached for 83% of oral agents but only 46% of short-acting injectables. A separate -20% adjustment is recommended for short-acting IM versus oral, and -30% for first episode (<6 months of treatment). Several uncommon agents rest on 3-5 respondents. Published typo: the oxypertine versus-olanzapine ratio is printed 0.83 where the arithmetic gives 0.083."
     },
     "ed95_leucht2020": {
       "short": "Leucht 2020 ED95",
@@ -44,7 +44,7 @@
       "pmid": "24493852",
       "doi": "10.1093/schbul/sbu001",
       "method": "Minimum effective dose.",
-      "caveat": "The chlorpromazine column is NOT measured. The authors derive it from Davis's 1.6 mg haloperidol per 100 mg chlorpromazine, and write that 'Woods assumed that 2 mg haloperidol corresponds to 100 mg chlorpromazine, which was based on an APA (American Psychiatric Association) guideline statement and not empirical evidence'. This project's two antipsychotic tables sit on opposite sides of that disagreement. First-episode patients are excluded, and the authors note 2-3 mg/day haloperidol is effective in first episode. Clozapine's minimum effective dose is printed '300?' and called 'very questionable because it is based on a single small study'."
+      "caveat": "The chlorpromazine column is NOT measured. The authors derive it from Davis's 1.6 mg haloperidol per 100 mg chlorpromazine, and write that 'Woods assumed that 2 mg haloperidol corresponds to 100 mg chlorpromazine, which was based on an APA (American Psychiatric Association) guideline statement and not empirical evidence'. The two antipsychotic tables here sit on opposite sides of that disagreement. First-episode patients are excluded, and the authors note 2-3 mg/day haloperidol is effective in first episode. Clozapine's minimum effective dose is printed '300?' and called 'very questionable because it is based on a single small study'."
     },
     "cmd_leucht2015": {
       "short": "Leucht 2015 CMD",
@@ -60,7 +60,7 @@
       "pmid": "27460622",
       "doi": "10.1093/schbul/sbv167",
       "method": "Ratio of the drug's WHO defined daily dose to the reference drug's own DDD (e.g. for olanzapine equivalents, DDD of the drug divided by 10). Depot formulations are usually assigned the oral DDD; where a separate depot DDD exists it is the recommended dose divided by the dosing interval, i.e. mg/day.",
-      "caveat": "The authors' own warning: 'the WHO stresses that DDDs are mainly a standardized measure of drug consumption, and their use as a measure of dose equivalence can therefore be misleading', and 'DDDs have not been developed for the purpose of dose equivalence'. Their worked example of the method failing is PROMAZINE, whose DDD matches chlorpromazine's while being half as efficacious - and promazine is one of the drugs this project takes from here. They recommend DDDs 'only ... if data based on other more scientific approaches are not available'. The sources behind individual DDDs are not public, so they cannot be checked."
+      "caveat": "The authors' own warning: 'the WHO stresses that DDDs are mainly a standardized measure of drug consumption, and their use as a measure of dose equivalence can therefore be misleading', and 'DDDs have not been developed for the purpose of dose equivalence'. Their worked example of the method failing is PROMAZINE, whose DDD matches chlorpromazine's while being half as efficacious - and promazine is one of the drugs whose value is taken from here. They recommend DDDs 'only ... if data based on other more scientific approaches are not available'. The sources behind individual DDDs are not public, so they cannot be checked."
     },
     "rothe2018": {
       "short": "Rothe 2018 LAI",
@@ -76,7 +76,7 @@
       "pmid": "15206667",
       "doi": "10.1097/01.jcp.0000117422.05703.ae",
       "method": "ED50 and near-maximal effective doses per drug from dose-response curves. Not an equivalence table: the paper publishes no chlorpromazine-equivalence or potency-ratio table.",
-      "caveat": "Often cited as the source of a fluphenazine ED95 of 6.25 mg/day. That figure does not appear in this paper - the string '6.25' occurs nowhere in it. Its fluphenazine figure is a near-maximal effective dose of '<6.9 mg/d', with no ED50 estimated. The paper also does not cite Davis 1974. The authors argue AGAINST the use this project makes of equivalence tables: they 'challenge the concept of dose equivalence as inaccurate, as it ignores the dose-response curves', and object that such tables assume 'the dose-response relationship is strictly linear-linear with no plateau'."
+      "caveat": "Often cited as the source of a fluphenazine ED95 of 6.25 mg/day. That figure does not appear in this paper - the string '6.25' occurs nowhere in it. Its fluphenazine figure is a near-maximal effective dose of '<6.9 mg/d', with no ED50 estimated. The paper also does not cite Davis 1974. The authors argue AGAINST the use made of equivalence tables here: they 'challenge the concept of dose equivalence as inaccurate, as it ignores the dose-response curves', and object that such tables assume 'the dose-response relationship is strictly linear-linear with no plateau'."
     },
     "siafis_unpublished": {
       "short": "Siafis (unpublished)",
@@ -88,14 +88,14 @@
       "short": "Leucht calculator",
       "citation": "Leucht S (notes by Siafis S). Antipsychotic dose conversion calculator.xls, last saved 2021-01-03. Formerly cfdm.de; recovered via the Internet Archive.",
       "method": "A spreadsheet blending five published methods; not itself a publication.",
-      "caveat": "The web UI's 'Leucht' table is this spreadsheet, not any single paper. Per-drug provenance varies - see each entry's source."
+      "caveat": "The 'Leucht' table here is this spreadsheet, not any single paper. Per-drug provenance varies - see each entry's source."
     },
     "ashton2007": {
       "short": "Ashton 2007",
       "citation": "Ashton CH. Benzodiazepines: How They Work and How to Withdraw (The Ashton Manual). Newcastle University, 2002; Benzodiazepine Equivalence Table revised April 2007.",
       "url": "https://www.benzo.org.uk/bzequiv.htm",
       "method": "Approximate equivalents to diazepam 10 mg, halved here to a 5 mg basis, with published ranges collapsed to their midpoint.",
-      "caveat": "Ashton's own footnote: 'These equivalents do not agree with those used by some authors. They are firmly based on clinical experience during switch-over to diazepam at start of withdrawal programs but may vary between individuals.' That is a cross-tolerance substitution scale, not an acute-potency or receptor-occupancy equivalence; Brunner 2025 puts it more bluntly, saying such equivalents were 'initially based on patient perception'. DATING THIS TABLE IS HARDER THAN IT LOOKS: the widely circulated manual PDF dates itself 'Revised August 2002' and carries no revision note, yet its Table 1 already lists eszopiclone, approved December 2004 - so the printed date does not tell you which table you have. What does distinguish them is the footnote: the web page adds 'during switch-over to diazepam at start of withdrawal programs', which the 2002-dated manual lacks. The 19 values are identical in both. Ashton assigns ~2x the diazepam-equivalent of VA/DoD for alprazolam, clonazepam, lorazepam and triazolam, and half for quazepam, so switching source would not simply rescale the cohort. The page is now a read-only archive. Clotiazepam does not appear in it."
+      "caveat": "Ashton's own footnote: 'These equivalents do not agree with those used by some authors. They are firmly based on clinical experience during switch-over to diazepam at start of withdrawal programs but may vary between individuals.' That is a cross-tolerance substitution scale, not an acute-potency or receptor-occupancy equivalence; Brunner 2025 puts it more bluntly, saying such equivalents were 'initially based on patient perception'. DATING THIS TABLE IS HARDER THAN IT LOOKS: the widely circulated manual PDF dates itself 'Revised August 2002' and carries no revision note, yet its Table 1 already lists eszopiclone, approved December 2004 - so the printed date does not tell you which table you have. What does distinguish them is the footnote: the web page adds 'during switch-over to diazepam at start of withdrawal programs', which the 2002-dated manual lacks. The 19 values are identical in both. Ashton assigns ~2x the diazepam-equivalent of VA/DoD for alprazolam, clonazepam, lorazepam and triazolam, and half for quazepam, so switching source would not simply rescale every total. The page is now a read-only archive. Clotiazepam does not appear in it."
     },
     "vadod2021": {
       "short": "VA/DoD 2021",
@@ -121,7 +121,7 @@
       "doi": "10.1111/pcn.12275",
       "url": "http://www.jsprs.org/en/equivalence.tables/",
       "method": "Japanese consensus equivalence tables (JSPRS), maintained since 2010, from double-blind active-controlled trials conducted in Japan. Table 6 holds TWO scales in one table, as two unlabelled alphabetised blocks: anxiolytics against diazepam 5 mg, and sedatives/hypnotics against NITRAZEPAM 5 mg.",
-      "caveat": "The two halves of Table 6 are not one scale. The paper gives no conversion between the diazepam and nitrazepam anchors and never says they are equal - they simply print the same number, having been derived from different trial literatures (anxiety vs insomnia). Any value this project takes from the hypnotic block and shows on a diazepam scale is an inference the authors did not make; those entries say so. The authors add that the values are 'merely suggested approximate standard values' and that the tables they build on 'differ from each other, and also over time ... often two- to threefold and sometimes more'."
+      "caveat": "The two halves of Table 6 are not one scale. The paper gives no conversion between the diazepam and nitrazepam anchors and never says they are equal - they simply print the same number, having been derived from different trial literatures (anxiety vs insomnia). Any value taken from the hypnotic block and shown here on a diazepam scale is an inference the authors did not make; those entries say so. The authors add that the values are 'merely suggested approximate standard values' and that the tables they build on 'differ from each other, and also over time ... often two- to threefold and sometimes more'."
     },
     "hayasaka2015": {
       "short": "Hayasaka 2015",
@@ -136,14 +136,14 @@
       "citation": "Furukawa TA, Cipriani A, Cowen PJ, Leucht S, Egger M, Salanti G. Optimal dose of SSRIs, venlafaxine and mirtazapine in major depression. Lancet Psychiatry. 2019;6(7):601-609.",
       "pmid": "31178367",
       "doi": "10.1016/S2215-0366(19)30217-2",
-      "method": "Dose-response meta-analysis. Table 1 compares dose-equivalence schemes and is anchored to FLUOXETINE 20 mg/day, half this project's basis, so its figures are doubled here. Its 'Current study' column is the citable source for a citalopram equivalent, which Hayasaka could not supply.",
+      "method": "Dose-response meta-analysis. Table 1 compares dose-equivalence schemes and is anchored to FLUOXETINE 20 mg/day, half the basis used here, so its figures are doubled here. Its 'Current study' column is the citable source for a citalopram equivalent, which Hayasaka could not supply.",
       "caveat": "Covers only five SSRIs plus venlafaxine and mirtazapine. Useful as corroboration: its Table 1 reproduces six Hayasaka values exactly, halved to the fluoxetine-20 basis (escitalopram 9, paroxetine 17, sertraline 49.3, venlafaxine 74.7, mirtazapine 25.5), and lists Hayasaka's citalopram as not available, which is what that paper prints."
     },
     "who_ddd": {
       "short": "WHO DDD",
       "citation": "WHO Collaborating Centre for Drug Statistics Methodology. ATC/DDD Index. Values were read from a dated scrape of the index - 'WHO ATC-DDD 2026-04-25.csv' from https://github.com/fabkury/atcd - rather than from the live site, so every figure is reproducible against a fixed file. Methodology: WHO Guidelines for ATC Classification and DDD Assignment, 2026.",
       "url": "https://atcddd.fhi.no/",
-      "method": "Defined daily dose - the assumed average maintenance dose for the drug's main indication - taken as a ratio to the reference drug's own DDD (diazepam 10 mg, fluoxetine 20 mg). Each value carries its ATC code and the snapshot date instead of a page. Mind the units: the index records some drugs in grams.",
+      "method": "Defined daily dose - the assumed average maintenance dose for the drug's main indication - taken as a ratio to the reference drug's own DDD (diazepam 10 mg, fluoxetine 20 mg, haloperidol 8 mg, chlorpromazine 300 mg oral or 100 mg parenteral). Each value carries its ATC code and the snapshot date instead of a page. Mind the units: the index records some drugs in grams.",
       "caveat": "WHO states DDDs are a unit of drug consumption and 'do not necessarily reflect therapeutically equivalent doses'. Not an equivalence method - Leucht 2016 demonstrates it failing on promazine. DDDs also change over time, which is why the snapshot date matters."
     },
     "davis1974": {
@@ -152,7 +152,7 @@
       "pmid": "4156792",
       "doi": "10.1016/0022-3956(74)90071-5",
       "method": "Clinical potency relative to chlorpromazine 100 mg/day, from flexible-dose active-controlled trials.",
-      "caveat": "Values here are taken from Leucht 2015 Table 2, which reproduces the Davis 1974 chlorpromazine column verbatim; the 1974 paper itself was not obtained. Leucht's own footnote calls these estimates 'even more indirect' than the rest of that paper. Davis's anchor is 1.6 mg haloperidol per 100 mg chlorpromazine, not the 2 mg used by Woods and by this project's chlorpromazine table."
+      "caveat": "Values here are taken from Leucht 2015 Table 2, which reproduces the Davis 1974 chlorpromazine column verbatim; the 1974 paper itself was not obtained. Leucht's own footnote calls these estimates 'even more indirect' than the rest of that paper. Davis's anchor is 1.6 mg haloperidol per 100 mg chlorpromazine, not the 2 mg used by Woods and by the chlorpromazine table here."
     },
     "unknown": {
       "short": "No source found",

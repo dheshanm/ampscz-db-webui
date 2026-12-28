@@ -7,10 +7,10 @@
   "formula": "diazepam_mg = dose_mg * 5 / value",
   "valueMeaning": "mg of the drug equivalent to 5 mg diazepam",
   "keyedBy": "drug_name",
-  "keyRule": "med_name.split('/')[0].toLowerCase().split(' ')[0]",
+  "keyRule": "drug_name.split('/')[0].toLowerCase().split(' ')[0]",
   "medClass": "BENZODIAZEPINE",
   "provenance": "The Ashton Benzodiazepine Equivalence Table, revised April 2007, halved to a 5 mg diazepam basis with published ranges collapsed to their midpoint. Re-checked 2026-12-28 against both the benzo.org.uk page and the circulated manual PDF: all 19 values are exact in both. Every published alternative shown beside them has now been checked against its own source too - the VA/DoD column of Brunner 2025 Table 6, all twelve Borrelli 2022 figures (already on a diazepam 5 mg basis, so no conversion), Inada 2015 Table 6, and the WHO ATC/DDD index at a dated snapshot. This is the best-evidenced of the four tables: nothing in it is a transcription error, and the open questions are about choice of source and scope rather than accuracy. CORRECTION to an earlier claim: this table's values were said to be pinned to the 2007 revision partly because eszopiclone 'appears only in the revision'. That does not hold - the manual PDF dates itself 'Revised August 2002' and already contains eszopiclone, a drug approved in December 2004, with no revision note anywhere. What does distinguish the two texts is the footnote: the web page says the equivalents are based on clinical experience 'during switch-over to diazepam at start of withdrawal programs', wording the 2002-dated manual lacks. The midpoint rule applied to exactly the three ranged drugs, and the combination of lorazepam 0.5, alprazolam 0.25, clonazepam 0.25, triazolam 0.25 and quazepam 10, remain good fingerprints.",
-  "scopeQuestion": "Z-drugs (zopiclone, zolpidem, zaleplon, eszopiclone) are included because Ashton includes them. 18 of the 282 subjects with any BENZODIAZEPINE-class record have only Z-drugs, so this decides bzd_current and bzd_history for 6% of the exposed group. There is direct CHR-P precedent for including them (Livingston et al. Schizophr Bull 2025;51:446-457, PMID 38567823, where Z-drugs were 51% of exposures), but practice is split and the ASAM 2025 and Borrelli tables carry no Z-drugs at all.",
+  "scopeQuestion": "Z-drugs (zopiclone, zolpidem, zaleplon, eszopiclone) are included because Ashton includes them. This decides whether someone who takes only Z-drugs counts as exposed to benzodiazepines at all. There is published precedent for including them (Livingston et al. Schizophr Bull 2025;51:446-457, PMID 38567823, where Z-drugs were 51% of exposures), but practice is split and the ASAM 2025 and Borrelli tables carry no Z-drugs at all.",
   "entries": [
     {
       "key": "diazepam",
@@ -328,6 +328,17 @@
             "locus": "Table 6, p. 445, anxiolytics block (diazepam 5 mg anchor)",
             "date": "2026-12-28",
             "printed": "7.5 mg per diazepam 5 mg; same basis, no conversion"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 10.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 20 mg (20 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis. Listed as potassium clorazepate",
+            "atc": "N05BA05"
           }
         }
       ]
@@ -667,7 +678,7 @@
       "value": 10.0,
       "source": "ashton2007",
       "status": "outlier",
-      "note": "Ashton exactly. Note VA/DoD disagrees in the OPPOSITE direction here (5), so switching source would not simply rescale the cohort. Note the Inada comparison beside this row is read from the sedative/hypnotic half of that paper's Table 6, which is anchored to nitrazepam 5 mg rather than diazepam; the paper never states the two anchors are equal.",
+      "note": "Ashton exactly. Note VA/DoD disagrees in the OPPOSITE direction here (5), so switching source would not simply rescale every total. Note the Inada comparison beside this row is read from the sedative/hypnotic half of that paper's Table 6, which is anchored to nitrazepam 5 mg rather than diazepam; the paper never states the two anchors are equal.",
       "verified": {
         "source": "ashton2007",
         "locus": "Benzodiazepine Equivalence Table, revised April 2007",
@@ -920,7 +931,7 @@
       "drug": "bromazepam",
       "candidate": 2.75,
       "source": "ashton2007",
-      "reason": "Ashton gives 5-6 mg per diazepam 10; the midpoint halved is 2.75, the same rule already applied to flurazepam, estazolam and prazepam. Cross-checks: Inada 2.5, Brett 3.0. A second candidate value of 0.45 appears commented out in the legacy source - it matches no published source under any anchor (it would make bromazepam ~11x more potent per mg than diazepam) and should be discarded. Two subjects.",
+      "reason": "Ashton gives 5-6 mg per diazepam 10; the midpoint halved is 2.75, the same rule already applied to flurazepam, estazolam and prazepam. Cross-checks: Inada 2.5, Brett 3.0.",
       "verified": {
         "source": "ashton2007",
         "locus": "Benzodiazepine Equivalence Table, revised April 2007",
@@ -933,7 +944,7 @@
       "drug": "nitrazepam",
       "candidate": 5.0,
       "source": "ashton2007",
-      "reason": "Ashton 10 mg per diazepam 10, halved. BNF, Maudsley, Brett and Inada all agree at 5. One subject.",
+      "reason": "Ashton 10 mg per diazepam 10, halved. BNF, Maudsley, Brett and Inada all agree at 5.",
       "verified": {
         "source": "ashton2007",
         "locus": "Benzodiazepine Equivalence Table, revised April 2007",
@@ -946,7 +957,7 @@
       "drug": "loprazolam",
       "candidate": 0.75,
       "source": "ashton2007",
-      "reason": "Midpoint of Ashton's 1-2 mg range, halved. NHS SPS/BNF give 0.5-1, the same midpoint. Neither drug has a med_id in the REDCap dictionary, so nothing can be recorded against it today.",
+      "reason": "Midpoint of Ashton's 1-2 mg range, halved. NHS SPS/BNF give 0.5-1, the same midpoint.",
       "verified": {
         "source": "ashton2007",
         "locus": "Benzodiazepine Equivalence Table, revised April 2007",
@@ -959,7 +970,7 @@
       "drug": "lormetazepam",
       "candidate": 0.75,
       "source": "ashton2007",
-      "reason": "Midpoint of Ashton's 1-2 mg range, halved. Neither drug has a med_id in the REDCap dictionary, so nothing can be recorded against it today.",
+      "reason": "Midpoint of Ashton's 1-2 mg range, halved.",
       "verified": {
         "source": "ashton2007",
         "locus": "Benzodiazepine Equivalence Table, revised April 2007",
@@ -972,7 +983,7 @@
       "drug": "flunitrazepam",
       "candidate": 0.5,
       "source": "ashton2007",
-      "reason": "Ashton 1 mg per diazepam 10, halved; Brett agrees. Note the Clinical Handbook and Inada both give 1 - a clean 2x split. One subject.",
+      "reason": "Ashton 1 mg per diazepam 10, halved; Brett agrees. Note the Clinical Handbook and Inada both give 1 - a clean 2x split.",
       "verified": {
         "source": "ashton2007",
         "locus": "Benzodiazepine Equivalence Table, revised April 2007",
@@ -985,7 +996,7 @@
       "drug": "clotiazepam",
       "candidate": 10.0,
       "source": "inada2015",
-      "reason": "Clinical Handbook and Inada & Inagaki both give 10 mg per diazepam 5. Not in Ashton. Two subjects.",
+      "reason": "Clinical Handbook and Inada & Inagaki both give 10 mg per diazepam 5. Not in Ashton.",
       "verified": {
         "source": "inada2015",
         "locus": "Table 6, p. 445, anxiolytics block (diazepam 5 mg anchor)",
@@ -998,7 +1009,7 @@
     {
       "key": "lemborexant",
       "drug": "lemborexant",
-      "reason": "A dual orexin receptor antagonist with no GABA-A activity - not a benzodiazepine, despite being classed BENZODIAZEPINE in the REDCap dictionary (med_id 291; suvorexant is classed OTHER and ramelteon MISC. PSYCHOTROPIC). The only published number is a back-calculated substitution ratio from an uncontrolled single-centre chart review (PMID 38868702); a substitution ratio is not an equivalence. Three subjects."
+      "reason": "A dual orexin receptor antagonist with no GABA-A activity - not a benzodiazepine. The only published number is a back-calculated substitution ratio from an uncontrolled single-centre chart review (PMID 38868702); a substitution ratio is not an equivalence."
     },
     {
       "key": "suvorexant",
@@ -1018,7 +1029,7 @@
     {
       "key": "buspirone",
       "drug": "buspirone",
-      "reason": "Azapirone 5-HT1A partial agonist with no GABA-A activity and no cross-tolerance with benzodiazepines, so a withdrawal-derived scale cannot place it. Classed NONBENZO ANXIOLYTIC in the dictionary, so it is already outside this measure."
+      "reason": "Azapirone 5-HT1A partial agonist with no GABA-A activity and no cross-tolerance with benzodiazepines, so a withdrawal-derived scale cannot place it."
     },
     {
       "key": "remimazolam",

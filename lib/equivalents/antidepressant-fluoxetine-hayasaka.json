@@ -7,7 +7,7 @@
   "formula": "fluoxetine_mg = dose_mg * 40 / value",
   "valueMeaning": "mg of the drug equivalent to 40 mg fluoxetine",
   "keyedBy": "drug_name",
-  "keyRule": "med_name.split('/')[0].toLowerCase().split(' ')[0]",
+  "keyRule": "drug_name.split('/')[0].toLowerCase().split(' ')[0]",
   "medClass": "ANTIDEPRESSANT",
   "provenance": "Hayasaka et al. 2015, Table 1, primary-analysis column ('weighted mean dose /flu40 mg'). Checked against the publisher PDF on 2026-12-28: all 23 values are exact, and Furukawa 2019 Table 1 independently reproduces six of them halved to its own fluoxetine-20 basis (escitalopram 9, paroxetine 17, sertraline 49.3, venlafaxine 74.7, mirtazapine 25.5). Every alternative and pending candidate beside these values has been checked against its own source too - Furukawa Table 1, and the WHO ATC/DDD index at a dated snapshot. Citalopram is the exception and is not a transcription at all - the paper lists it n.a. in every column. The quality grades now shown per drug are the paper's own GRADE column, not an inference: it rates escitalopram, lofepramine, mianserin and nortriptyline LOW, each resting on a single trial. Duloxetine has a row but every cell is n.a.; desvenlafaxine, vortioxetine, vilazodone and levomilnacipran do not appear in the paper at all. Equivalence is pinned at one point per drug - the mean achieved dose in flexible-dose trials - and a cumulative mg-day sum rescales that ratio linearly at every other dose, which the authors never licensed.",
   "entries": [
@@ -22,7 +22,20 @@
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
         "date": "2026-12-28",
         "printed": "53.2 mg/day per 40 mg/day fluoxetine; quality of evidence graded high"
-      }
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 50.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 25 mg (25 mg) against fluoxetine DDD 20 mg, doubled to this table's 40 mg basis",
+            "atc": "N06AX22"
+          }
+        }
+      ]
     },
     {
       "key": "amitriptyline",
@@ -62,7 +75,20 @@
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
         "date": "2026-12-28",
         "printed": "348.5 mg/day per 40 mg/day fluoxetine; quality of evidence graded moderate"
-      }
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 600.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.3 g (300 mg) against fluoxetine DDD 20 mg, doubled to this table's 40 mg basis",
+            "atc": "N06AX12"
+          }
+        }
+      ]
     },
     {
       "key": "citalopram",
@@ -70,7 +96,7 @@
       "value": 36.0,
       "source": "hayasaka2015",
       "status": "unsourced",
-      "note": "Hayasaka lists citalopram as 'n.a.' in every column - the authors write 'We found no study of amineptine, amisulpride, citalopram, milnacipran, nomifensine, phenelzine, pramipexole, tianeptine, or trimipramine.' So this is 'no eligible trial', not 'no difference'. No published table yields 36; the only arithmetic reaching it is 2 x escitalopram 18, i.e. an in-house racemate extrapolation from the weakest row in the table. Furukawa 2019 Table 1 gives a citable figure: 20 mg against fluoxetine 20 mg/day, i.e. 40 on this table's basis. Held - and it counts today, for the 72 subjects on citalopram.",
+      "note": "Hayasaka lists citalopram as 'n.a.' in every column - the authors write 'We found no study of amineptine, amisulpride, citalopram, milnacipran, nomifensine, phenelzine, pramipexole, tianeptine, or trimipramine.' So this is 'no eligible trial', not 'no difference'. No published table yields 36; the only arithmetic reaching it is 2 x escitalopram 18, i.e. an in-house racemate extrapolation from the weakest row in the table. Furukawa 2019 Table 1 gives a citable figure: 20 mg against fluoxetine 20 mg/day, i.e. 40 on this table's basis. Held.",
       "alternatives": [
         {
           "source": "furukawa2019",
@@ -106,7 +132,20 @@
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
         "date": "2026-12-28",
         "printed": "116.1 mg/day per 40 mg/day fluoxetine; quality of evidence graded moderate"
-      }
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 200.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.1 g (100 mg) against fluoxetine DDD 20 mg, doubled to this table's 40 mg basis",
+            "atc": "N06AA04"
+          }
+        }
+      ]
     },
     {
       "key": "desipramine",
@@ -119,7 +158,20 @@
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
         "date": "2026-12-28",
         "printed": "196.3 mg/day per 40 mg/day fluoxetine; quality of evidence graded high"
-      }
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 200.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.1 g (100 mg) against fluoxetine DDD 20 mg, doubled to this table's 40 mg basis",
+            "atc": "N06AA01"
+          }
+        }
+      ]
     },
     {
       "key": "dothiepin",
@@ -132,7 +184,20 @@
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
         "date": "2026-12-28",
         "printed": "154.8 mg/day per 40 mg/day fluoxetine; quality of evidence graded moderate"
-      }
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 300.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.15 g (150 mg) against fluoxetine DDD 20 mg, doubled to this table's 40 mg basis. Listed as dosulepin",
+            "atc": "N06AA16"
+          }
+        }
+      ]
     },
     {
       "key": "doxepin",
@@ -146,7 +211,20 @@
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
         "date": "2026-12-28",
         "printed": "140.1 mg/day per 40 mg/day fluoxetine; quality of evidence graded moderate"
-      }
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 200.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.1 g (100 mg) against fluoxetine DDD 20 mg, doubled to this table's 40 mg basis",
+            "atc": "N06AA12"
+          }
+        }
+      ]
     },
     {
       "key": "escitalopram",
@@ -154,7 +232,7 @@
       "value": 18.0,
       "source": "hayasaka2015",
       "status": "verified",
-      "note": "Graded LOW quality of evidence by the authors - a single trial, n=325. One of the three most-prescribed drugs in this cohort, so a large share of antidepressant exposure rests on it.",
+      "note": "Graded LOW quality of evidence by the authors - a single trial, n=325.",
       "verified": {
         "source": "hayasaka2015",
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
@@ -187,7 +265,20 @@
         "locus": "Table 1 caption, 'Dose equivalent to 40 mg fluoxetine'",
         "date": "2026-12-28",
         "printed": "40 mg/day, the reference; fluoxetine has no row of its own"
-      }
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 40.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 20 mg (20 mg) against fluoxetine DDD 20 mg, doubled to this table's 40 mg basis",
+            "atc": "N06AB03"
+          }
+        }
+      ]
     },
     {
       "key": "fluvoxamine",
@@ -200,7 +291,20 @@
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
         "date": "2026-12-28",
         "printed": "143.3 mg/day per 40 mg/day fluoxetine; quality of evidence graded moderate"
-      }
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 200.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.1 g (100 mg) against fluoxetine DDD 20 mg, doubled to this table's 40 mg basis",
+            "atc": "N06AB08"
+          }
+        }
+      ]
     },
     {
       "key": "imipramine",
@@ -240,7 +344,20 @@
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
         "date": "2026-12-28",
         "printed": "250.2 mg/day per 40 mg/day fluoxetine; quality of evidence graded low"
-      }
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 210.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.105 g (105 mg) against fluoxetine DDD 20 mg, doubled to this table's 40 mg basis",
+            "atc": "N06AA07"
+          }
+        }
+      ]
     },
     {
       "key": "maprotiline",
@@ -248,13 +365,26 @@
       "value": 118.0,
       "source": "hayasaka2015",
       "status": "verified",
-      "note": "Spelling corrected from 'matprotiline' on 2026-12-24. Numerically inert: the misspelled key could never match a med_name, and no cohort subject is on maprotiline, so no measure moved. The value 118.0 is Hayasaka 2015 Table 1, unchanged.",
+      "note": "Spelling corrected from 'matprotiline' on 2026-12-24. The misspelled key could never match the drug's name. The value 118.0 is Hayasaka 2015 Table 1, unchanged.",
       "verified": {
         "source": "hayasaka2015",
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
         "date": "2026-12-28",
         "printed": "118.0 mg/day per 40 mg/day fluoxetine; quality of evidence graded high"
-      }
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 200.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.1 g (100 mg) against fluoxetine DDD 20 mg, doubled to this table's 40 mg basis",
+            "atc": "N06AA21"
+          }
+        }
+      ]
     },
     {
       "key": "mianserin",
@@ -268,7 +398,20 @@
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
         "date": "2026-12-28",
         "printed": "101.1 mg/day per 40 mg/day fluoxetine; quality of evidence graded low"
-      }
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 120.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 60 mg (60 mg) against fluoxetine DDD 20 mg, doubled to this table's 40 mg basis",
+            "atc": "N06AX03"
+          }
+        }
+      ]
     },
     {
       "key": "mirtazapine",
@@ -308,7 +451,20 @@
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
         "date": "2026-12-28",
         "printed": "575.2 mg/day per 40 mg/day fluoxetine; quality of evidence graded high"
-      }
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 600.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.3 g (300 mg) against fluoxetine DDD 20 mg, doubled to this table's 40 mg basis",
+            "atc": "N06AG02"
+          }
+        }
+      ]
     },
     {
       "key": "nefazodone",
@@ -348,7 +504,20 @@
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
         "date": "2026-12-28",
         "printed": "100.9 mg/day per 40 mg/day fluoxetine; quality of evidence graded low"
-      }
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 150.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 75 mg (75 mg) against fluoxetine DDD 20 mg, doubled to this table's 40 mg basis",
+            "atc": "N06AA10"
+          }
+        }
+      ]
     },
     {
       "key": "paroxetine",
@@ -434,7 +603,7 @@
       "value": 401.4,
       "source": "hayasaka2015",
       "status": "verified",
-      "note": "Indication caveat: trazodone 50 mg at bedtime for insomnia - common in a CHR cohort and rarely an antidepressant prescription - scores ~5 fluoxetine-equivalent mg/day here. No published source handles indication-specific dosing. Because insomnia is itself a prodromal feature, this misclassification is differential with respect to the outcome.",
+      "note": "Indication caveat: trazodone 50 mg at bedtime for insomnia - a common use, and rarely an antidepressant prescription - scores ~5 fluoxetine-equivalent mg/day here. No published source handles indication-specific dosing. Where insomnia is itself related to the outcome being studied, this misclassification is differential.",
       "verified": {
         "source": "hayasaka2015",
         "locus": "Table 1, primary analysis column (weighted mean dose /flu40 mg)",
@@ -488,7 +657,7 @@
       "drug": "duloxetine",
       "candidate": 120.0,
       "source": "who_ddd",
-      "reason": "No RCT-derived equivalent exists; 2 x the WHO DDD of 60 mg, the fallback Furukawa 2019 themselves used where Hayasaka had no data. 84 subjects - the largest gap.",
+      "reason": "No RCT-derived equivalent exists; 2 x the WHO DDD of 60 mg, the fallback Furukawa 2019 themselves used where Hayasaka had no data.",
       "verified": {
         "source": "who_ddd",
         "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
@@ -502,7 +671,7 @@
       "drug": "desvenlafaxine",
       "candidate": 100.0,
       "source": "who_ddd",
-      "reason": "2 x WHO DDD 50 mg. No RCT-derived equivalent. 66 subjects.",
+      "reason": "2 x WHO DDD 50 mg. No RCT-derived equivalent.",
       "verified": {
         "source": "who_ddd",
         "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
@@ -516,7 +685,7 @@
       "drug": "vortioxetine",
       "candidate": 20.0,
       "source": "who_ddd",
-      "reason": "2 x WHO DDD 10 mg. No RCT-derived equivalent. 29 subjects.",
+      "reason": "2 x WHO DDD 10 mg. No RCT-derived equivalent.",
       "verified": {
         "source": "who_ddd",
         "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
@@ -530,7 +699,7 @@
       "drug": "levomilnacipran",
       "candidate": 80.0,
       "source": "who_ddd",
-      "reason": "2 x WHO DDD 40 mg. One subject.",
+      "reason": "2 x WHO DDD 40 mg.",
       "verified": {
         "source": "who_ddd",
         "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
@@ -544,7 +713,7 @@
       "drug": "tranylcypromine",
       "candidate": 20.0,
       "source": "who_ddd",
-      "reason": "2 x WHO DDD 10 mg. Irreversible MAOI - no RCT-derived equivalent exists for any irreversible MAOI, so the scale is incomplete at the high-severity end. One subject.",
+      "reason": "2 x WHO DDD 10 mg. Irreversible MAOI - no RCT-derived equivalent exists for any irreversible MAOI, so the scale is incomplete at the high-severity end.",
       "verified": {
         "source": "who_ddd",
         "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
@@ -558,7 +727,7 @@
       "drug": "opipramol",
       "candidate": 300.0,
       "source": "who_ddd",
-      "reason": "2 x WHO DDD 150 mg. One subject.",
+      "reason": "2 x WHO DDD 150 mg.",
       "verified": {
         "source": "who_ddd",
         "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
@@ -572,27 +741,27 @@
     {
       "key": "vilazodone",
       "drug": "vilazodone",
-      "reason": "WHO has assigned the ATC code N06AX24 but NO DDD, and no RCT-derived equivalent exists. Genuinely unsourceable. Seven subjects."
+      "reason": "WHO has assigned the ATC code N06AX24 but NO DDD, and no RCT-derived equivalent exists. Genuinely unsourceable."
     },
     {
       "key": "esketamine",
       "drug": "esketamine",
-      "reason": "Intermittent in-clinic nasal dosing (56/84 mg once or twice weekly), not a daily oral dose. Placing it on a daily mg-day scale is not defensible; it belongs in a separate exposure term. Two subjects."
+      "reason": "Intermittent in-clinic nasal dosing (56/84 mg once or twice weekly), not a daily oral dose. Placing it on a daily mg-day scale is not defensible; it belongs in a separate exposure term."
     },
     {
       "key": "amitriptyline+ chlordiazepoxide",
       "drug": "amitriptyline+ chlordiazepoxide/Limbitrol",
-      "reason": "Combination product. The recorded dose is ambiguous - it could refer to either component - and the chlordiazepoxide half is a benzodiazepine that this ANTIDEPRESSANT-classed record would never contribute to the benzodiazepine measure. Note the dose lookup takes the first word of the generic name, so this record yields the key 'amitriptyline+' and matches no entry; listing it here makes the miss deliberate rather than accidental. One subject."
+      "reason": "Combination product. A single dose is ambiguous - it could refer to either component - and the chlordiazepoxide half is a benzodiazepine that an antidepressant scale does not count. Note this table is looked up by the first word of the generic name, so this product yields the key 'amitriptyline+' and matches no entry; listing it here makes the miss deliberate rather than accidental."
     },
     {
       "key": "ketamine",
       "drug": "ketamine",
-      "reason": "med_id 763, classed ANTIDEPRESSANT. Intermittent infusion dosing, as for esketamine; no fluoxetine equivalent exists."
+      "reason": "Intermittent infusion dosing, as for esketamine; no fluoxetine equivalent exists."
     },
     {
       "key": "s-adenosyl",
       "drug": "s-adenosyl",
-      "reason": "S-adenosyl methionine (med_id 768). A supplement; no DDD and no RCT-derived equivalent."
+      "reason": "S-adenosyl methionine. A supplement; no DDD and no RCT-derived equivalent."
     }
   ]
 }

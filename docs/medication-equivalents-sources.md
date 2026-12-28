@@ -77,8 +77,9 @@ and a new per-entry `verified` block naming the table and page a number was read
    100 mg chlorpromazine where this table's anchor says 5.
 
 6. **Three Maudsley attributions do not hold against the 13th edition**, the only one held. It prints
-   **cariprazine 3 mg** (halving to 1.5, which agrees with ICSAD-2 — so our 0.75 matches neither, and
-   the note claiming an exact Maudsley match was wrong); it contains **no lumateperone at all**; and
+   **cariprazine 3 mg** (halving to 1.5, against ICSAD-2's 1.0 on the divide-by-6 convention of
+   point 5 — so our 0.75 sits below both, and the note claiming an exact Maudsley match was wrong);
+   it contains **no lumateperone at all**; and
    **Table 1.5 declares no anchor** — olanzapine 10 is an ordinary row. Halving Table 1.5 is still
    right, but it is justified by the book's prose ("100 mg chlorpromazine is equivalent to 1.5 mg
    risperidone", against Table 1.5's risperidone 3 mg), not by an olanzapine anchor. Table 1.4 is
@@ -135,21 +136,55 @@ Leucht 2020's abstract prints the lauroxil risperidone-equivalent as **264** whe
 
 Round 1 (section 0) checked the antipsychotic tables against PDFs but checked the other two against
 *web copies*, and left two sources unchecked entirely. Six more PDFs and a dated WHO ATC/DDD
-snapshot closed that. **Every value and every published alternative beside it now carries a
-`verified` block** naming the source, the locus and the date — 137 alternatives and 6 pending
-candidates in all. Again, no equivalence value changed.
+snapshot closed that. **Every published alternative now carries a `verified` block** naming the
+source, the locus and the date — **259** of them, alongside **95 of the 131 table entries** and
+**14 of the 25 pending candidates**. The entries without one are the `unsourced` and `defect` rows,
+which point at the `unknown` source precisely because no source prints their value. Again, no
+equivalence value changed.
 
-### WHO DDD became verifiable, and all 21 figures are exact
+### WHO DDD became verifiable, and all 128 figures are exact
 
 The ATC/DDD index is a living database with no edition, which is why it had never been checked. A
 dated scrape of it (`WHO ATC-DDD 2026-04-25.csv`, from https://github.com/fabkury/atcd) is a fixed,
 reproducible artifact, so each figure now carries an **ATC code and the snapshot date** instead of a
-page. All four benzodiazepine alternatives, all eleven antidepressant alternatives and all six
-pending candidates reproduce exactly.
+page. All 38 chlorpromazine-table alternatives, 41 Leucht-table, 24 antidepressant and 19
+benzodiazepine alternatives, and all 6 pending antidepressant candidates, reproduce exactly.
 
-One trap worth recording: the index stores imipramine, nefazodone, trazodone, venlafaxine and
-opipramol in **grams** and everything else in milligrams. Ignoring `uom` makes those five look
-1000x wrong.
+One trap worth recording: the index mixes units. It stores 22 of the drugs we use in **grams**
+(chlorpromazine, clozapine, quetiapine, bupropion, trazodone and venlafaxine among them) and the rest
+in milligrams. Ignoring `uom` makes those 22 look 1000x wrong.
+
+### What the current index showed that Leucht 2016 could not
+
+The antipsychotic tabs used to compare against the WHO index only through **Leucht 2016**, which
+reprints it as it stood that year: 19 of the 43 chlorpromazine-table entries had a DDD comparison and
+the Leucht table had no comparison of any kind. Every entry with a usable DDD now has its own WHO
+row, so a missing row means WHO publishes nothing that applies: aripiprazole lauroxil, the asenapine
+patch, lumateperone, oral droperidol and the amitriptyline-perphenazine combination.
+
+The reference is the oral DDD (chlorpromazine 300 mg, haloperidol 8 mg), with one exception: an acute
+injection on the chlorpromazine table is compared with chlorpromazine's own **parenteral** DDD, 100
+mg. Depot DDDs are already mg/day (WHO divides the recommended dose by the dosing interval).
+
+- **Three oral drugs have had a DDD assigned since 2016**, and two of them are drugs whose value in
+  the chlorpromazine table matches no source. Per 100 mg chlorpromazine: **cariprazine** 3 mg gives
+  1.0, the same as ICSAD-2 (ours is 0.75); **iloperidone** 18 mg gives 6.0, the same as the Maudsley
+  halved (ours is 4); **brexpiprazole** 3 mg gives 1.0, the same as ours.
+- **Aripiprazole's depot now has its own DDD, 13.3 mg.** Leucht 2016 prints a single parenteral
+  figure of 15, and a note on the Leucht table said WHO gives the depot the oral DDD. Corrected.
+- **Injectable droperidol's 3.2 is an antiemetic dose.** It does match its source (haloperidol 8 /
+  droperidol 2.5), so it stays `verified`, but the WHO guidelines state that "the DDD for parenteral
+  droperidol is based on treatment of post-operative nausea and vomiting", where the rest of the
+  group is based on psychosis. It is not an antipsychotic equivalence, and its note now says so.
+- **Mesoridazine and triflupromazine do have published values.** Both were pending as "no value
+  located in the sources checked". Per 100 mg chlorpromazine, mesoridazine is 66.7 (DDD), 55.3
+  (Davis 1974) or 50 (Gardner 2010), and triflupromazine 33.3, 28.4 or 16.7. The Davis figures are
+  read from Leucht 2015 Table 2, which reprints them. Both stay pending: the drugs are withdrawn, and
+  the sources disagree by 1.3x and 2x.
+
+Everything else agrees: wherever Leucht 2016 and the current index both give a figure we show, it is
+the same figure. None of this makes the DDD a better equivalence measure (section 8). It is a weak
+check with wide coverage, useful for noticing a value that has drifted from every source.
 
 ### The Ashton "2007 revision" fingerprint was wrong
 
@@ -245,24 +280,30 @@ Maudsley Table 1.5 and ICSAD-2 are anchored to olanzapine (10 mg and 20 mg respe
 table is anchored to chlorpromazine 100 ≡ olanzapine 5. Newer agents were rescaled inconsistently
 when they were copied across:
 
-| Drug | Ours | Maudsley T1.5 ÷2 | ICSAD-2 ÷4 | Verdict |
-| --- | --- | --- | --- | --- |
-| aripiprazole | 7.5 | 7.5 | 7.5 | correct |
-| asenapine | 5 | 5 | 5 | correct |
-| brexpiprazole | 1 | 1 | 1 | correct |
-| cariprazine | 0.75 | **1.5** | 1.5 | **superseded — see section 0.6**; the 13th ed prints 3 mg, so Maudsley and ICSAD-2 agree and 0.75 matches neither |
-| iloperidone | 4 | 6 | 5 | matches neither (ICSAD-2 confidence "Low") |
-| **lurasidone** | **60** | 40 | 30 | **too weak**; 60 is the un-halved olanzapine-10 value |
-| **lumateperone** | **21** | 10.5 | 10.5 | **2× too weak**; both sources agree on 10.5 |
+The ICSAD-2 column below was rewritten on 2026-12-28 onto the **divide-by-6** convention of section
+0.5 (the surveys' own chlorpromazine ratio, 600 mg ≡ olanzapine 20 mg), which is what the live JSON
+carries. It previously showed divide-by-4 figures, 1.5× these, and so disagreed with the data files.
 
-Lumateperone is the clean defect: the two independent sources agree, and the ED95 estimate
-(Furukawa et al. eClinicalMedicine 2026;94:103847) gives ~11 on this scale. Cross-check within our own
-code: the standard factor is 50/525 = 0.095 against Leucht's 0.182, a ratio of 1.9, while olanzapine's
-two factors agree within 4%.
+| Drug | Ours | Maudsley T1.5 ÷2 | ICSAD-2 ÷6 | Verdict |
+| --- | --- | --- | --- | --- |
+| aripiprazole | 7.5 | 7.5 | 5 | matches Maudsley; ICSAD-2 is stronger on its own ratio |
+| asenapine | 5 | 5 | 3.33 | matches Maudsley; same seam |
+| brexpiprazole | 1 | 1 | 0.67 | matches Maudsley; same seam |
+| cariprazine | 0.75 | **1.5** | **1.0** | **matches neither, and is weaker than both** — see section 0.6 |
+| iloperidone | 4 | 6 | 3.33 | matches neither (ICSAD-2 confidence "Low"); **no subject in the cohort** |
+| **lurasidone** | **60** | 40 | 20 | **too weak**; 60 is the un-halved olanzapine-10 value. 28 subjects — the most-used disputed antipsychotic |
+| **lumateperone** | **21** | *absent* | **7.0** | **3× too weak** against the only published value |
+
+Lumateperone is the clean defect, though not for the reason first given here: the Maudsley 13th
+edition contains no lumateperone at all (section 0.6), so **ICSAD-2's 7.0 is the sole published value
+on this scale**, and ICSAD-2 itself rates it Low confidence. Ours is three times weaker, not two.
+Cross-check within our own code: the standard factor is 50/525 = 0.095 against Leucht's 0.182, a
+ratio of 1.9, while olanzapine's two factors agree within 4%. The ED95 estimate (Furukawa et al.
+eClinicalMedicine 2026;94:103847) gives ~11 on this scale, between the two.
 
 ~~Cariprazine is **not** a bug — 0.75 is exactly Maudsley's value.~~ **Wrong, see section 0.6.** The
-Maudsley 13th edition prints cariprazine 3 mg, which halves to 1.5 — the same as ICSAD-2. The two
-sources agree and 0.75 matches neither.
+Maudsley 13th edition prints cariprazine 3 mg, which halves to 1.5; ICSAD-2 gives 1.0 on the
+divide-by-6 convention. Our 0.75 matches neither and is weaker than both. 11 subjects.
 
 ### Unsourced or outlying values
 
@@ -483,6 +524,9 @@ molindone (178), sertindole (409), chlorprothixene (248), methotrimeprazine (405
 and mesoridazine IM (11), triflupromazine (410) and triflupromazine IM (13), **asenapine patch (729)**,
 **xanomeline/trospium — Cobenfy (735)**, **aripiprazole LAI Asimtufii (761)** and **sulpiride (767)**.
 
+No factor does not mean no published value. Mesoridazine and triflupromazine in particular have
+three each (section 0b); what is missing is a choice between them.
+
 **Five benzodiazepines have no key in the name-keyed table:** lemborexant (291, and it should stay
 out), nitrazepam (737), bromazepam (738), flunitrazepam (739), clotiazepam (760).
 
@@ -624,9 +668,14 @@ move together.
 
 **P1 — values to correct or document**
 
-7. lumateperone 525 → 262.5 (i.e. 10.5 per CPZ 100). Both sources agree.
-8. lurasidone 1500 → 750 or 1000 (30 or 40), depending on which source is chosen.
-9. Decide cariprazine (Maudsley 0.75 vs ICSAD-2 1.5) — a source choice, not a bug.
+7. lumateperone 525 → **175** (7.0 per CPZ 100, ICSAD-2, its only published value, rated Low
+   confidence by its own authors). ~~262.5 (10.5), both sources agree~~ — wrong: the Maudsley 13th
+   edition has no lumateperone, so there is no second source. 2 subjects.
+8. lurasidone 1500 → 500, 750 or 1000 (20 ICSAD-2 and DDD, 30, or 40 Maudsley), depending on which
+   source is chosen. **28 subjects — the most-used drug on this list.**
+9. Decide cariprazine: ours is 0.75 and matches neither source — Maudsley 13th ed halved gives 1.5,
+   ICSAD-2 on the divide-by-6 convention gives 1.0 (section 0.6). A source choice, not a bug.
+   11 subjects. (Item 16d below was the same decision, now merged here.)
 10. fluphenazine oral 1 → 1.0101; prochlorperazine IM 0.23 → 0.227273; aripiprazole IM 0.53 → 0.533333.
 11. Give amisulpride 75 a source or replace it (116.3 / 133 / 200 are the published options).
 12. Document clozapine 100 as the DDD value, and quetiapine 75 / ziprasidone 60 as Woods values.
@@ -641,9 +690,10 @@ move together.
      chlorpromazine ratio, is applied now; it is reversible but should be a reviewer's choice.
 16c. Give perphenazine 8 and thiothixene 4 a source or replace them — they match nothing published
      (section 0.1). Published options: perphenazine 8.9 (Davis 1974), 10 (Maudsley, DDD), 5 (Gardner);
-     thiothixene 5.2 (Davis 1974), 5.0 (Gardner), 10 (DDD).
-16d. Decide cariprazine on the 13th-edition figures: Maudsley and ICSAD-2 now agree near 1.0–1.5 and
-     our 0.75 matches neither (section 0.6).
+     thiothixene 5.2 (Davis 1974), 5.0 (Gardner), 10 (DDD). Low urgency in this cohort: thiothixene
+     has 1 subject, and perphenazine appears only inside the amitriptyline-perphenazine combination
+     (4 subjects), whose recorded dose is ambiguous anyway.
+16d. **Merged into item 9** — cariprazine is one decision, not two.
 16e. Decide whether the pipeline should divide an injection by its interval, as Leucht does, rather
      than by 30.4375 (section 0.2) — and consider ICSAD-2 Table 3 as the LAI scheme (section 0.8).
 
