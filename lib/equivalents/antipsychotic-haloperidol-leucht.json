@@ -8,21 +8,33 @@
   "valueMeaning": "mg haloperidol equivalent to 1 mg of the drug",
   "keyedBy": "med_id",
   "medClass": "ANTIPSYCHOTIC",
-  "provenance": "Every value reproduces to five decimals from Leucht's own conversion spreadsheet (last saved 2021-01-03) as olanzapine-units-per-mg x 0.417271. That spreadsheet blends five published methods, so 'the Leucht table' is not a paper and the per-drug source varies. Two values come from unpublished Siafis dose-response meta-analyses.",
+  "provenance": "Every value reproduces to five decimals from Leucht's own conversion spreadsheet (last saved 2021-01-03) as olanzapine-units-per-mg x 0.417271. That spreadsheet blends five published methods, so 'the Leucht table' is not a paper and the per-drug source varies; two values come from unpublished Siafis dose-response meta-analyses. Checked against the printed papers on 2026-12-28: every entry reproduces its cited source except the two aripiprazole long-acting injectables, whose values are transposed, and four known roundings. Correcting an earlier claim: this table does NOT give its injectables the oral drug's factor - every one of them has a distinct, separately sourced value (olanzapine oral 0.41727 against LAI 0.31972, risperidone 1.01118 against 2.42396, fluphenazine 1.0 against 4.63634). The real open question is how the pipeline turns an injection into a daily dose: Leucht divides the ED95 by the injection interval in days, with paliperidone palmitate the sole exception, while the pipeline divides by 30.4375.",
   "entries": [
     {
       "key": 238,
       "drug": "amisulpride/Solian",
       "value": 0.01089,
       "source": "cmd_leucht2015",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "cmd_leucht2015",
+        "locus": "Table 1, weighted means column",
+        "date": "2026-12-28",
+        "printed": "38.33 mg/day per 1 mg/day olanzapine"
+      }
     },
     {
       "key": 305,
       "drug": "aripiprazole/Abilify",
       "value": 0.55043,
       "source": "ed95_leucht2020",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "1.82 mg/day per 1 mg/day haloperidol"
+      }
     },
     {
       "key": 725,
@@ -30,7 +42,7 @@
       "value": 0.53,
       "source": "ddd_leucht2016",
       "status": "defect",
-      "note": "Rounded: the DDD-derived value is 0.533333 (15/8). Error is 0.6%. Held."
+      "note": "Rounded: the DDD-derived value is 0.533333, the ratio of the two parenteral DDDs (haloperidol 8 / aripiprazole 15). Error is 0.6%. Note the WHO assigns aripiprazole's depot the same DDD as its oral form, so this is a consumption figure rather than a measured injectable equivalence. Held."
     },
     {
       "key": 547,
@@ -38,7 +50,7 @@
       "value": 0.38311,
       "source": "rothe2018",
       "status": "defect",
-      "note": "SWAPPED with aripiprazole lauroxil (723). Leucht 2020 gives lauroxil ED95 463 mg/4 weeks: 463/28 = 16.54 mg/day, and 6.3/16.54 = 0.381 - i.e. 0.38311 belongs to 723. This entry's 0.43923 back-solves to ~402 mg/4 weeks, which is Maintena's 400 mg (Rothe 2018). Three subjects are on Maintena. Held."
+      "note": "SWAPPED with aripiprazole lauroxil (723), now confirmed from both printed sources rather than inferred. Rothe 2018 Table 2 gives Abilify Maintena an olanzapine-1 mg equivalent of 0.95, and (1/0.95) x 0.417271 = 0.43923 - the value currently sitting on 723. Leucht 2020 contains no aripiprazole monohydrate at all, so this row could not have come from there. The source field on these two rows is already right; only the values are transposed. Three subjects are on Maintena. Held."
     },
     {
       "key": 723,
@@ -46,14 +58,20 @@
       "value": 0.43923,
       "source": "ed95_leucht2020",
       "status": "defect",
-      "note": "SWAPPED with Abilify Maintena (547): this entry should hold 0.38311 (Leucht 2020 ED95, 463 mg/4 weeks) and 547 should hold 0.43923. Held."
+      "note": "SWAPPED with Abilify Maintena (547), now confirmed arithmetically. Leucht 2020 Table 1 gives aripiprazole lauroxil ED95 462.63 mg per 4 weeks; 462.63/28 = 16.5225 mg/day, and 6.33/16.5225 = 0.38311 - the value currently sitting on 547. The printed haloperidol-equivalent column agrees at 2.61 mg/day per 1 mg haloperidol. Note the abstract of that paper prints 264 where Table 1 prints 2.64, a 100x typo; the table is correct. Held."
     },
     {
       "key": 530,
       "drug": "asenapine/Saphris",
       "value": 0.42285,
       "source": "ed95_leucht2020",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "2.36 mg/day per 1 mg/day haloperidol"
+      }
     },
     {
       "key": 732,
@@ -61,28 +79,46 @@
       "value": 0.67191,
       "source": "siafis_unpublished",
       "status": "defect",
-      "note": "WRONG med_id - Secuado is 729, 732 is Puberty blockers."
+      "note": "WRONG med_id - Secuado is 729, 732 is Puberty blockers. The value itself comes from an unpublished Siafis dose-response meta-analysis in the calculator's cell notes, so it is also unsourced. Held."
     },
     {
       "key": 574,
       "drug": "brexpiprazole/Rexulti",
       "value": 1.88204,
       "source": "ed95_leucht2020",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "0.53 mg/day per 1 mg/day haloperidol"
+      }
     },
     {
       "key": 721,
       "drug": "cariprazine/Vraylar",
       "value": 0.82962,
       "source": "ed95_leucht2020",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "1.21 mg/day per 1 mg/day haloperidol"
+      }
     },
     {
       "key": 256,
       "drug": "chlorpromazine/Thorazine",
       "value": 0.01073,
       "source": "cmd_leucht2015",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "cmd_leucht2015",
+        "locus": "Table 1, weighted means column",
+        "date": "2026-12-28",
+        "printed": "38.88 mg/day per 1 mg/day olanzapine"
+      }
     },
     {
       "key": 257,
@@ -90,22 +126,40 @@
       "value": 0.05,
       "source": "gardner2010",
       "status": "verified",
-      "note": "Acute intramuscular dosing, from Gardner 2010's short-acting-injectable column, which is anchored to 1 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by every other row."
+      "note": "Acute intramuscular dosing from Gardner 2010 Table 2, which is anchored to 5 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by the rest of this table, and not interchangeable with it. Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. ICSAD-1 reached consensus on only 46% of injectables and ICSAD-2 on none of them, its authors calling those estimates 'imprecise and unreliable'.",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 2, short-acting injectables, p. 688",
+        "date": "2026-12-28",
+        "printed": "chlorpromazine HCl 100 mg per haloperidol lactate 5 mg IM"
+      }
     },
     {
       "key": 69,
       "drug": "clozapine/Clozaril",
       "value": 0.01043,
       "source": "med_leucht2014",
-      "status": "verified",
-      "note": "Minimum effective dose (300 mg = 40 olanzapine units)."
+      "status": "outlier",
+      "note": "Minimum effective dose, 300 mg/day = 40 olanzapine units. The paper prints that dose as '300?' and calls the result 'very questionable because it is based on a single small study comparing clozapine 300 mg/d with 100 mg/d, but not with placebo'. Leucht 2015's own clozapine estimate rests on n=88 and the authors say it 'is not robust'.",
+      "verified": {
+        "source": "med_leucht2014",
+        "locus": "Table 2, olanzapine 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "40 mg/day per 1 mg/day olanzapine"
+      }
     },
     {
       "key": 403,
       "drug": "droperidol/Inapsine",
       "value": 0.83454,
       "source": "gardner2010",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 1, oral agents, p. 687",
+        "date": "2026-12-28",
+        "printed": "2.00 olanzapine-units per mg (droperidol 10 mg/day against olanzapine 20)"
+      }
     },
     {
       "key": 727,
@@ -113,23 +167,35 @@
       "value": 3.2,
       "source": "ddd_leucht2016",
       "status": "verified",
-      "note": "Acute intramuscular dosing, from Gardner 2010's short-acting-injectable column, which is anchored to 1 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by every other row."
+      "note": "Derived as the ratio of the two parenteral DDDs, haloperidol 8 / droperidol 2.5 = 3.2. Droperidol has no oral DDD at all. An earlier note credited this to Gardner's short-acting-injectable column; droperidol does not appear in that table.",
+      "verified": {
+        "source": "ddd_leucht2016",
+        "locus": "Table 1, parenteral DDD column",
+        "date": "2026-12-28",
+        "printed": "droperidol 2.5 mg/day against haloperidol 8 mg/day"
+      }
     },
     {
       "key": 220,
       "drug": "fluphenazine/Prolixin/Permitil",
       "value": 1.0,
-      "source": "davis_chen2004",
-      "status": "defect",
-      "note": "Should be 1.0101 per Leucht's calculator (Davis & Chen 2004 ED95 6.25 mg/day). Setting it to exactly 1 treats fluphenazine as a second anchor alongside haloperidol. Error is 1%. Held."
+      "source": "unknown",
+      "status": "unsourced",
+      "note": "Previously recorded as Davis & Chen 2004's fluphenazine ED95 of 6.25 mg/day, said to be the figure in Leucht's calculator. That figure is not in Davis & Chen: the string '6.25' does not occur anywhere in the paper, whose fluphenazine value is a near-maximal effective dose of '<6.9 mg/d' with no ED50 estimated. Setting the factor to exactly 1 also treats fluphenazine as a second anchor alongside haloperidol. Held."
     },
     {
       "key": 222,
       "drug": "fluphenazine LAI/Prolixin Decanoate",
       "value": 4.63634,
       "source": "gardner2010",
-      "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+      "status": "verified",
+      "note": "A long-acting injectable with its own factor, not the oral drug's: taken from Gardner 2010 Table 3, where the equivalent dose is per injection at a stated median interval, so a daily dose means dividing by that interval. The open question is the pipeline's, not the table's: it divides a monthly dose by 30.4375 rather than by the injection interval. Fluphenazine decanoate is 25 mg per injection at a 14-day median interval, i.e. about 1.8 mg/day, which reproduces this value. The oral factor is 1.0, so this row is NOT the oral factor reused.",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 3, long-acting injectables, p. 689",
+        "date": "2026-12-28",
+        "printed": "25 mg per injection, 14-day median interval, against oral olanzapine 20 mg/day"
+      }
     },
     {
       "key": 122,
@@ -137,7 +203,13 @@
       "value": 1.0,
       "source": "ed95_leucht2020",
       "status": "verified",
-      "note": "Anchor. Leucht 2020 ED95 6.3 mg/day, rated very low certainty by Furukawa 2026, which moves it to 12.4 mg/day."
+      "note": "Anchor. Leucht 2020 ED95 6.33 mg/day - which rests on a SINGLE 199-patient dose-finding trial with a bell-shaped curve, the paper carrying no certainty grading at all. Furukawa 2026 rates it very low certainty and moves it to 12.4 mg/day, which would roughly double every absolute total in this column.",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "1.00 mg/day per 1 mg/day haloperidol (anchor; ED95 6.33 mg/day)"
+      }
     },
     {
       "key": 123,
@@ -145,44 +217,74 @@
       "value": 1.0,
       "source": "gardner2010",
       "status": "verified",
-      "note": "Acute intramuscular dosing, from Gardner 2010's short-acting-injectable column, which is anchored to 1 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by every other row."
+      "note": "Acute intramuscular dosing from Gardner 2010 Table 2, which is anchored to 5 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by the rest of this table, and not interchangeable with it. Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. ICSAD-1 reached consensus on only 46% of injectables and ICSAD-2 on none of them, its authors calling those estimates 'imprecise and unreliable'.",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 2, short-acting injectables, p. 688",
+        "date": "2026-12-28",
+        "printed": "haloperidol lactate 5 mg IM (reference)"
+      }
     },
     {
       "key": 124,
       "drug": "haloperidol LAI/Haldol Decanoate",
       "value": 1.54545,
       "source": "gardner2010",
-      "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+      "status": "verified",
+      "note": "A long-acting injectable with its own factor, not the oral drug's: taken from Gardner 2010 Table 3, where the equivalent dose is per injection at a stated median interval, so a daily dose means dividing by that interval. The open question is the pipeline's, not the table's: it divides a monthly dose by 30.4375 rather than by the injection interval. Haloperidol decanoate is 150 mg per injection at a 28-day median interval, i.e. about 5.4 mg/day, which reproduces this value. The oral factor is 1.0, so this row is NOT the oral factor reused.",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 3, long-acting injectables, p. 689",
+        "date": "2026-12-28",
+        "printed": "150 mg per injection, 28-day median interval, against oral olanzapine 20 mg/day"
+      }
     },
     {
       "key": 532,
       "drug": "iloperidone/Fanapt",
       "value": 0.31446,
       "source": "ed95_leucht2020",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "3.18 mg/day per 1 mg/day haloperidol"
+      }
     },
     {
       "key": 728,
       "drug": "lumateperone/Caplyta",
       "value": 0.18238,
       "source": "siafis_unpublished",
-      "status": "verified",
-      "note": "From an unpublished Siafis dose-response meta-analysis carried in the calculator's cell notes. Enter the tosylate salt dose: 60 mg tosylate = 42 mg free base."
+      "status": "unsourced",
+      "note": "From an unpublished Siafis dose-response meta-analysis carried in the calculator's cell notes - not peer reviewed and not independently checkable. Enter the tosylate salt dose: 60 mg tosylate = 42 mg free base. For comparison, ICSAD-2 gives lumateperone 42 mg/day against olanzapine 20 mg/day and rates its own confidence Low."
     },
     {
       "key": 540,
       "drug": "lurasidone/Latuda",
       "value": 0.04305,
       "source": "ed95_leucht2020",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "23.23 mg/day per 1 mg/day haloperidol"
+      }
     },
     {
       "key": 201,
       "drug": "olanzapine/Zyprexa/Symbyax/Lybalvi",
       "value": 0.41727,
       "source": "ed95_leucht2020",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "2.40 mg/day per 1 mg/day haloperidol"
+      }
     },
     {
       "key": 726,
@@ -190,22 +292,40 @@
       "value": 0.5,
       "source": "gardner2010",
       "status": "verified",
-      "note": "Acute intramuscular dosing, from Gardner 2010's short-acting-injectable column, which is anchored to 1 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by every other row."
+      "note": "Acute intramuscular dosing from Gardner 2010 Table 2, which is anchored to 5 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by the rest of this table, and not interchangeable with it. Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. ICSAD-1 reached consensus on only 46% of injectables and ICSAD-2 on none of them, its authors calling those estimates 'imprecise and unreliable'.",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 2, short-acting injectables, p. 688",
+        "date": "2026-12-28",
+        "printed": "olanzapine tartrate 10 mg per haloperidol lactate 5 mg IM"
+      }
     },
     {
       "key": 720,
       "drug": "olanzapine LAI/Relprevv",
       "value": 0.31972,
       "source": "ed95_leucht2020",
-      "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+      "status": "verified",
+      "note": "A long-acting injectable with its own factor, not the oral drug's (olanzapine oral is 0.41727). Leucht's ED95 for olanzapine LAI is 277.18 mg per 2 weeks; 277.18/14 = 19.80 mg/day, and 6.33/19.80 reproduces this value. The pipeline's divide-by-30.4375 does not match that rule - that is the open question here, not the factor.",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "3.13 mg/day per 1 mg/day haloperidol (ED95 277.18 mg/2 weeks)"
+      }
     },
     {
       "key": 531,
       "drug": "paliperidone/Invega",
       "value": 0.47416,
       "source": "ed95_leucht2020",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "2.11 mg/day per 1 mg/day haloperidol"
+      }
     },
     {
       "key": 546,
@@ -213,29 +333,47 @@
       "value": 0.65954,
       "source": "ed95_leucht2020",
       "status": "verified",
-      "note": "Leucht's calculator requires PP1M to be divided by 12.5, NOT by the injection interval (Gopal et al. 2010). Dividing by 30.4375 as the pipeline does would understate PP1M by 2.4x. No subject is on PP1M today, so this is latent."
+      "note": "A long-acting injectable with its own factor, not the oral drug's. Paliperidone palmitate is the one drug Leucht does NOT convert by injection interval: his calculator divides by 12.5, following Gopal et al. (Curr Med Res Opin 2010;26:377-387, PMID 20001492). Dividing by 30.4375 as the pipeline does would understate PP1M by 2.4x. No subject is on PP1M today, so this is latent.",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "1.52 mg/day per 1 mg/day haloperidol"
+      }
     },
     {
       "key": 722,
       "drug": "paliperidone palmitate LAI/Invega Trinza",
       "value": 0.56532,
       "source": "leucht_calculator",
-      "status": "unsourced",
-      "note": "Paliperidone palmitate 3-monthly appears in no published source. This value is PP1M x 6/7, an in-house derivation: PP3M is dosed at 3.5x the PP1M dose per 3 months, so its mg/day runs 7/6 high relative to PP1M. Sound rationale, but not citable."
+      "status": "disputed",
+      "note": "Paliperidone palmitate 3-monthly. This value is an in-house derivation, PP1M x 6/7: PP3M is dosed at 3.5x the PP1M dose per 3 months, so its mg/day runs 7/6 high relative to PP1M. A published figure does now exist - ICSAD-2 Table 3 gives PP3M 525 mg paliperidone (819 mg ester) per 90 days against oral olanzapine 20 mg/day, and Rothe Table 3 a relapse-prevention minimum effective dose of 175 mg per 12 weeks - so this is a source choice rather than a gap. Held."
     },
     {
       "key": 408,
       "drug": "pimozide/Orap",
       "value": 1.04318,
       "source": "gardner2010",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 1, oral agents, p. 687",
+        "date": "2026-12-28",
+        "printed": "2.50 olanzapine-units per mg (pimozide 8 mg/day against olanzapine 20)"
+      }
     },
     {
       "key": 270,
       "drug": "perphenazine/Trilafon",
       "value": 0.28005,
       "source": "gardner2010",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 1, oral agents, p. 687",
+        "date": "2026-12-28",
+        "printed": "0.67 olanzapine-units per mg (perphenazine 30 mg/day against olanzapine 20)"
+      }
     },
     {
       "key": 271,
@@ -243,14 +381,26 @@
       "value": 0.5,
       "source": "gardner2010",
       "status": "verified",
-      "note": "Acute intramuscular dosing, from Gardner 2010's short-acting-injectable column, which is anchored to 1 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by every other row."
+      "note": "Acute intramuscular dosing from Gardner 2010 Table 2, which is anchored to 5 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by the rest of this table, and not interchangeable with it. Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. ICSAD-1 reached consensus on only 46% of injectables and ICSAD-2 on none of them, its authors calling those estimates 'imprecise and unreliable'.",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 2, short-acting injectables, p. 688",
+        "date": "2026-12-28",
+        "printed": "perphenazine 10 mg per haloperidol lactate 5 mg IM"
+      }
     },
     {
       "key": 235,
       "drug": "quetiapine/Seroquel",
       "value": 0.01313,
       "source": "ed95_leucht2020",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "76.16 mg/day per 1 mg/day haloperidol"
+      }
     },
     {
       "key": 300,
@@ -258,37 +408,67 @@
       "value": 1.01118,
       "source": "ed95_leucht2020",
       "status": "outlier",
-      "note": "Faithfully transcribed, but the most method-sensitive value in the table. Leucht 2020's haloperidol ED95 (6.3 mg/day) rested on one study (n=199). Other methods give 1.6-2.0 haloperidol-equivalents per mg (MED 1.963, CMD 1.947, Gardner 1.667, DDD 1.600) and Furukawa 2026 gives 3.10 - a 3x spread."
+      "note": "Faithfully transcribed, but the most method-sensitive value in the table. Leucht 2020's haloperidol ED95 (6.33 mg/day) rested on one study (n=199). Other methods give 1.6-2.0 haloperidol-equivalents per mg (MED 1.963, CMD 1.947, Gardner 1.667, DDD 1.600) and Furukawa 2026 gives 3.10 - a 3x spread.",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "0.99 mg/day per 1 mg/day haloperidol"
+      }
     },
     {
       "key": 425,
       "drug": "risperidone LAI/Risperdal Consta",
       "value": 2.42396,
       "source": "ed95_leucht2020",
-      "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+      "status": "verified",
+      "note": "A long-acting injectable with its own factor, not the oral drug's (risperidone oral is 1.01118). ED95 36.56 mg per 2 weeks; 36.56/14 = 2.6114 mg/day, and 6.33/2.6114 reproduces this value exactly.",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "0.41 mg/day per 1 mg/day haloperidol (ED95 36.56 mg/2 weeks)"
+      }
     },
     {
       "key": 452,
       "drug": "risperidone SC LAI/Perseris",
       "value": 1.987,
       "source": "rothe2018",
-      "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+      "status": "verified",
+      "note": "A long-acting injectable with its own factor, not the oral drug's. Rothe gives RBP-7000 an olanzapine-1 mg equivalent of 0.21, and (1/0.21) x 0.417271 reproduces this value exactly. Rothe's own caveat: the subcutaneous formulation 'may result in different equivalent doses ... due to different metabolism in comparison to other depot drugs'.",
+      "verified": {
+        "source": "rothe2018",
+        "locus": "Table 2, minimum effective doses and dose equivalents",
+        "date": "2026-12-28",
+        "printed": "0.21 mg per 1 mg/day olanzapine (90 mg/4 weeks)"
+      }
     },
     {
       "key": 184,
       "drug": "thiothixene/Navane",
       "value": 0.27957,
       "source": "gardner2010",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 1, oral agents, p. 687",
+        "date": "2026-12-28",
+        "printed": "0.670 olanzapine-units per mg (thiothixene 30 mg/day against olanzapine 20)"
+      }
     },
     {
       "key": 158,
       "drug": "thioridazine/Mellaril",
       "value": 0.01669,
       "source": "gardner2010",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 1, oral agents, p. 687",
+        "date": "2026-12-28",
+        "printed": "0.040 olanzapine-units per mg (thioridazine 500 mg/day against olanzapine 20)"
+      }
     },
     {
       "key": 244,
@@ -296,7 +476,13 @@
       "value": 0.41727,
       "source": "gardner2010",
       "status": "verified",
-      "note": "Coincides exactly with olanzapine's factor. This is a real coincidence, not a copy-paste: Gardner 2010 sets trifluoperazine 1 mg = olanzapine 1 mg, and both convert to haloperidol units by the same 0.417271. It is nonetheless an outlier across methods - Davis 1974 implies ~1.17 and the DDD method 0.40."
+      "note": "Coincides exactly with olanzapine's factor. This is a real coincidence, not a copy-paste: Gardner 2010 sets trifluoperazine 1 mg = olanzapine 1 mg, and both convert to haloperidol units by the same 0.417271. It is nonetheless an outlier across methods - Davis 1974 implies ~1.17 and the DDD method 0.40.",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 1, oral agents, p. 687",
+        "date": "2026-12-28",
+        "printed": "1.00 olanzapine-units per mg (trifluoperazine 20 mg/day against olanzapine 20)"
+      }
     },
     {
       "key": 245,
@@ -304,14 +490,26 @@
       "value": 1.0,
       "source": "gardner2010",
       "status": "verified",
-      "note": "Acute intramuscular dosing, from Gardner 2010's short-acting-injectable column, which is anchored to 1 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by every other row."
+      "note": "Acute intramuscular dosing from Gardner 2010 Table 2, which is anchored to 5 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by the rest of this table, and not interchangeable with it. Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. ICSAD-1 reached consensus on only 46% of injectables and ICSAD-2 on none of them, its authors calling those estimates 'imprecise and unreliable'.",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 2, short-acting injectables, p. 688",
+        "date": "2026-12-28",
+        "printed": "trifluoperazine HCl 5 mg per haloperidol lactate 5 mg IM"
+      }
     },
     {
       "key": 304,
       "drug": "ziprasidone/Geodon",
       "value": 0.03396,
       "source": "ed95_leucht2020",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "29.45 mg/day per 1 mg/day haloperidol"
+      }
     },
     {
       "key": 724,
@@ -319,21 +517,39 @@
       "value": 0.25,
       "source": "gardner2010",
       "status": "verified",
-      "note": "Acute intramuscular dosing, from Gardner 2010's short-acting-injectable column, which is anchored to 1 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by every other row."
+      "note": "Acute intramuscular dosing from Gardner 2010 Table 2, which is anchored to 5 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by the rest of this table, and not interchangeable with it. Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. ICSAD-1 reached consensus on only 46% of injectables and ICSAD-2 on none of them, its authors calling those estimates 'imprecise and unreliable'.",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 2, short-acting injectables, p. 688",
+        "date": "2026-12-28",
+        "printed": "ziprasidone mesylate 20 mg per haloperidol lactate 5 mg IM"
+      }
     },
     {
       "key": 538,
       "drug": "ziprasidone/Geodon or placebo (Blinded)",
       "value": 0.03396,
       "source": "ed95_leucht2020",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "ed95_leucht2020",
+        "locus": "Table 1, haloperidol 1 mg equivalent column",
+        "date": "2026-12-28",
+        "printed": "29.45 mg/day per 1 mg/day haloperidol"
+      }
     },
     {
       "key": 75,
       "drug": "prochlorperazine/Compazine",
       "value": 0.09597,
       "source": "gardner2010",
-      "status": "verified"
+      "status": "verified",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 1, oral agents, p. 687",
+        "date": "2026-12-28",
+        "printed": "0.230 olanzapine-units per mg (prochlorperazine 88 mg/day against olanzapine 20)"
+      }
     },
     {
       "key": 76,
@@ -341,14 +557,21 @@
       "value": 0.23,
       "source": "gardner2010",
       "status": "defect",
-      "note": "Should be 0.227273 (Gardner 2010's IM value). 0.23 is prochlorperazine's ORAL olanzapine-unit figure, reused by mistake. Error is 1.2%. Held."
+      "note": "Should be 0.227273: Gardner 2010 Table 2 puts prochlorperazine mesylate at 22 mg per 5 mg IM haloperidol. 0.23 is prochlorperazine's ORAL olanzapine-unit figure from Table 1, reused by mistake. Error is 1.2%. Held. Acute intramuscular dosing from Gardner 2010 Table 2, which is anchored to 5 mg of INJECTABLE haloperidol - a different reference from the oral anchor used by the rest of this table, and not interchangeable with it. Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. ICSAD-1 reached consensus on only 46% of injectables and ICSAD-2 on none of them, its authors calling those estimates 'imprecise and unreliable'."
     },
     {
       "key": 242,
       "drug": "promazine/Sparine",
       "value": 0.02667,
       "source": "ddd_leucht2016",
-      "status": "verified"
+      "status": "outlier",
+      "note": "Derived as the ratio of the two oral DDDs, haloperidol 8 / promazine 300. Note what the source says about this very drug: Leucht 2016 uses PROMAZINE as its worked example of the DDD method failing - its DDD matches chlorpromazine's although 'at that dose promazine was half as efficacious as chlorpromazine, and it caused substantially more seizures'.",
+      "verified": {
+        "source": "ddd_leucht2016",
+        "locus": "Table 1, oral DDD column",
+        "date": "2026-12-28",
+        "printed": "promazine 300 mg/day against haloperidol 8 mg/day"
+      }
     }
   ],
   "pending": [],

@@ -8,27 +8,45 @@
   "valueMeaning": "mg of the drug equivalent to 50 mg/day haloperidol (= 25 x the mg per 100 mg chlorpromazine)",
   "keyedBy": "med_id",
   "medClass": "ANTIPSYCHOTIC",
-  "provenance": "Not a single published table. Woods 2003 supplies the second-generation drugs, a Davis-derived US textbook list the first-generation ones, and Maudsley Table 1.5 / ICSAD-2 the newer agents - the last on an olanzapine anchor rather than a chlorpromazine one, which is where the rescaling errors arose.",
+  "provenance": "Not a single published table, and now checked drug by drug against the printed sources (2026-12-28). Woods 2003 supplies the second-generation core and verifies exactly. A block of first-generation values was attributed to Davis 1974; that attribution does not hold - Davis prints different numbers for all of them - and on checking, four of the six turn out to match Maudsley Table 1.4 or Gardner 2010 instead, while perphenazine and thiothixene match nothing. The newer agents came from Maudsley Table 1.5 and ICSAD-2, both anchored to olanzapine rather than chlorpromazine, which is where the rescaling errors arose. Published values from olanzapine-anchored sources are converted here with each source's own chlorpromazine ratio: Maudsley Table 1.5 is halved (its risperidone 3 mg against the book's own '100 mg chlorpromazine is equivalent to 1.5 mg risperidone'), and Gardner 2010 and ICSAD-2 are divided by 6 (their olanzapine 20 mg against their chlorpromazine 600 mg). An earlier pass divided ICSAD-2 by 4 for six of the newer drugs and by 6 for the rest; those alternatives have been recomputed on one convention. Note the consequence: on their own ratio the consensus surveys put olanzapine at 3.33 per 100 mg chlorpromazine, where this table's anchor says 5.",
   "entries": [
     {
       "key": 238,
       "drug": "amisulpride/Solian",
       "value": 1875.0,
-      "source": "woods2003",
+      "source": "unknown",
       "status": "unsourced",
-      "note": "Found in no published source. Identical to this table's quetiapine value, which suggests a copy. Published options are 116.3 (Gardner 2010), 133 (DDD) or 200 (Maudsley).",
+      "note": "Found in no published source. Identical to this table's quetiapine value, which suggests a copy. Woods 2003 has no amisulpride row at all, so the attribution this entry used to carry was wrong. Published options are 116.67 (Gardner 2010), 133.33 (DDD method) or 200 (Maudsley Table 1.5 halved).",
       "alternatives": [
         {
           "source": "gardner2010",
-          "value": 2907.5
-        },
-        {
-          "source": "ddd_leucht2016",
-          "value": 3325.0
+          "value": 2916.6667,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "700 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
           "source": "maudsley_t15",
-          "value": 5000.0
+          "value": 5000.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+            "date": "2026-12-28",
+            "printed": "400 mg in Table 1.5, halved"
+          }
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 3333.3333,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 400 mg against chlorpromazine DDD 300 mg"
+          }
         }
       ]
     },
@@ -38,14 +56,73 @@
       "value": 187.5,
       "source": "woods2003",
       "status": "verified",
+      "note": "Woods 2003 exactly, and Maudsley Table 1.5 halved agrees. Gardner 2010, ICSAD-2 and the DDD method all give 5.",
+      "verified": {
+        "source": "woods2003",
+        "locus": "Table 1, p. 665",
+        "date": "2026-12-28",
+        "printed": "7.5 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
+          "source": "woods2003",
+          "value": 187.5,
+          "verified": {
+            "source": "woods2003",
+            "locus": "Table 1, p. 665",
+            "date": "2026-12-28",
+            "printed": "7.5 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
           "source": "gardner2010",
-          "value": 125.0
+          "value": 125.0,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "30 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
           "source": "icsad2",
-          "value": 187.5
+          "value": 125.0,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "30 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 187.5,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+            "date": "2026-12-28",
+            "printed": "15 mg in Table 1.5, halved"
+          }
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 125.0,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 15 mg against chlorpromazine DDD 300 mg"
+          }
+        },
+        {
+          "source": "med_leucht2014",
+          "value": 100.0,
+          "verified": {
+            "source": "med_leucht2014",
+            "locus": "Table 2, chlorpromazine 100 mg equivalent column",
+            "date": "2026-12-28",
+            "printed": "4 mg per 100 mg/day chlorpromazine"
+          }
         }
       ]
     },
@@ -55,7 +132,7 @@
       "value": 187.5,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Acute injection carrying the oral factor."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
     },
     {
       "key": 547,
@@ -63,7 +140,7 @@
       "value": 187.5,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision."
     },
     {
       "key": 723,
@@ -71,7 +148,7 @@
       "value": 187.5,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision."
     },
     {
       "key": 530,
@@ -79,11 +156,53 @@
       "value": 125.0,
       "source": "maudsley_t15",
       "status": "verified",
-      "note": "Maudsley T1.5 (10 mg per olanzapine 10) halved correctly; ICSAD-2 agrees.",
+      "note": "Maudsley Table 1.5 (asenapine 10 against olanzapine 10) halved. ICSAD-2 gives 3.33 on this scale, not 5: the earlier note claiming ICSAD-2 agreed rested on dividing ICSAD-2 by 4 rather than by its own published chlorpromazine ratio of 6.",
+      "verified": {
+        "source": "maudsley_t15",
+        "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+        "date": "2026-12-28",
+        "printed": "5 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
           "source": "icsad2",
-          "value": 125.0
+          "value": 83.3333,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "20 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 125.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+            "date": "2026-12-28",
+            "printed": "10 mg in Table 1.5, halved"
+          }
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 166.6667,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 20 mg against chlorpromazine DDD 300 mg"
+          }
+        },
+        {
+          "source": "med_leucht2014",
+          "value": 100.0,
+          "verified": {
+            "source": "med_leucht2014",
+            "locus": "Table 2, chlorpromazine 100 mg equivalent column",
+            "date": "2026-12-28",
+            "printed": "4 mg per 100 mg/day chlorpromazine"
+          }
         }
       ]
     },
@@ -101,11 +220,33 @@
       "value": 25.0,
       "source": "maudsley_t15",
       "status": "verified",
-      "note": "Maudsley T1.5 halved correctly; ICSAD-2 agrees.",
+      "note": "Maudsley Table 1.5 halved. ICSAD-2 gives 0.67 on this scale.",
+      "verified": {
+        "source": "maudsley_t15",
+        "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+        "date": "2026-12-28",
+        "printed": "1 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
           "source": "icsad2",
-          "value": 25.0
+          "value": 16.6667,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "4 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 25.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+            "date": "2026-12-28",
+            "printed": "2 mg in Table 1.5, halved"
+          }
         }
       ]
     },
@@ -113,17 +254,29 @@
       "key": 721,
       "drug": "cariprazine/Vraylar",
       "value": 18.75,
-      "source": "maudsley_t15",
-      "status": "disputed",
-      "note": "Matches Maudsley T1.5 (1.5 per olanzapine 10) halved. ICSAD-2 gives 6 per olanzapine 20, i.e. 1.5 on this scale - 2x this value. A source choice, not an error.",
+      "source": "unknown",
+      "status": "unsourced",
+      "note": "Matches neither source. Maudsley Table 1.5 of the 13th edition prints cariprazine 3 mg, which halves to 1.5; ICSAD-2 gives 1.0. The earlier note said this value matched Maudsley exactly - that rested on a Maudsley figure of 1.5 mg, which is not what the 13th edition prints. On this edition the two sources very nearly agree and 0.75 matches neither.",
       "alternatives": [
         {
-          "source": "maudsley_t15",
-          "value": 18.75
+          "source": "icsad2",
+          "value": 25.0,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "6 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
-          "source": "icsad2",
-          "value": 37.5
+          "source": "maudsley_t15",
+          "value": 37.5,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+            "date": "2026-12-28",
+            "printed": "3 mg in Table 1.5, halved"
+          }
         }
       ]
     },
@@ -132,7 +285,66 @@
       "drug": "chlorpromazine/Thorazine",
       "value": 2500.0,
       "source": "woods2003",
-      "status": "verified"
+      "status": "verified",
+      "note": "Reference. Davis 1974, Gardner 2010, Maudsley Table 1.4 and the DDD method all put chlorpromazine at 100 by construction.",
+      "verified": {
+        "source": "woods2003",
+        "locus": "Table 1, p. 665",
+        "date": "2026-12-28",
+        "printed": "100 mg per 100 mg/day chlorpromazine"
+      },
+      "alternatives": [
+        {
+          "source": "woods2003",
+          "value": 2500.0,
+          "verified": {
+            "source": "woods2003",
+            "locus": "Table 1, p. 665",
+            "date": "2026-12-28",
+            "printed": "100 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
+          "source": "davis1974",
+          "value": 2500.0,
+          "verified": {
+            "source": "davis1974",
+            "locus": "Davis 1974 column, as reproduced in Leucht 2015 Table 2",
+            "date": "2026-12-28",
+            "printed": "100 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
+          "source": "gardner2010",
+          "value": 2500.0,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "600 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 2500.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.4, p. 14",
+            "date": "2026-12-28",
+            "printed": "100 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 2500.0,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 300 mg against chlorpromazine DDD 300 mg"
+          }
+        }
+      ]
     },
     {
       "key": 257,
@@ -140,7 +352,7 @@
       "value": 2500.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Acute injection carrying the oral factor."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
     },
     {
       "key": 69,
@@ -148,15 +360,43 @@
       "value": 2500.0,
       "source": "ddd_leucht2016",
       "status": "outlier",
-      "note": "Equals the DDD-derived value and nothing else. Gardner 2010 gives 66.7 per CPZ 100; ED95 and minimum-effective-dose methods imply 180-200. Woods could not derive a clozapine value (no fixed-dose studies), so the widely repeated 'Woods = 50' is unverified.",
+      "note": "Equals the DDD-derived value and nothing else; the DDD method's own authors warn it is a measure of consumption rather than equivalence. Gardner 2010 gives 66.67 and Leucht 2014's minimum-effective-dose method 120. Woods 2003 states that no fixed-dose clozapine studies existed so his method could not be applied, and the clozapine 50 mg often credited to him is his citation of the APA 1997 guideline.",
+      "verified": {
+        "source": "ddd_leucht2016",
+        "locus": "Table 1, oral DDD column",
+        "date": "2026-12-28",
+        "printed": "100 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
           "source": "gardner2010",
-          "value": 1667.5
+          "value": 1666.6667,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "400 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 2500.0,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 300 mg against chlorpromazine DDD 300 mg"
+          }
         },
         {
           "source": "med_leucht2014",
-          "value": 5000.0
+          "value": 3000.0,
+          "verified": {
+            "source": "med_leucht2014",
+            "locus": "Table 2, chlorpromazine 100 mg equivalent column",
+            "date": "2026-12-28",
+            "printed": "120 mg per 100 mg/day chlorpromazine"
+          }
         }
       ]
     },
@@ -164,17 +404,19 @@
       "key": 403,
       "drug": "droperidol/Inapsine",
       "value": 100.0,
-      "source": "gardner2010",
+      "source": "unknown",
       "status": "unsourced",
-      "note": "No source gives 4 per CPZ 100 (Gardner 1.67, Leucht SAI 0.83). Droperidol has no oral maintenance role; consider excluding it from a maintenance-exposure measure.",
+      "note": "No source gives 4. Gardner 2010 gives 1.67. Droperidol has no oral DDD at all - it is parenteral-only in the WHO index - so the DDD comparison previously shown here was not on this scale. Droperidol has no oral maintenance role; consider excluding it from a maintenance-exposure measure.",
       "alternatives": [
         {
           "source": "gardner2010",
-          "value": 41.75
-        },
-        {
-          "source": "ddd_leucht2016",
-          "value": 20.75
+          "value": 41.6667,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "10 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         }
       ]
     },
@@ -182,24 +424,63 @@
       "key": 727,
       "drug": "droperidol/Inapsine ACUTE INJECTION",
       "value": 100.0,
-      "source": "gardner2010",
+      "source": "unknown",
       "status": "disputed",
-      "note": "Acute injection carrying the oral factor."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
     },
     {
       "key": 220,
       "drug": "fluphenazine/Prolixin/Permitil",
       "value": 50.0,
-      "source": "davis_textbook",
+      "source": "gardner2010",
       "status": "verified",
+      "note": "Gardner 2010 exactly (fluphenazine 12 mg against olanzapine 20), and Maudsley Table 1.4 agrees at 2. Previously attributed to Davis 1974, which in fact gives 1.2. The provenance of this project's copy is unknown, but the value itself is published by two independent sources.",
+      "verified": {
+        "source": "gardner2010",
+        "locus": "Table 1, oral agents, p. 687",
+        "date": "2026-12-28",
+        "printed": "2 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
+          "source": "davis1974",
+          "value": 30.0,
+          "verified": {
+            "source": "davis1974",
+            "locus": "Davis 1974 column, as reproduced in Leucht 2015 Table 2",
+            "date": "2026-12-28",
+            "printed": "1.2 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
           "source": "gardner2010",
-          "value": 50.0
+          "value": 50.0,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "12 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
           "source": "maudsley_t15",
-          "value": 50.0
+          "value": 50.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.4, p. 14",
+            "date": "2026-12-28",
+            "printed": "2 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 83.3333,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 10 mg against chlorpromazine DDD 300 mg"
+          }
         }
       ]
     },
@@ -207,9 +488,9 @@
       "key": 222,
       "drug": "fluphenazine LAI/Prolixin Decanoate",
       "value": 50.0,
-      "source": "davis_textbook",
+      "source": "gardner2010",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision."
     },
     {
       "key": 122,
@@ -217,11 +498,83 @@
       "value": 50.0,
       "source": "woods2003",
       "status": "verified",
-      "note": "Anchor: chlorpromazine 100 = haloperidol 2.",
+      "note": "Anchor: chlorpromazine 100 = haloperidol 2. Maudsley Table 1.4 agrees. Note the anchor is not settled across methods: Davis 1974 and Leucht 2014 give 1.6, Gardner and ICSAD-2 1.67, the DDD method 2.67. Leucht 2014 writes that the 2 mg convention Woods used was 'based on an APA guideline statement and not empirical evidence'.",
+      "verified": {
+        "source": "woods2003",
+        "locus": "Table 1, p. 665",
+        "date": "2026-12-28",
+        "printed": "2 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
+          "source": "woods2003",
+          "value": 50.0,
+          "verified": {
+            "source": "woods2003",
+            "locus": "Table 1, p. 665",
+            "date": "2026-12-28",
+            "printed": "2 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
+          "source": "davis1974",
+          "value": 40.0,
+          "verified": {
+            "source": "davis1974",
+            "locus": "Davis 1974 column, as reproduced in Leucht 2015 Table 2",
+            "date": "2026-12-28",
+            "printed": "1.6 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
           "source": "gardner2010",
-          "value": 41.75
+          "value": 41.6667,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "10 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "icsad2",
+          "value": 41.6667,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "10 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 50.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.4, p. 14",
+            "date": "2026-12-28",
+            "printed": "2 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 66.6667,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 8 mg against chlorpromazine DDD 300 mg"
+          }
+        },
+        {
+          "source": "med_leucht2014",
+          "value": 40.0,
+          "verified": {
+            "source": "med_leucht2014",
+            "locus": "Table 2, chlorpromazine 100 mg equivalent column",
+            "date": "2026-12-28",
+            "printed": "1.6 mg per 100 mg/day chlorpromazine"
+          }
         }
       ]
     },
@@ -231,7 +584,7 @@
       "value": 50.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Acute injection carrying the oral factor."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
     },
     {
       "key": 124,
@@ -239,23 +592,45 @@
       "value": 50.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision."
     },
     {
       "key": 532,
       "drug": "iloperidone/Fanapt",
       "value": 100.0,
-      "source": "maudsley_t15",
-      "status": "disputed",
-      "note": "Matches neither source: Maudsley T1.5 halved gives 6 and ICSAD-2 gives 5 on this scale. ICSAD-2 rated its iloperidone confidence Low.",
+      "source": "unknown",
+      "status": "unsourced",
+      "note": "Matches no source. Maudsley Table 1.5 halved gives 6, ICSAD-2 gives 3.33 and Leucht 2014's minimum-effective-dose method 3.2. ICSAD-2 rated its own iloperidone confidence Low.",
       "alternatives": [
         {
-          "source": "maudsley_t15",
-          "value": 150.0
+          "source": "icsad2",
+          "value": 83.3333,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "20 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
-          "source": "icsad2",
-          "value": 125.0
+          "source": "maudsley_t15",
+          "value": 150.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+            "date": "2026-12-28",
+            "printed": "12 mg in Table 1.5, halved"
+          }
+        },
+        {
+          "source": "med_leucht2014",
+          "value": 80.0,
+          "verified": {
+            "source": "med_leucht2014",
+            "locus": "Table 2, chlorpromazine 100 mg equivalent column",
+            "date": "2026-12-28",
+            "printed": "3.2 mg per 100 mg/day chlorpromazine"
+          }
         }
       ]
     },
@@ -263,17 +638,19 @@
       "key": 728,
       "drug": "lumateperone/Caplyta",
       "value": 525.0,
-      "source": "maudsley_t15",
+      "source": "unknown",
       "status": "defect",
-      "note": "2x scale slip. Maudsley T1.5 (21 mg per olanzapine 10) and ICSAD-2 (42 per olanzapine 20) both give 10.5 on this table's scale; the olanzapine-10 figure was carried across unhalved. The ED95 estimate (Furukawa 2026) corroborates ~11. Cross-check: the factor here is 50/525 = 0.095 against Leucht's 0.182, while olanzapine's two factors agree within 4%. Held.",
+      "note": "Too weak, and the source it cited does not contain the drug: lumateperone does not appear anywhere in the Maudsley 13th edition, the edition consulted. The sole published value on this scale is ICSAD-2's, 7.0, which ICSAD-2 itself rates Low confidence; this entry is three times weaker. Cross-check within this project: the factor here is 50/525 = 0.095 against the Leucht table's 0.182, while olanzapine's two factors agree within 4%. Held.",
       "alternatives": [
         {
-          "source": "maudsley_t15",
-          "value": 262.5
-        },
-        {
           "source": "icsad2",
-          "value": 262.5
+          "value": 175.0,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "42 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         }
       ]
     },
@@ -281,21 +658,49 @@
       "key": 540,
       "drug": "lurasidone/Latuda",
       "value": 1500.0,
-      "source": "maudsley_t15",
+      "source": "unknown",
       "status": "defect",
-      "note": "Too weak. Maudsley T1.5 halved gives 40 and ICSAD-2 gives 30 on this scale; 60 is the un-halved olanzapine-10 value. The sources disagree on the right number, so the correction needs a choice. Held.",
+      "note": "Too weak, and matches no source. Maudsley Table 1.5 halved gives 40, ICSAD-2 and the DDD method both give 20, and Leucht 2014's minimum-effective-dose method 16. 60 is the un-halved Maudsley olanzapine-10 figure. The sources disagree on the right number, so the correction needs a choice. Held.",
       "alternatives": [
         {
-          "source": "maudsley_t15",
-          "value": 1000.0
+          "source": "icsad2",
+          "value": 500.0,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "120 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
-          "source": "icsad2",
-          "value": 750.0
+          "source": "maudsley_t15",
+          "value": 1000.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+            "date": "2026-12-28",
+            "printed": "80 mg in Table 1.5, halved"
+          }
         },
         {
           "source": "ddd_leucht2016",
-          "value": 500.0
+          "value": 500.0,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 60 mg against chlorpromazine DDD 300 mg"
+          }
+        },
+        {
+          "source": "med_leucht2014",
+          "value": 400.0,
+          "verified": {
+            "source": "med_leucht2014",
+            "locus": "Table 2, chlorpromazine 100 mg equivalent column",
+            "date": "2026-12-28",
+            "printed": "16 mg per 100 mg/day chlorpromazine"
+          }
         }
       ]
     },
@@ -305,14 +710,73 @@
       "value": 125.0,
       "source": "woods2003",
       "status": "verified",
+      "note": "Woods 2003 exactly, and Maudsley Table 1.5 halved independently gives 5 - which is what justifies halving that table. Gardner 2010, ICSAD-2 and the DDD method all give 3.33, so this table's olanzapine anchor is about 1.5x stronger than the consensus surveys.",
+      "verified": {
+        "source": "woods2003",
+        "locus": "Table 1, p. 665",
+        "date": "2026-12-28",
+        "printed": "5 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
+          "source": "woods2003",
+          "value": 125.0,
+          "verified": {
+            "source": "woods2003",
+            "locus": "Table 1, p. 665",
+            "date": "2026-12-28",
+            "printed": "5 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
           "source": "gardner2010",
-          "value": 83.25
+          "value": 83.3333,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "20 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
           "source": "icsad2",
-          "value": 83.25
+          "value": 83.3333,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "20 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 125.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+            "date": "2026-12-28",
+            "printed": "10 mg in Table 1.5, halved"
+          }
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 83.3333,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 10 mg against chlorpromazine DDD 300 mg"
+          }
+        },
+        {
+          "source": "med_leucht2014",
+          "value": 75.0,
+          "verified": {
+            "source": "med_leucht2014",
+            "locus": "Table 2, chlorpromazine 100 mg equivalent column",
+            "date": "2026-12-28",
+            "printed": "3 mg per 100 mg/day chlorpromazine"
+          }
         }
       ]
     },
@@ -322,7 +786,7 @@
       "value": 125.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Acute injection carrying the oral factor."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
     },
     {
       "key": 720,
@@ -330,23 +794,61 @@
       "value": 125.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision."
     },
     {
       "key": 531,
       "drug": "paliperidone/Invega",
       "value": 50.0,
-      "source": "woods2003",
+      "source": "icsad2",
       "status": "verified",
-      "note": "ICSAD-2 agrees at 2.0 per CPZ 100.",
+      "note": "ICSAD-2 exactly (paliperidone 12 mg against olanzapine 20), and the DDD method independently gives 2. Previously attributed to Woods 2003, which contains no paliperidone - the drug was approved three years after that paper.",
+      "verified": {
+        "source": "icsad2",
+        "locus": "Table 1, oral agents",
+        "date": "2026-12-28",
+        "printed": "2 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
           "source": "gardner2010",
-          "value": 37.5
+          "value": 37.5,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "9 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
           "source": "icsad2",
-          "value": 50.0
+          "value": 50.0,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "12 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 50.0,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 6 mg against chlorpromazine DDD 300 mg"
+          }
+        },
+        {
+          "source": "med_leucht2014",
+          "value": 30.0,
+          "verified": {
+            "source": "med_leucht2014",
+            "locus": "Table 2, chlorpromazine 100 mg equivalent column",
+            "date": "2026-12-28",
+            "printed": "1.2 mg per 100 mg/day chlorpromazine"
+          }
         }
       ]
     },
@@ -354,32 +856,61 @@
       "key": 546,
       "drug": "paliperidone palmitate LAI/Invega Sustenna",
       "value": 50.0,
-      "source": "woods2003",
+      "source": "icsad2",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision. Leucht's calculator additionally requires PP1M to be divided by 12.5 rather than by the injection interval (Gopal et al. Curr Med Res Opin 2010;26:377-387)."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision. Leucht's calculator additionally requires PP1M to be divided by 12.5 rather than by the injection interval (Gopal et al. Curr Med Res Opin 2010;26:377-387, PMID 20001492)."
     },
     {
       "key": 722,
       "drug": "paliperidone palmitate LAI/Invega Trinza",
       "value": 50.0,
-      "source": "woods2003",
+      "source": "icsad2",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision. ICSAD-2 Table 3 does publish a 3-monthly paliperidone palmitate figure, 525 mg paliperidone (819 mg ester) per 90 days against oral olanzapine 20 mg/day, so an LAI scheme for this drug now exists."
     },
     {
       "key": 408,
       "drug": "pimozide/Orap",
       "value": 50.0,
-      "source": "davis_textbook",
+      "source": "maudsley_t15",
       "status": "verified",
+      "note": "Maudsley Table 1.4 exactly. Pimozide does not appear in Davis 1974, to which this value was previously attributed. Gardner 2010 and the DDD method both give 1.33.",
+      "verified": {
+        "source": "maudsley_t15",
+        "locus": "Table 1.4, p. 14",
+        "date": "2026-12-28",
+        "printed": "2 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
           "source": "gardner2010",
-          "value": 33.25
+          "value": 33.3333,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "8 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 50.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.4, p. 14",
+            "date": "2026-12-28",
+            "printed": "2 mg per 100 mg/day chlorpromazine"
+          }
         },
         {
           "source": "ddd_leucht2016",
-          "value": 33.25
+          "value": 33.3333,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 4 mg against chlorpromazine DDD 300 mg"
+          }
         }
       ]
     },
@@ -387,25 +918,57 @@
       "key": 110,
       "drug": "amitriptyline perphenazine/Etrafon/Etrafon Forte/Triavil",
       "value": 200.0,
-      "source": "davis_textbook",
+      "source": "unknown",
       "status": "disputed",
-      "note": "Combination product (amitriptyline + perphenazine). The recorded dose is ambiguous - which component does it refer to? Flagged '???' in the original source. Absent from the Leucht table, so the two tables disagree on whether this drug counts at all."
+      "note": "Combination product (amitriptyline + perphenazine). The recorded dose is ambiguous - which component does it refer to? Flagged '???' in the original source. Absent from the Leucht table, so the two tables disagree on whether this drug counts at all. The perphenazine value it carries is itself unsourced."
     },
     {
       "key": 270,
       "drug": "perphenazine/Trilafon",
       "value": 200.0,
-      "source": "davis_textbook",
-      "status": "verified",
-      "note": "Matches Bazire 2007 (8); Maudsley gives 10.",
+      "source": "unknown",
+      "status": "unsourced",
+      "note": "Matches no source. Davis 1974, to which this value was previously attributed, gives 8.9; Maudsley Table 1.4 and the DDD method give 10; Gardner 2010 gives 5. 8 is a rounding of the Davis figure that no source prints.",
       "alternatives": [
         {
+          "source": "davis1974",
+          "value": 222.5,
+          "verified": {
+            "source": "davis1974",
+            "locus": "Davis 1974 column, as reproduced in Leucht 2015 Table 2",
+            "date": "2026-12-28",
+            "printed": "8.9 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
           "source": "gardner2010",
-          "value": 125.0
+          "value": 125.0,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "30 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
           "source": "maudsley_t15",
-          "value": 250.0
+          "value": 250.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.4, p. 14",
+            "date": "2026-12-28",
+            "printed": "10 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 250.0,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 30 mg against chlorpromazine DDD 300 mg"
+          }
         }
       ]
     },
@@ -413,9 +976,9 @@
       "key": 271,
       "drug": "perphenazine/Trilafon ACUTE INJECTION",
       "value": 200.0,
-      "source": "davis_textbook",
+      "source": "unknown",
       "status": "disputed",
-      "note": "Acute injection carrying the oral factor."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
     },
     {
       "key": 235,
@@ -423,19 +986,73 @@
       "value": 1875.0,
       "source": "woods2003",
       "status": "outlier",
-      "note": "Woods 2003 exactly, but Woods is now a ~2x outlier: Gardner 2010 and ICSAD-2 give 125 and the DDD method 133 per CPZ 100.",
+      "note": "Woods 2003 exactly, but Woods is now a ~2x outlier: Gardner 2010 and ICSAD-2 both give 125 and the DDD method 133.33.",
+      "verified": {
+        "source": "woods2003",
+        "locus": "Table 1, p. 665",
+        "date": "2026-12-28",
+        "printed": "75 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
+          "source": "woods2003",
+          "value": 1875.0,
+          "verified": {
+            "source": "woods2003",
+            "locus": "Table 1, p. 665",
+            "date": "2026-12-28",
+            "printed": "75 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
           "source": "gardner2010",
-          "value": 3125.0
+          "value": 3125.0,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "750 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
           "source": "icsad2",
-          "value": 3125.0
+          "value": 3125.0,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "750 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 3750.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+            "date": "2026-12-28",
+            "printed": "300 mg in Table 1.5, halved"
+          }
         },
         {
           "source": "ddd_leucht2016",
-          "value": 3325.0
+          "value": 3333.3333,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 400 mg against chlorpromazine DDD 300 mg"
+          }
+        },
+        {
+          "source": "med_leucht2014",
+          "value": 1500.0,
+          "verified": {
+            "source": "med_leucht2014",
+            "locus": "Table 2, chlorpromazine 100 mg equivalent column",
+            "date": "2026-12-28",
+            "printed": "60 mg per 100 mg/day chlorpromazine"
+          }
         }
       ]
     },
@@ -445,19 +1062,73 @@
       "value": 50.0,
       "source": "woods2003",
       "status": "outlier",
-      "note": "Woods 2003 exactly. ICSAD-2 and Gardner 2010 both put risperidone at 1.0 per CPZ 100, i.e. twice as potent as this table.",
+      "note": "Woods 2003 exactly. Gardner 2010 and ICSAD-2 both put risperidone at 1.0, i.e. twice as potent as this table; Maudsley implies 1.5 and the DDD method 1.67.",
+      "verified": {
+        "source": "woods2003",
+        "locus": "Table 1, p. 665",
+        "date": "2026-12-28",
+        "printed": "2 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
+          "source": "woods2003",
+          "value": 50.0,
+          "verified": {
+            "source": "woods2003",
+            "locus": "Table 1, p. 665",
+            "date": "2026-12-28",
+            "printed": "2 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
           "source": "gardner2010",
-          "value": 25.0
+          "value": 25.0,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "6 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
           "source": "icsad2",
-          "value": 25.0
+          "value": 25.0,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "6 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 37.5,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+            "date": "2026-12-28",
+            "printed": "3 mg in Table 1.5, halved"
+          }
         },
         {
           "source": "ddd_leucht2016",
-          "value": 41.75
+          "value": 41.6667,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 5 mg against chlorpromazine DDD 300 mg"
+          }
+        },
+        {
+          "source": "med_leucht2014",
+          "value": 20.0,
+          "verified": {
+            "source": "med_leucht2014",
+            "locus": "Table 2, chlorpromazine 100 mg equivalent column",
+            "date": "2026-12-28",
+            "printed": "0.8 mg per 100 mg/day chlorpromazine"
+          }
         }
       ]
     },
@@ -467,7 +1138,7 @@
       "value": 50.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision."
     },
     {
       "key": 452,
@@ -475,22 +1146,45 @@
       "value": 50.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this: each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Held: the LAI conversion needs a design decision."
+      "note": "Long-acting injectable carrying the oral drug's per-mg factor. No published scheme does this - each uses a separate depot factor applied to mg/day (injection divided by the interval in days). Checked 2026-12-28: every LAI row of this table does repeat its oral value, unlike the Leucht table, whose LAI factors are distinct and sourced. Held: the LAI conversion needs a design decision."
     },
     {
       "key": 184,
       "drug": "thiothixene/Navane",
       "value": 100.0,
-      "source": "davis_textbook",
-      "status": "verified",
+      "source": "unknown",
+      "status": "unsourced",
+      "note": "Matches no source. Davis 1974, to which this value was previously attributed, gives 5.2; Gardner 2010 gives 5.0 and the DDD method 10. Absent from the Maudsley.",
       "alternatives": [
         {
+          "source": "davis1974",
+          "value": 130.0,
+          "verified": {
+            "source": "davis1974",
+            "locus": "Davis 1974 column, as reproduced in Leucht 2015 Table 2",
+            "date": "2026-12-28",
+            "printed": "5.2 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
           "source": "gardner2010",
-          "value": 125.0
+          "value": 125.0,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "30 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
           "source": "ddd_leucht2016",
-          "value": 250.0
+          "value": 250.0,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 30 mg against chlorpromazine DDD 300 mg"
+          }
         }
       ]
     },
@@ -498,16 +1192,45 @@
       "key": 158,
       "drug": "thioridazine/Mellaril",
       "value": 2500.0,
-      "source": "davis_textbook",
-      "status": "verified",
+      "source": "ddd_leucht2016",
+      "status": "outlier",
+      "note": "Equals the DDD-derived value exactly and nothing else; the DDD method's authors warn against using it as an equivalence. Davis 1974, to which this value was previously attributed, gives 95.3, and Gardner 2010 gives 83.33. Absent from the Maudsley.",
+      "verified": {
+        "source": "ddd_leucht2016",
+        "locus": "Table 1, oral DDD column",
+        "date": "2026-12-28",
+        "printed": "100 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
+          "source": "davis1974",
+          "value": 2382.5,
+          "verified": {
+            "source": "davis1974",
+            "locus": "Davis 1974 column, as reproduced in Leucht 2015 Table 2",
+            "date": "2026-12-28",
+            "printed": "95.3 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
           "source": "gardner2010",
-          "value": 2082.5
+          "value": 2083.3333,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "500 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
           "source": "ddd_leucht2016",
-          "value": 2500.0
+          "value": 2500.0,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 300 mg against chlorpromazine DDD 300 mg"
+          }
         }
       ]
     },
@@ -515,16 +1238,55 @@
       "key": 244,
       "drug": "trifluoperazine/Stelazine",
       "value": 125.0,
-      "source": "davis_textbook",
+      "source": "maudsley_t15",
       "status": "verified",
+      "note": "Maudsley Table 1.4 exactly. Davis 1974, to which this value was previously attributed, gives 2.8 - a 1.8x disagreement. Gardner 2010 gives 3.33 and the DDD method 6.67.",
+      "verified": {
+        "source": "maudsley_t15",
+        "locus": "Table 1.4, p. 14",
+        "date": "2026-12-28",
+        "printed": "5 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
+          "source": "davis1974",
+          "value": 70.0,
+          "verified": {
+            "source": "davis1974",
+            "locus": "Davis 1974 column, as reproduced in Leucht 2015 Table 2",
+            "date": "2026-12-28",
+            "printed": "2.8 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
           "source": "gardner2010",
-          "value": 83.25
+          "value": 83.3333,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "20 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
           "source": "maudsley_t15",
-          "value": 125.0
+          "value": 125.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.4, p. 14",
+            "date": "2026-12-28",
+            "printed": "5 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 166.6667,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 20 mg against chlorpromazine DDD 300 mg"
+          }
         }
       ]
     },
@@ -532,9 +1294,9 @@
       "key": 245,
       "drug": "trifluoperazine/Stelazine ACUTE INJECTION",
       "value": 125.0,
-      "source": "davis_textbook",
+      "source": "maudsley_t15",
       "status": "disputed",
-      "note": "Acute injection carrying the oral factor."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
     },
     {
       "key": 304,
@@ -542,19 +1304,73 @@
       "value": 1500.0,
       "source": "woods2003",
       "status": "outlier",
-      "note": "Woods 2003 exactly, but Gardner 2010 and ICSAD-2 both give 26.7 per CPZ 100 - this table is ~2x less potent.",
+      "note": "Woods 2003 exactly, but Gardner 2010, ICSAD-2 and the DDD method all give 26.67 - this table is ~2x less potent.",
+      "verified": {
+        "source": "woods2003",
+        "locus": "Table 1, p. 665",
+        "date": "2026-12-28",
+        "printed": "60 mg per 100 mg/day chlorpromazine"
+      },
       "alternatives": [
         {
+          "source": "woods2003",
+          "value": 1500.0,
+          "verified": {
+            "source": "woods2003",
+            "locus": "Table 1, p. 665",
+            "date": "2026-12-28",
+            "printed": "60 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
           "source": "gardner2010",
-          "value": 667.5
+          "value": 666.6667,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "160 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
         },
         {
           "source": "icsad2",
-          "value": 667.5
+          "value": 666.6667,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "160 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 1000.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+            "date": "2026-12-28",
+            "printed": "80 mg in Table 1.5, halved"
+          }
         },
         {
           "source": "ddd_leucht2016",
-          "value": 667.5
+          "value": 666.6667,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 80 mg against chlorpromazine DDD 300 mg"
+          }
+        },
+        {
+          "source": "med_leucht2014",
+          "value": 400.0,
+          "verified": {
+            "source": "med_leucht2014",
+            "locus": "Table 2, chlorpromazine 100 mg equivalent column",
+            "date": "2026-12-28",
+            "printed": "16 mg per 100 mg/day chlorpromazine"
+          }
         }
       ]
     },
@@ -564,7 +1380,7 @@
       "value": 1500.0,
       "source": "woods2003",
       "status": "disputed",
-      "note": "Acute injection carrying the oral factor."
+      "note": "This table has no separate acute-injection value: the row carries the oral factor. The only published intramuscular scheme, Gardner 2010 Table 2 (p. 688), is anchored to haloperidol lactate 5 mg IM rather than to chlorpromazine, and Gardner separately recommends a 20% dose reduction for a short-acting injectable against the oral drug. Held: converting injections needs a design decision."
     },
     {
       "key": 538,
@@ -572,7 +1388,75 @@
       "value": 1500.0,
       "source": "woods2003",
       "status": "verified",
-      "note": "Blinded-study code. Classed SPECIAL CODE in the REDCap dictionary, not ANTIPSYCHOTIC, so this factor is never reached by the class-gated lookup."
+      "note": "Blinded-study code, carrying ziprasidone's value. Classed SPECIAL CODE in the REDCap dictionary, not ANTIPSYCHOTIC, so this factor is never reached by the class-gated lookup.",
+      "verified": {
+        "source": "woods2003",
+        "locus": "Table 1, p. 665",
+        "date": "2026-12-28",
+        "printed": "60 mg per 100 mg/day chlorpromazine"
+      },
+      "alternatives": [
+        {
+          "source": "woods2003",
+          "value": 1500.0,
+          "verified": {
+            "source": "woods2003",
+            "locus": "Table 1, p. 665",
+            "date": "2026-12-28",
+            "printed": "60 mg per 100 mg/day chlorpromazine"
+          }
+        },
+        {
+          "source": "gardner2010",
+          "value": 666.6667,
+          "verified": {
+            "source": "gardner2010",
+            "locus": "Table 1, oral agents, p. 687",
+            "date": "2026-12-28",
+            "printed": "160 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "icsad2",
+          "value": 666.6667,
+          "verified": {
+            "source": "icsad2",
+            "locus": "Table 1, oral agents",
+            "date": "2026-12-28",
+            "printed": "160 mg/day against olanzapine 20 mg/day (= chlorpromazine 600 mg/day)"
+          }
+        },
+        {
+          "source": "maudsley_t15",
+          "value": 1000.0,
+          "verified": {
+            "source": "maudsley_t15",
+            "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+            "date": "2026-12-28",
+            "printed": "80 mg in Table 1.5, halved"
+          }
+        },
+        {
+          "source": "ddd_leucht2016",
+          "value": 666.6667,
+          "verified": {
+            "source": "ddd_leucht2016",
+            "locus": "Table 1, oral DDD column",
+            "date": "2026-12-28",
+            "printed": "oral DDD 80 mg against chlorpromazine DDD 300 mg"
+          }
+        },
+        {
+          "source": "med_leucht2014",
+          "value": 400.0,
+          "verified": {
+            "source": "med_leucht2014",
+            "locus": "Table 2, chlorpromazine 100 mg equivalent column",
+            "date": "2026-12-28",
+            "printed": "16 mg per 100 mg/day chlorpromazine"
+          }
+        }
+      ]
     }
   ],
   "pending": [
@@ -640,7 +1524,14 @@
       "key": 729,
       "drug": "asenapine patch/Secuado",
       "candidate": 125.0,
-      "reason": "The correct med_id for the asenapine patch. The factor is currently attached to 732 (Puberty blockers) by mistake. Moving it changes no number today."
+      "source": "maudsley_t15",
+      "reason": "The correct med_id for the asenapine patch. The factor is currently attached to 732 (Puberty blockers) by mistake. Moving it changes no number today.",
+      "verified": {
+        "source": "maudsley_t15",
+        "locus": "Table 1.5, p. 15, halved to the chlorpromazine scale",
+        "date": "2026-12-28",
+        "printed": "asenapine 10 mg in Table 1.5, halved"
+      }
     },
     {
       "key": 761,
@@ -652,7 +1543,14 @@
       "key": 767,
       "drug": "sulpiride/Dolmatil",
       "candidate": 5000.0,
-      "reason": "Maudsley Table 1.4 gives sulpiride 200 mg per CPZ 100 (= 5000 on this scale). The value already sits unused in the legacy drug_equivalent_dose dict; med_id 767 now exists in the dictionary, so it can be folded in."
+      "source": "maudsley_t15",
+      "reason": "Maudsley Table 1.4 gives sulpiride 200 mg per CPZ 100 (= 5000 on this scale). The value already sits unused in the legacy drug_equivalent_dose dict; med_id 767 now exists in the dictionary, so it can be folded in.",
+      "verified": {
+        "source": "maudsley_t15",
+        "locus": "Table 1.4, p. 14",
+        "date": "2026-12-28",
+        "printed": "sulpiride 200 mg per 100 mg/day chlorpromazine"
+      }
     }
   ],
   "excluded": [

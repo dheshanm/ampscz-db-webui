@@ -35,6 +35,36 @@ export const NEEDS_REVIEW: readonly EquivalenceStatus[] = ["defect", "disputed",
 export interface Alternative {
   source: string;
   value: number;
+  /**
+   * What this comparison value was checked against. Same shape as an entry's.
+   *
+   * A comparison carries weight only if it is itself traceable: "Inada 2.5" and "WHO DDD 600" look
+   * equally solid in a table, but one is read off a nitrazepam-anchored list and the other is a
+   * drug-consumption statistic. Shown as a mark beside the source name, so an unchecked alternative
+   * is visibly unchecked.
+   */
+  verified?: Verification;
+}
+
+/**
+ * The check that a value really is what its source prints, recorded so a reviewer can repeat it.
+ *
+ * Without this the `verified` status was an assertion with nothing behind it: six first-generation
+ * values were marked "matches the source it cites, digit for digit" against a Davis table that
+ * turned out to print different numbers. `locus` is the part a reviewer can turn to, so a
+ * disagreement is settled by opening the paper rather than by arguing from memory.
+ */
+export interface Verification {
+  /** Source id whose printed table was read. Usually, but not always, the entry's own `source`. */
+  source: string;
+  /** Where in it, precisely enough to find: "Table 1, p. 665". */
+  locus: string;
+  /** ISO date of the check. */
+  date: string;
+  /** What the source prints, where that is not simply this entry's value. */
+  printed?: string;
+  /** ATC code, for a value read from the WHO index, where that identifies the row better than a page. */
+  atc?: string;
 }
 
 export interface EquivalenceEntry {
@@ -46,6 +76,8 @@ export interface EquivalenceEntry {
   status: EquivalenceStatus;
   note?: string;
   alternatives?: Alternative[];
+  /** What this value was checked against. Required by test for `status: "verified"`. */
+  verified?: Verification;
 }
 
 /** A drug that belongs in the table but whose factor is not yet agreed. `candidate` is a proposal, not in use. */
@@ -55,6 +87,8 @@ export interface PendingEntry {
   candidate: number | null;
   source?: string;
   reason: string;
+  /** What the candidate was checked against, where one has been proposed from a published figure. */
+  verified?: Verification;
 }
 
 /** A drug deliberately left out, so that the absence reads as a decision rather than an oversight. */

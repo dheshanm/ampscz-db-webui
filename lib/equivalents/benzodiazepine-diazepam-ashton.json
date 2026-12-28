@@ -9,7 +9,7 @@
   "keyedBy": "drug_name",
   "keyRule": "med_name.split('/')[0].toLowerCase().split(' ')[0]",
   "medClass": "BENZODIAZEPINE",
-  "provenance": "The Ashton Benzodiazepine Equivalence Table, revised April 2007, halved to a 5 mg diazepam basis with published ranges collapsed to their midpoint. All 19 values are exact. Three fingerprints pin it to the 2007 revision rather than the 2002 book: eszopiclone (approved Dec 2004) appears only in the revision; the midpoint rule is applied to exactly the three ranged drugs; and the combination of lorazepam 0.5, alprazolam 0.25, clonazepam 0.25, triazolam 0.25 and quazepam 10 occurs in no other table.",
+  "provenance": "The Ashton Benzodiazepine Equivalence Table, revised April 2007, halved to a 5 mg diazepam basis with published ranges collapsed to their midpoint. Re-checked 2026-12-28 against both the benzo.org.uk page and the circulated manual PDF: all 19 values are exact in both. Every published alternative shown beside them has now been checked against its own source too - the VA/DoD column of Brunner 2025 Table 6, all twelve Borrelli 2022 figures (already on a diazepam 5 mg basis, so no conversion), Inada 2015 Table 6, and the WHO ATC/DDD index at a dated snapshot. This is the best-evidenced of the four tables: nothing in it is a transcription error, and the open questions are about choice of source and scope rather than accuracy. CORRECTION to an earlier claim: this table's values were said to be pinned to the 2007 revision partly because eszopiclone 'appears only in the revision'. That does not hold - the manual PDF dates itself 'Revised August 2002' and already contains eszopiclone, a drug approved in December 2004, with no revision note anywhere. What does distinguish the two texts is the footnote: the web page says the equivalents are based on clinical experience 'during switch-over to diazepam at start of withdrawal programs', wording the 2002-dated manual lacks. The midpoint rule applied to exactly the three ranged drugs, and the combination of lorazepam 0.5, alprazolam 0.25, clonazepam 0.25, triazolam 0.25 and quazepam 10, remain good fingerprints.",
   "scopeQuestion": "Z-drugs (zopiclone, zolpidem, zaleplon, eszopiclone) are included because Ashton includes them. 18 of the 282 subjects with any BENZODIAZEPINE-class record have only Z-drugs, so this decides bzd_current and bzd_history for 6% of the exposed group. There is direct CHR-P precedent for including them (Livingston et al. Schizophr Bull 2025;51:446-457, PMID 38567823, where Z-drugs were 51% of exposures), but practice is split and the ASAM 2025 and Borrelli tables carry no Z-drugs at all.",
   "entries": [
     {
@@ -18,7 +18,56 @@
       "value": 5.0,
       "source": "ashton2007",
       "status": "verified",
-      "note": "Reference."
+      "note": "Reference.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "10 mg per diazepam 10 mg, halved"
+      },
+      "alternatives": [
+        {
+          "source": "vadod2021",
+          "value": 5.0,
+          "verified": {
+            "source": "vadod2021",
+            "locus": "Appendix B (headed Appendix 2 in the supplementary file), Table 6, VA/DoD column",
+            "date": "2026-12-28",
+            "printed": "10 mg per diazepam 10 mg, halved to this table's 5 mg basis"
+          }
+        },
+        {
+          "source": "borrelli2022",
+          "value": 5.0,
+          "verified": {
+            "source": "borrelli2022",
+            "locus": "Table 1, journal p. 60",
+            "date": "2026-12-28",
+            "printed": "5.00 mg equivalent to diazepam 5.00 mg (conversion factor 1.00); same basis, no conversion"
+          }
+        },
+        {
+          "source": "inada2015",
+          "value": 5,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, anxiolytics block (diazepam 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "5 mg per diazepam 5 mg; same basis, no conversion"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 5.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 10 mg (10 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05BA01"
+          }
+        }
+      ]
     },
     {
       "key": "alprazolam",
@@ -27,14 +76,53 @@
       "source": "ashton2007",
       "status": "outlier",
       "note": "Ashton exactly. Five of six other sources give 0.5 on this basis - VA/DoD, Borrelli DME, Brett & Murnion and the WHO DDD ratio all make alprazolam half as potent as Ashton does.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "0.5 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "vadod2021",
-          "value": 0.5
+          "value": 0.5,
+          "verified": {
+            "source": "vadod2021",
+            "locus": "Appendix B (headed Appendix 2 in the supplementary file), Table 6, VA/DoD column",
+            "date": "2026-12-28",
+            "printed": "1 mg per diazepam 10 mg, halved to this table's 5 mg basis"
+          }
         },
         {
           "source": "borrelli2022",
-          "value": 0.5
+          "value": 0.5,
+          "verified": {
+            "source": "borrelli2022",
+            "locus": "Table 1, journal p. 60",
+            "date": "2026-12-28",
+            "printed": "0.50 mg equivalent to diazepam 5.00 mg (conversion factor 10.00); same basis, no conversion"
+          }
+        },
+        {
+          "source": "inada2015",
+          "value": 0.8,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, anxiolytics block (diazepam 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "0.8 mg per diazepam 5 mg; same basis, no conversion"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 0.5,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 1 mg (1 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05BA12"
+          }
         }
       ]
     },
@@ -45,14 +133,53 @@
       "source": "ashton2007",
       "status": "verified",
       "note": "Broad consensus.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "25 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "vadod2021",
-          "value": 12.5
+          "value": 12.5,
+          "verified": {
+            "source": "vadod2021",
+            "locus": "Appendix B (headed Appendix 2 in the supplementary file), Table 6, VA/DoD column",
+            "date": "2026-12-28",
+            "printed": "25 mg per diazepam 10 mg, halved to this table's 5 mg basis"
+          }
         },
         {
           "source": "borrelli2022",
-          "value": 12.5
+          "value": 12.5,
+          "verified": {
+            "source": "borrelli2022",
+            "locus": "Table 1, journal p. 60",
+            "date": "2026-12-28",
+            "printed": "12.50 mg equivalent to diazepam 5.00 mg (conversion factor 0.40); same basis, no conversion"
+          }
+        },
+        {
+          "source": "inada2015",
+          "value": 10,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, anxiolytics block (diazepam 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "10 mg per diazepam 5 mg; same basis, no conversion"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 15.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 30 mg (30 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05BA02"
+          }
         }
       ]
     },
@@ -63,10 +190,43 @@
       "source": "ashton2007",
       "status": "verified",
       "note": "Broad consensus.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "20 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "borrelli2022",
-          "value": 10.0
+          "value": 10.0,
+          "verified": {
+            "source": "borrelli2022",
+            "locus": "Table 1, journal p. 60",
+            "date": "2026-12-28",
+            "printed": "10.00 mg equivalent to diazepam 5.00 mg (conversion factor 0.50); same basis, no conversion"
+          }
+        },
+        {
+          "source": "inada2015",
+          "value": 10,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, anxiolytics block (diazepam 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "10 mg per diazepam 5 mg; same basis, no conversion"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 10.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 20 mg (20 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05BA09"
+          }
         }
       ]
     },
@@ -76,15 +236,54 @@
       "value": 0.25,
       "source": "ashton2007",
       "status": "outlier",
-      "note": "Ashton exactly, and the widest spread of any benzodiazepine: 0.25 here against 0.5 (VA/DoD, Borrelli, Brett) and 0.5-1 (Maudsley). Never use the WHO DDD ratio for clonazepam - it is classified N03AE01 (antiepileptics), so its DDD is an anticonvulsant dose. No clinical switching study or PET study adjudicates 0.25 vs 0.5.",
+      "note": "Ashton exactly, and the widest spread of any benzodiazepine: 0.25 here against 0.5 (VA/DoD, Borrelli, Brett) and 0.5-1 (Maudsley). Inada 2015 independently gives 0.25 from its diazepam-anchored anxiolytic block, so the split is no longer two-to-one against this value. Never use the WHO DDD ratio for clonazepam - it is classified N03AE01 (antiepileptics), so its DDD is an anticonvulsant dose. No clinical switching study or PET study adjudicates 0.25 vs 0.5.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "0.5 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "vadod2021",
-          "value": 0.5
+          "value": 0.5,
+          "verified": {
+            "source": "vadod2021",
+            "locus": "Appendix B (headed Appendix 2 in the supplementary file), Table 6, VA/DoD column",
+            "date": "2026-12-28",
+            "printed": "1 mg per diazepam 10 mg, halved to this table's 5 mg basis"
+          }
         },
         {
           "source": "borrelli2022",
-          "value": 0.5
+          "value": 0.5,
+          "verified": {
+            "source": "borrelli2022",
+            "locus": "Table 1, journal p. 60",
+            "date": "2026-12-28",
+            "printed": "0.50 mg equivalent to diazepam 5.00 mg (conversion factor 10.00); same basis, no conversion"
+          }
+        },
+        {
+          "source": "inada2015",
+          "value": 0.25,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, anxiolytics block (diazepam 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "0.25 mg per diazepam 5 mg; same basis, no conversion"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 4.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 8 mg (8 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N03AE01"
+          }
         }
       ]
     },
@@ -94,14 +293,42 @@
       "value": 7.5,
       "source": "ashton2007",
       "status": "verified",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "15 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "vadod2021",
-          "value": 7.5
+          "value": 7.5,
+          "verified": {
+            "source": "vadod2021",
+            "locus": "Appendix B (headed Appendix 2 in the supplementary file), Table 6, VA/DoD column",
+            "date": "2026-12-28",
+            "printed": "15 mg per diazepam 10 mg, halved to this table's 5 mg basis"
+          }
         },
         {
           "source": "borrelli2022",
-          "value": 7.5
+          "value": 7.5,
+          "verified": {
+            "source": "borrelli2022",
+            "locus": "Table 1, journal p. 60",
+            "date": "2026-12-28",
+            "printed": "7.50 mg equivalent to diazepam 5.00 mg (conversion factor 0.67); same basis, no conversion"
+          }
+        },
+        {
+          "source": "inada2015",
+          "value": 7.5,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, anxiolytics block (diazepam 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "7.5 mg per diazepam 5 mg; same basis, no conversion"
+          }
         }
       ]
     },
@@ -111,15 +338,54 @@
       "value": 0.75,
       "source": "ashton2007",
       "status": "verified",
-      "note": "Midpoint of Ashton's 1-2 mg range, halved.",
+      "note": "Midpoint of Ashton's 1-2 mg range, halved. Note the Inada comparison beside this row is read from the sedative/hypnotic half of that paper's Table 6, which is anchored to nitrazepam 5 mg rather than diazepam; the paper never states the two anchors are equal.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "1-2 mg per diazepam 10 mg, midpoint halved"
+      },
       "alternatives": [
         {
           "source": "vadod2021",
-          "value": 0.5
+          "value": 0.5,
+          "verified": {
+            "source": "vadod2021",
+            "locus": "Appendix B (headed Appendix 2 in the supplementary file), Table 6, VA/DoD column",
+            "date": "2026-12-28",
+            "printed": "1 mg per diazepam 10 mg, halved to this table's 5 mg basis"
+          }
         },
         {
           "source": "borrelli2022",
-          "value": 0.67
+          "value": 0.67,
+          "verified": {
+            "source": "borrelli2022",
+            "locus": "Table 1, journal p. 60",
+            "date": "2026-12-28",
+            "printed": "0.67 mg equivalent to diazepam 5.00 mg (conversion factor 7.50); same basis, no conversion"
+          }
+        },
+        {
+          "source": "inada2015",
+          "value": 2,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, sedatives/hypnotics block (NITRAZEPAM 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "2 mg per nitrazepam 5 mg. Read from the sedative/hypnotic block of Table 6, which is anchored to NITRAZEPAM 5 mg, not diazepam. The paper never states that the two anchors are equal; they merely print the same number. Shown here on the diazepam scale by inference, not on the authors' authority."
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 1.5,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 3 mg (3 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05CD04"
+          }
         }
       ]
     },
@@ -129,15 +395,34 @@
       "value": 1.5,
       "source": "ashton2007",
       "status": "disputed",
-      "note": "The weakest value in this table and sourceable only to the 2007 revision. Eszopiclone is the active S-enantiomer of racemic zopiclone, so ~2x the per-mg potency is expected; Ashton's zopiclone 15 / eszopiclone 3 implies 5x. Inada & Inagaki 2015 give 2.5 mg, which is stereochemically plausible and agrees with Ashton on zolpidem and zopiclone. Held.",
+      "note": "The weakest value in this table and sourceable only to the 2007 revision. Eszopiclone is the active S-enantiomer of racemic zopiclone, so ~2x the per-mg potency is expected; Ashton's zopiclone 15 / eszopiclone 3 implies 5x. Inada & Inagaki 2015 give 2.5 mg, which is stereochemically plausible and agrees with Ashton on zolpidem and zopiclone. Held. Note the Inada comparison beside this row is read from the sedative/hypnotic half of that paper's Table 6, which is anchored to nitrazepam 5 mg rather than diazepam; the paper never states the two anchors are equal.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "3 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "inada2015",
-          "value": 2.5
+          "value": 2.5,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, sedatives/hypnotics block (NITRAZEPAM 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "2.5 mg per nitrazepam 5 mg. Read from the sedative/hypnotic block of Table 6, which is anchored to NITRAZEPAM 5 mg, not diazepam. The paper never states that the two anchors are equal; they merely print the same number. Shown here on the diazepam scale by inference, not on the authors' authority."
+          }
         },
         {
           "source": "who_ddd",
-          "value": 1.0
+          "value": 1.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 2 mg (2 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05CF04"
+          }
         }
       ]
     },
@@ -147,15 +432,54 @@
       "value": 11.25,
       "source": "ashton2007",
       "status": "verified",
-      "note": "Midpoint of Ashton's 15-30 mg range, halved.",
+      "note": "Midpoint of Ashton's 15-30 mg range, halved. Note the Inada comparison beside this row is read from the sedative/hypnotic half of that paper's Table 6, which is anchored to nitrazepam 5 mg rather than diazepam; the paper never states the two anchors are equal.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "15-30 mg per diazepam 10 mg, midpoint halved"
+      },
       "alternatives": [
         {
           "source": "vadod2021",
-          "value": 7.5
+          "value": 7.5,
+          "verified": {
+            "source": "vadod2021",
+            "locus": "Appendix B (headed Appendix 2 in the supplementary file), Table 6, VA/DoD column",
+            "date": "2026-12-28",
+            "printed": "15 mg per diazepam 10 mg, halved to this table's 5 mg basis"
+          }
         },
         {
           "source": "borrelli2022",
-          "value": 15.0
+          "value": 15.0,
+          "verified": {
+            "source": "borrelli2022",
+            "locus": "Table 1, journal p. 60",
+            "date": "2026-12-28",
+            "printed": "15.00 mg equivalent to diazepam 5.00 mg (conversion factor 0.33); same basis, no conversion"
+          }
+        },
+        {
+          "source": "inada2015",
+          "value": 15,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, sedatives/hypnotics block (NITRAZEPAM 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "15 mg per nitrazepam 5 mg. Read from the sedative/hypnotic block of Table 6, which is anchored to NITRAZEPAM 5 mg, not diazepam. The paper never states that the two anchors are equal; they merely print the same number. Shown here on the diazepam scale by inference, not on the authors' authority."
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 15.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 30 mg (30 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05CD01"
+          }
         }
       ]
     },
@@ -165,7 +489,26 @@
       "value": 10.0,
       "source": "ashton2007",
       "status": "outlier",
-      "note": "Ashton exactly; the Clinical Handbook of Psychotropic Drugs gives 40, a 4x disagreement. Drug is off-market, so the impact is negligible."
+      "note": "Ashton exactly; the Clinical Handbook of Psychotropic Drugs gives 40, a 4x disagreement. Drug is off-market, so the impact is negligible.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "20 mg per diazepam 10 mg, halved"
+      },
+      "alternatives": [
+        {
+          "source": "who_ddd",
+          "value": 50.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.1 g (100 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05BA13"
+          }
+        }
+      ]
     },
     {
       "key": "lorazepam",
@@ -174,14 +517,53 @@
       "source": "ashton2007",
       "status": "outlier",
       "note": "Ashton exactly, and all UK sources (BNF, Maudsley, NHS SPS) agree. US and Australian sources give 1.0 - twice this value.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "1 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "vadod2021",
-          "value": 1.0
+          "value": 1.0,
+          "verified": {
+            "source": "vadod2021",
+            "locus": "Appendix B (headed Appendix 2 in the supplementary file), Table 6, VA/DoD column",
+            "date": "2026-12-28",
+            "printed": "2 mg per diazepam 10 mg, halved to this table's 5 mg basis"
+          }
         },
         {
           "source": "borrelli2022",
-          "value": 1.0
+          "value": 1.0,
+          "verified": {
+            "source": "borrelli2022",
+            "locus": "Table 1, journal p. 60",
+            "date": "2026-12-28",
+            "printed": "1.00 mg equivalent to diazepam 5.00 mg (conversion factor 5.00); same basis, no conversion"
+          }
+        },
+        {
+          "source": "inada2015",
+          "value": 1.2,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, anxiolytics block (diazepam 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "1.2 mg per diazepam 5 mg; same basis, no conversion"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 1.25,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 2.5 mg (2.5 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05BA06"
+          }
         }
       ]
     },
@@ -192,14 +574,53 @@
       "source": "ashton2007",
       "status": "outlier",
       "note": "Ashton exactly; VA/DoD, Borrelli, Brett and Maudsley all give 15.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "20 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "vadod2021",
-          "value": 15.0
+          "value": 15.0,
+          "verified": {
+            "source": "vadod2021",
+            "locus": "Appendix B (headed Appendix 2 in the supplementary file), Table 6, VA/DoD column",
+            "date": "2026-12-28",
+            "printed": "30 mg per diazepam 10 mg, halved to this table's 5 mg basis"
+          }
         },
         {
           "source": "borrelli2022",
-          "value": 15.0
+          "value": 15.0,
+          "verified": {
+            "source": "borrelli2022",
+            "locus": "Table 1, journal p. 60",
+            "date": "2026-12-28",
+            "printed": "15.00 mg equivalent to diazepam 5.00 mg (conversion factor 0.33); same basis, no conversion"
+          }
+        },
+        {
+          "source": "inada2015",
+          "value": 15,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, anxiolytics block (diazepam 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "15 mg per diazepam 5 mg; same basis, no conversion"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 25.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 50 mg (50 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05BA04"
+          }
         }
       ]
     },
@@ -209,7 +630,36 @@
       "value": 7.5,
       "source": "ashton2007",
       "status": "verified",
-      "note": "Midpoint of Ashton's 10-20 mg range, halved."
+      "note": "Midpoint of Ashton's 10-20 mg range, halved.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "10-20 mg per diazepam 10 mg, midpoint halved"
+      },
+      "alternatives": [
+        {
+          "source": "inada2015",
+          "value": 12.5,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, anxiolytics block (diazepam 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "12.5 mg per diazepam 5 mg; same basis, no conversion"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 15.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 30 mg (30 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05BA11"
+          }
+        }
+      ]
     },
     {
       "key": "quazepam",
@@ -217,11 +667,44 @@
       "value": 10.0,
       "source": "ashton2007",
       "status": "outlier",
-      "note": "Ashton exactly. Note VA/DoD disagrees in the OPPOSITE direction here (5), so switching source would not simply rescale the cohort.",
+      "note": "Ashton exactly. Note VA/DoD disagrees in the OPPOSITE direction here (5), so switching source would not simply rescale the cohort. Note the Inada comparison beside this row is read from the sedative/hypnotic half of that paper's Table 6, which is anchored to nitrazepam 5 mg rather than diazepam; the paper never states the two anchors are equal.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "20 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "vadod2021",
-          "value": 5.0
+          "value": 5.0,
+          "verified": {
+            "source": "vadod2021",
+            "locus": "Appendix B (headed Appendix 2 in the supplementary file), Table 6, VA/DoD column",
+            "date": "2026-12-28",
+            "printed": "10 mg per diazepam 10 mg, halved to this table's 5 mg basis"
+          }
+        },
+        {
+          "source": "inada2015",
+          "value": 15,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, sedatives/hypnotics block (NITRAZEPAM 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "15 mg per nitrazepam 5 mg. Read from the sedative/hypnotic block of Table 6, which is anchored to NITRAZEPAM 5 mg, not diazepam. The paper never states that the two anchors are equal; they merely print the same number. Shown here on the diazepam scale by inference, not on the authors' authority."
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 7.5,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 15 mg (15 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05CD10"
+          }
         }
       ]
     },
@@ -232,14 +715,43 @@
       "source": "ashton2007",
       "status": "verified",
       "note": "Broad consensus.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "20 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "vadod2021",
-          "value": 7.5
+          "value": 7.5,
+          "verified": {
+            "source": "vadod2021",
+            "locus": "Appendix B (headed Appendix 2 in the supplementary file), Table 6, VA/DoD column",
+            "date": "2026-12-28",
+            "printed": "15 mg per diazepam 10 mg, halved to this table's 5 mg basis"
+          }
         },
         {
           "source": "borrelli2022",
-          "value": 10.0
+          "value": 10.0,
+          "verified": {
+            "source": "borrelli2022",
+            "locus": "Table 1, journal p. 60",
+            "date": "2026-12-28",
+            "printed": "10.00 mg equivalent to diazepam 5.00 mg (conversion factor 0.50); same basis, no conversion"
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 10.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 20 mg (20 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05CD07"
+          }
         }
       ]
     },
@@ -249,15 +761,54 @@
       "value": 0.25,
       "source": "ashton2007",
       "status": "outlier",
-      "note": "Ashton exactly; VA/DoD gives 0.125.",
+      "note": "Ashton exactly; VA/DoD gives 0.125. Note the Inada comparison beside this row is read from the sedative/hypnotic half of that paper's Table 6, which is anchored to nitrazepam 5 mg rather than diazepam; the paper never states the two anchors are equal.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "0.5 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "vadod2021",
-          "value": 0.125
+          "value": 0.125,
+          "verified": {
+            "source": "vadod2021",
+            "locus": "Appendix B (headed Appendix 2 in the supplementary file), Table 6, VA/DoD column",
+            "date": "2026-12-28",
+            "printed": "0.25 mg per diazepam 10 mg, halved to this table's 5 mg basis"
+          }
         },
         {
           "source": "borrelli2022",
-          "value": 0.25
+          "value": 0.25,
+          "verified": {
+            "source": "borrelli2022",
+            "locus": "Table 1, journal p. 60",
+            "date": "2026-12-28",
+            "printed": "0.25 mg equivalent to diazepam 5.00 mg (conversion factor 20.00); same basis, no conversion"
+          }
+        },
+        {
+          "source": "inada2015",
+          "value": 0.25,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, sedatives/hypnotics block (NITRAZEPAM 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "0.25 mg per nitrazepam 5 mg. Read from the sedative/hypnotic block of Table 6, which is anchored to NITRAZEPAM 5 mg, not diazepam. The paper never states that the two anchors are equal; they merely print the same number. Shown here on the diazepam scale by inference, not on the authors' authority."
+          }
+        },
+        {
+          "source": "who_ddd",
+          "value": 0.125,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 0.25 mg (0.25 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05CD05"
+          }
         }
       ]
     },
@@ -268,10 +819,23 @@
       "source": "ashton2007",
       "status": "disputed",
       "note": "Z-drug. The shakiest of the three Z-drug rows: Sanna et al. Eur J Pharmacol 2002;451:103-110 put zaleplon's potency at one-third to one-half that of zolpidem, yet Ashton scores both at 20 mg.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "20 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "who_ddd",
-          "value": 5.0
+          "value": 5.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 10 mg (10 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05CF03"
+          }
         }
       ]
     },
@@ -281,15 +845,34 @@
       "value": 10.0,
       "source": "ashton2007",
       "status": "disputed",
-      "note": "Z-drug. Strong agreement on the value itself (Inada, Brett and the Clinical Handbook all give 10); the open question is whether Z-drugs belong in a benzodiazepine-equivalent measure at all.",
+      "note": "Z-drug. Strong agreement on the value itself (Inada, Brett and the Clinical Handbook all give 10); the open question is whether Z-drugs belong in a benzodiazepine-equivalent measure at all. Note the Inada comparison beside this row is read from the sedative/hypnotic half of that paper's Table 6, which is anchored to nitrazepam 5 mg rather than diazepam; the paper never states the two anchors are equal.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "20 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "inada2015",
-          "value": 10.0
+          "value": 10,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, sedatives/hypnotics block (NITRAZEPAM 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "10 mg per nitrazepam 5 mg. Read from the sedative/hypnotic block of Table 6, which is anchored to NITRAZEPAM 5 mg, not diazepam. The paper never states that the two anchors are equal; they merely print the same number. Shown here on the diazepam scale by inference, not on the authors' authority."
+          }
         },
         {
           "source": "who_ddd",
-          "value": 5.0
+          "value": 5.0,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 10 mg (10 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05CF02"
+          }
         }
       ]
     },
@@ -299,15 +882,34 @@
       "value": 7.5,
       "source": "ashton2007",
       "status": "disputed",
-      "note": "Z-drug. Strong agreement on the value (Inada, Brett, Clinical Handbook all 7.5); the scope question is whether Z-drugs belong in this measure.",
+      "note": "Z-drug. Strong agreement on the value (Inada, Brett, Clinical Handbook all 7.5); the scope question is whether Z-drugs belong in this measure. Note the Inada comparison beside this row is read from the sedative/hypnotic half of that paper's Table 6, which is anchored to nitrazepam 5 mg rather than diazepam; the paper never states the two anchors are equal.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "15 mg per diazepam 10 mg, halved"
+      },
       "alternatives": [
         {
           "source": "inada2015",
-          "value": 7.5
+          "value": 7.5,
+          "verified": {
+            "source": "inada2015",
+            "locus": "Table 6, p. 445, sedatives/hypnotics block (NITRAZEPAM 5 mg anchor)",
+            "date": "2026-12-28",
+            "printed": "7.5 mg per nitrazepam 5 mg. Read from the sedative/hypnotic block of Table 6, which is anchored to NITRAZEPAM 5 mg, not diazepam. The paper never states that the two anchors are equal; they merely print the same number. Shown here on the diazepam scale by inference, not on the authors' authority."
+          }
         },
         {
           "source": "who_ddd",
-          "value": 3.75
+          "value": 3.75,
+          "verified": {
+            "source": "who_ddd",
+            "locus": "WHO ATC/DDD index, snapshot 2026-04-25 (WHO ATC-DDD 2026-04-25.csv, github.com/fabkury/atcd)",
+            "date": "2026-12-28",
+            "printed": "DDD 7.5 mg (7.5 mg) against diazepam DDD 10 mg, halved to this table's 5 mg basis",
+            "atc": "N05CF01"
+          }
         }
       ]
     }
@@ -318,42 +920,78 @@
       "drug": "bromazepam",
       "candidate": 2.75,
       "source": "ashton2007",
-      "reason": "Ashton gives 5-6 mg per diazepam 10; the midpoint halved is 2.75, the same rule already applied to flurazepam, estazolam and prazepam. Cross-checks: Inada 2.5, Brett 3.0. A second candidate value of 0.45 appears commented out in the legacy source - it matches no published source under any anchor (it would make bromazepam ~11x more potent per mg than diazepam) and should be discarded. Two subjects."
+      "reason": "Ashton gives 5-6 mg per diazepam 10; the midpoint halved is 2.75, the same rule already applied to flurazepam, estazolam and prazepam. Cross-checks: Inada 2.5, Brett 3.0. A second candidate value of 0.45 appears commented out in the legacy source - it matches no published source under any anchor (it would make bromazepam ~11x more potent per mg than diazepam) and should be discarded. Two subjects.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "5-6 mg per diazepam 10 mg, midpoint halved"
+      }
     },
     {
       "key": "nitrazepam",
       "drug": "nitrazepam",
       "candidate": 5.0,
       "source": "ashton2007",
-      "reason": "Ashton 10 mg per diazepam 10, halved. BNF, Maudsley, Brett and Inada all agree at 5. One subject."
+      "reason": "Ashton 10 mg per diazepam 10, halved. BNF, Maudsley, Brett and Inada all agree at 5. One subject.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "10 mg per diazepam 10 mg, halved"
+      }
     },
     {
       "key": "loprazolam",
       "drug": "loprazolam",
       "candidate": 0.75,
       "source": "ashton2007",
-      "reason": "Midpoint of Ashton's 1-2 mg range, halved. NHS SPS/BNF give 0.5-1, the same midpoint. No subject today."
+      "reason": "Midpoint of Ashton's 1-2 mg range, halved. NHS SPS/BNF give 0.5-1, the same midpoint. Neither drug has a med_id in the REDCap dictionary, so nothing can be recorded against it today.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "1-2 mg per diazepam 10 mg, midpoint halved"
+      }
     },
     {
       "key": "lormetazepam",
       "drug": "lormetazepam",
       "candidate": 0.75,
       "source": "ashton2007",
-      "reason": "Midpoint of Ashton's 1-2 mg range, halved. No subject today."
+      "reason": "Midpoint of Ashton's 1-2 mg range, halved. Neither drug has a med_id in the REDCap dictionary, so nothing can be recorded against it today.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "1-2 mg per diazepam 10 mg, midpoint halved"
+      }
     },
     {
       "key": "flunitrazepam",
       "drug": "flunitrazepam",
       "candidate": 0.5,
       "source": "ashton2007",
-      "reason": "Ashton 1 mg per diazepam 10, halved; Brett agrees. Note the Clinical Handbook and Inada both give 1 - a clean 2x split. One subject."
+      "reason": "Ashton 1 mg per diazepam 10, halved; Brett agrees. Note the Clinical Handbook and Inada both give 1 - a clean 2x split. One subject.",
+      "verified": {
+        "source": "ashton2007",
+        "locus": "Benzodiazepine Equivalence Table, revised April 2007",
+        "date": "2026-12-28",
+        "printed": "1 mg per diazepam 10 mg, halved"
+      }
     },
     {
       "key": "clotiazepam",
       "drug": "clotiazepam",
       "candidate": 10.0,
       "source": "inada2015",
-      "reason": "Clinical Handbook and Inada & Inagaki both give 10 mg per diazepam 5. Not in Ashton. Two subjects."
+      "reason": "Clinical Handbook and Inada & Inagaki both give 10 mg per diazepam 5. Not in Ashton. Two subjects.",
+      "verified": {
+        "source": "inada2015",
+        "locus": "Table 6, p. 445, anxiolytics block (diazepam 5 mg anchor)",
+        "date": "2026-12-28",
+        "printed": "10 mg per diazepam 5 mg; same basis, no conversion"
+      }
     }
   ],
   "excluded": [

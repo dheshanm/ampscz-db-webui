@@ -24,6 +24,192 @@ PIs and the pharmacologist. What has shipped is the apparatus around the numbers
   a verified no-op.
 - The orphan `public.data_dictionary` dropped (section 7).
 
+## 0. Verification against the printed sources, 2026-12-28
+
+Everything below section 0 was written on 2026-12-24 **without the papers in hand** — it traced
+values from memory and from the web. Eleven of the referenced PDFs are now in `scratch/references/`
+(see the README there for the file-to-source map), and every antipsychotic value has been read
+against its printed table. Where this section and a later one disagree, **this section is right**;
+the later text has been corrected in place where it was simply wrong, and left where it still holds.
+
+No equivalence value was changed. What changed is `status`, `note`, `alternatives`, the citations,
+and a new per-entry `verified` block naming the table and page a number was read from.
+
+### What the papers overturned
+
+1. **The "Davis-derived" first-generation block is not Davis.** Leucht 2015 Table 2 reproduces the
+   Davis 1974 chlorpromazine column verbatim, and it matches none of our six values: fluphenazine
+   1.2 (we use 2), perphenazine 8.9 (8), trifluoperazine 2.8 (5), thiothixene 5.2 (4), thioridazine
+   95.3 (100); pimozide is absent from Davis entirely. Five of the six were marked `verified`.
+   On checking, four turn out to be sourceable after all — to **Maudsley Table 1.4** (fluphenazine,
+   pimozide, trifluoperazine), **Gardner 2010** (fluphenazine) and the **DDD method** (thioridazine)
+   — and **perphenazine 8 and thiothixene 4 match nothing published**. The citation also carried
+   PMID 4160838, which is a Lancet paper on diuretic therapy in hepatic cirrhosis. Davis 1974 is
+   PMID 4156792, doi 10.1016/0022-3956(74)90071-5.
+
+2. **The Leucht table does *not* reuse oral factors for injectables.** Every LAI row there carries
+   the boilerplate "carrying the oral drug's per-mg factor. No published scheme does this" — and it
+   is false of that table: olanzapine oral 0.41727 against LAI 0.31972, risperidone 1.01118 against
+   2.42396, fluphenazine 1.0 against 4.63634. All of them reproduce their sources exactly
+   (risperidone LAI = 6.33 / (36.56/14); olanzapine LAI = 6.33 / (277.18/14); haloperidol and
+   fluphenazine decanoate from Gardner Table 3). The claim *is* true of the chlorpromazine table,
+   where every LAI does repeat its oral value. The genuine open question is narrower: **Leucht
+   divides an injection by the interval in days** (paliperidone palmitate excepted, which uses
+   Gopal's 12.5), **while the pipeline divides by 30.4375.**
+
+3. **The aripiprazole LAI swap is now demonstrable, not inferred.** Leucht 2020 Table 1 gives
+   lauroxil ED95 462.63 mg/4 weeks: 462.63/28 = 16.5225 mg/day and 6.33/16.5225 = **0.38311**, which
+   is the value sitting on med_id 547 (Maintena). Rothe 2018 Table 2 gives Maintena an olanzapine-1 mg
+   equivalent of 0.95: (1/0.95) x 0.417271 = **0.43923**, the value sitting on 723 (lauroxil). Two
+   independent papers, five decimals, and the `source` fields are already correct — only the values
+   are transposed. Leucht 2020 contains no aripiprazole monohydrate at all.
+
+4. **Davis & Chen 2004 does not contain the fluphenazine 6.25 mg/day attributed to it.** The string
+   "6.25" occurs nowhere in the paper; its fluphenazine figure is a near-maximal effective dose of
+   `<6.9 mg/d` with no ED50 estimated. The paper publishes no equivalence table at all, does not
+   cite Davis 1974, and argues explicitly against the linear mg-ratio use an equivalence table makes.
+
+5. **ICSAD was being rescaled two ways at once.** Gardner 2010 and ICSAD-2 publish their own
+   chlorpromazine ratio (600 mg CPZ = 20 mg olanzapine), so the conversion to this project's scale is
+   **divide by 6**. Six newer drugs were instead divided by 4 to preserve our olanzapine-5 anchor,
+   and the rest by 6. All ICSAD alternatives are now on the divide-by-6 convention. The consequence
+   is worth stating to reviewers: on their own ratio the consensus surveys put olanzapine at 3.33 per
+   100 mg chlorpromazine where this table's anchor says 5.
+
+6. **Three Maudsley attributions do not hold against the 13th edition**, the only one held. It prints
+   **cariprazine 3 mg** (halving to 1.5, which agrees with ICSAD-2 — so our 0.75 matches neither, and
+   the note claiming an exact Maudsley match was wrong); it contains **no lumateperone at all**; and
+   **Table 1.5 declares no anchor** — olanzapine 10 is an ordinary row. Halving Table 1.5 is still
+   right, but it is justified by the book's prose ("100 mg chlorpromazine is equivalent to 1.5 mg
+   risperidone", against Table 1.5's risperidone 3 mg), not by an olanzapine anchor. Table 1.4 is
+   already chlorpromazine-anchored and is not halved. The Maudsley's own benzodiazepine table (3.24,
+   p. 378) traces to Schweizer 1998, not Ashton.
+
+7. **Several notes contradicted their own `source` field.** Intramuscular rows credited to "Gardner
+   2010's short-acting-injectable column" while sourced to the DDD paper are in fact
+   haloperidol-parenteral-DDD / drug-parenteral-DDD: aripiprazole IM 8/15, droperidol IM 8/2.5 = 3.2.
+   Droperidol is not in Gardner's Table 2 at all.
+
+8. **Two things called unsourced now have a published value.** ICSAD-2 Table 3 gives paliperidone
+   palmitate 3-monthly at 525 mg paliperidone (819 mg ester) per 90 days, and publishes a complete,
+   internally consistent LAI scheme that is the strongest candidate answer to the LAI design question.
+
+### What the papers confirmed
+
+- **Woods 2003 Table 1 (p. 665) is exact** on all six published values. But Woods has no amisulpride
+  and no paliperidone row (paliperidone was approved three years later), so those two attributions
+  were wrong; paliperidone 2 turns out to match ICSAD-2 and the DDD method exactly. Woods states that
+  no fixed-dose clozapine studies existed, so the clozapine 50 mg often credited to him is his
+  citation of the APA 1997 guideline.
+- **The benzodiazepine table is the soundest of the four.** All 19 Ashton values are exact against the
+  live table, all eleven Borrelli alternatives are exact (its Table 1 is already on a diazepam 5 mg
+  basis, so no conversion was needed), and all VA/DoD alternatives are exact against Brunner 2025
+  Appendix 2 Table 6. Nothing in it is a transcription error.
+- Every remaining Leucht-table value reproduces its cited source, to the precision the source prints.
+
+### Caveats the sources state that the tables did not carry
+
+- Leucht 2014's chlorpromazine column is **derived, not measured**, from Davis's 1.6 mg haloperidol
+  per 100 mg CPZ, and the authors write that "Woods assumed that 2 mg haloperidol corresponds to 100
+  mg chlorpromazine, which was based on an APA guideline statement and not empirical evidence". Our
+  two antipsychotic tables sit on opposite sides of that. Across methods the single most-used
+  conversion spans **1.6 to 2.67 mg haloperidol per 100 mg chlorpromazine**.
+- **Leucht 2020's haloperidol anchor rests on one 199-patient trial** with a bell-shaped curve, and
+  the paper carries no certainty grading of any kind.
+- **Every source excludes first-episode patients.** Leucht notes 2-3 mg/day haloperidol suffices in
+  first episode; ICSAD-1's adjustment table gives **-30% for first episode (<6 months treatment)**.
+  For a CHR cohort this is the most consequential caveat on the page.
+- **Leucht 2016 uses promazine as its worked example of the DDD method failing** — and promazine is
+  one of the drugs this project takes from it.
+- ICSAD-1 reached consensus on 46% of short-acting injectables and **ICSAD-2 on none**; its authors
+  call those estimates "imprecise and unreliable". Gardner also recommends **-20% for IM versus oral**.
+
+### Published typos, recorded so nobody "corrects" a correct transcription
+
+Leucht 2020's abstract prints the lauroxil risperidone-equivalent as **264** where Table 1 prints
+**2.64**; its olanzapine negative-symptom olanzapine-equivalent of 0.09 does not reconcile with
+6.47/15.17 = 0.43. ICSAD-1's oxypertine versus-olanzapine ratio is printed 0.83 for 0.083. Leucht
+2014 prints lurasidone as "5,33". Leucht 2016's oxypertine minimum-effective-dose cell is spurious.
+
+## 0b. Round 2, 2026-12-28: benzodiazepines, antidepressants, and evidence for every comparison
+
+Round 1 (section 0) checked the antipsychotic tables against PDFs but checked the other two against
+*web copies*, and left two sources unchecked entirely. Six more PDFs and a dated WHO ATC/DDD
+snapshot closed that. **Every value and every published alternative beside it now carries a
+`verified` block** naming the source, the locus and the date — 137 alternatives and 6 pending
+candidates in all. Again, no equivalence value changed.
+
+### WHO DDD became verifiable, and all 21 figures are exact
+
+The ATC/DDD index is a living database with no edition, which is why it had never been checked. A
+dated scrape of it (`WHO ATC-DDD 2026-04-25.csv`, from https://github.com/fabkury/atcd) is a fixed,
+reproducible artifact, so each figure now carries an **ATC code and the snapshot date** instead of a
+page. All four benzodiazepine alternatives, all eleven antidepressant alternatives and all six
+pending candidates reproduce exactly.
+
+One trap worth recording: the index stores imipramine, nefazodone, trazodone, venlafaxine and
+opipramol in **grams** and everything else in milligrams. Ignoring `uom` makes those five look
+1000x wrong.
+
+### The Ashton "2007 revision" fingerprint was wrong
+
+Section 4 below claims eszopiclone "appears only in the revision", offering it as one of three
+fingerprints pinning our values to the April 2007 table. The circulated manual PDF dates itself
+**"Revised August 2002"**, carries **no revision note on Table 1**, and already lists **eszopiclone,
+approved December 2004**. The printed date does not tell you which table you have.
+
+What does distinguish them is the footnote: the web page says the equivalents rest on clinical
+experience *"during switch-over to diazepam at start of withdrawal programs"*, wording the
+2002-dated manual lacks. The other two fingerprints (the midpoint rule on exactly three ranged
+drugs, and the lorazepam 0.5 / alprazolam 0.25 / clonazepam 0.25 / triazolam 0.25 / quazepam 10
+combination) still hold. All 19 values are identical in both texts, so nothing moved — and the
+manual PDF is a *weaker* citation than the web page, not a stronger one, so the loci stay on the page.
+
+### Inada holds two anchors in one table, and the paper never bridges them
+
+Inada 2015 Table 6, "Dose equivalence of anxiolytics, sedatives and hypnotics", is a single captioned
+table containing **two independently alphabetised blocks with no sub-headings and no dividing rule**:
+anxiolytics against **diazepam 5 mg**, sedatives and hypnotics against **nitrazepam 5 mg**. Both
+anchors print "5", so the seam is invisible.
+
+Our eszopiclone, zolpidem and zopiclone comparisons all come from the hypnotic block and were being
+shown on a diazepam scale. **The paper nowhere asserts that nitrazepam 5 mg equals diazepam 5 mg**;
+the two scales come from different trial literatures (insomnia vs anxiety). Those rows now say so.
+
+### Inada also breaks the split on clonazepam
+
+From the diazepam-anchored anxiolytic block, Inada gives **clonazepam 0.25** — matching Ashton
+exactly, against VA/DoD's and Borrelli's 0.5. Clonazepam had the widest spread in the table and the
+weight of sources ran against our value; it no longer does. Inada agrees with us on clobazam,
+clorazepate and triazolam, and disagrees on alprazolam (0.8 against our 0.25 — a wider spread than
+anything previously recorded), lorazepam (1.2 against 0.5), chlordiazepoxide (10 against 12.5),
+oxazepam (15 against 10) and prazepam (12.5 against 7.5). All are now shown as alternatives.
+
+### Furukawa is anchored to fluoxetine 20 mg, not 40
+
+Our citalopram alternative of 40 is right, but the paper prints **20**, against a fluoxetine 20 mg/day
+reference — half this project's basis. The old wording implied the paper printed 40. Usefully, the
+same Table 1 reproduces **six Hayasaka values halved** (escitalopram 9, paroxetine 17, sertraline
+49.3, venlafaxine 74.7, mirtazapine 25.5), independently corroborating them, and lists Hayasaka's
+citalopram as not available — which is what that paper prints.
+
+### Borrelli is a product-label scale, not a potency scale
+
+Its equivalences come from each drug's **recommended total daily dose in the FDA product label**,
+cross-checked against the modal value across 16 prior tables (Ashton among them). Shown beside
+Ashton, the two are not measuring the same thing, and Borrelli partly re-expresses Ashton rather
+than testing it. All 12 values are exact, and its Table 1 is already on a diazepam 5 mg basis, so no
+conversion was needed.
+
+### Two corrections to how Brunner is cited
+
+Its main article calls the dose table **Appendix B** throughout; "Appendix 2" is only the
+supplementary file's own heading, and the table is not in the main PDF at all. And the guideline
+cites Ashton **twice** — the 2002 manual and the April 2007 Equivalence Table — so its column headed
+"Ashton manual (2002)" may carry 2007 values: the same conflation untangled above. Its own framing
+is the strongest caveat on this page: equivalents "were initially based on patient perception", and
+"no precise strategies for conversion exist".
+
 ## Summary of the five tables
 
 | Table | Basis | Consumed by | Source identified |
@@ -44,7 +230,7 @@ It is a patchwork:
 | Block | Source |
 | --- | --- |
 | risperidone 2, olanzapine 5, quetiapine 75, ziprasidone 60, aripiprazole 7.5, haloperidol 2, chlorpromazine 100 | **Woods SW. J Clin Psychiatry 2003;64:663–7** — exact match on every value |
-| fluphenazine 2, perphenazine 8, pimozide 2, trifluoperazine 5, thiothixene 4, thioridazine 100 | Davis-derived US textbook potency table (close to, not identical with, Davis 1974) |
+| fluphenazine 2, perphenazine 8, pimozide 2, trifluoperazine 5, thiothixene 4, thioridazine 100 | **Superseded — see section 0.1.** Attributed here to a Davis-derived textbook list; none of the six matches Davis 1974 as printed. |
 | asenapine 5, brexpiprazole 1, cariprazine 0.75, iloperidone 4, lurasidone 60, lumateperone 21 | Maudsley Table 1.5 / ICSAD-2 — **both anchored to olanzapine, not chlorpromazine** |
 | pericyazine 10, sulpiride 200 (the unused dict) | Maudsley Prescribing Guidelines Table 1.4, verbatim |
 
@@ -64,7 +250,7 @@ when they were copied across:
 | aripiprazole | 7.5 | 7.5 | 7.5 | correct |
 | asenapine | 5 | 5 | 5 | correct |
 | brexpiprazole | 1 | 1 | 1 | correct |
-| cariprazine | 0.75 | **0.75** | 1.5 | matches Maudsley; sources disagree |
+| cariprazine | 0.75 | **1.5** | 1.5 | **superseded — see section 0.6**; the 13th ed prints 3 mg, so Maudsley and ICSAD-2 agree and 0.75 matches neither |
 | iloperidone | 4 | 6 | 5 | matches neither (ICSAD-2 confidence "Low") |
 | **lurasidone** | **60** | 40 | 30 | **too weak**; 60 is the un-halved olanzapine-10 value |
 | **lumateperone** | **21** | 10.5 | 10.5 | **2× too weak**; both sources agree on 10.5 |
@@ -74,8 +260,9 @@ Lumateperone is the clean defect: the two independent sources agree, and the ED9
 code: the standard factor is 50/525 = 0.095 against Leucht's 0.182, a ratio of 1.9, while olanzapine's
 two factors agree within 4%.
 
-Cariprazine is **not** a bug — 0.75 is exactly Maudsley's value. It is a source disagreement to decide,
-not an error to fix.
+~~Cariprazine is **not** a bug — 0.75 is exactly Maudsley's value.~~ **Wrong, see section 0.6.** The
+Maudsley 13th edition prints cariprazine 3 mg, which halves to 1.5 — the same as ICSAD-2. The two
+sources agree and 0.75 matches neither.
 
 ### Unsourced or outlying values
 
@@ -128,8 +315,8 @@ Three subjects are on Maintena.
 
 ### Smaller mismatches
 
-- fluphenazine oral `1` → spreadsheet has 1.0101 (Davis & Chen 2004 ED95 6.25 mg/d). Treating
-  fluphenazine as a second exact anchor is wrong, though the error is 1%.
+- fluphenazine oral `1` → **the 6.25 mg/d is not in Davis & Chen 2004 at all (section 0.4)**; the
+  entry is now marked unsourced. Treating fluphenazine as a second exact anchor is wrong regardless.
 - prochlorperazine IM `0.23` → Gardner's IM value is 0.227273; 0.23 is its oral olanzapine-unit figure.
 - aripiprazole IM `0.53` → 0.533333.
 - paliperidone palmitate 3-monthly `0.56532` is **not published**; it is PP1M × 6/7, an in-house
@@ -138,7 +325,9 @@ Three subjects are on Maintena.
 
 ## 3. Long-acting injectables: the largest structural problem
 
-Both tables give LAIs the same per-mg factor as the oral drug. No published scheme does this — each
+**Corrected, see section 0.2: only the chlorpromazine table does this.** The Leucht table's LAI
+factors are all distinct and separately sourced. For the chlorpromazine table the following holds —
+it gives LAIs the same per-mg factor as the oral drug, and no published scheme does this; each
 uses a *different* factor for the depot, applied to mg/day (injection ÷ interval in days). Published
 depot-to-oral factor ratios run from 0.70× (aripiprazole lauroxil, Leucht 2020) to 10× (fluphenazine
 decanoate, Leucht 2016).
@@ -173,8 +362,9 @@ University, 2002; Benzodiazepine Equivalence Table revised April 2007**, https:/
 — halved to a 5 mg diazepam basis, with published ranges collapsed to their midpoint. All 19 values
 match digit for digit; **there is no transcription error in this table.**
 
-Three fingerprints pin it to the 2007 revision rather than the 2002 book: eszopiclone (approved Dec
-2004) appears only in the revision; the midpoint rule is applied to exactly the three ranged drugs
+~~Three fingerprints pin it to the 2007 revision rather than the 2002 book: eszopiclone (approved Dec
+2004) appears only in the revision;~~ **The eszopiclone fingerprint does not hold — see section 0b.**
+Two fingerprints still do: the midpoint rule is applied to exactly the three ranged drugs
 (flurazepam 15–30 → 11.25, estazolam 1–2 → 0.75, prazepam 10–20 → 7.5); and the Ashton-specific
 combination of lorazepam 0.5, alprazolam 0.25, clonazepam 0.25, triazolam 0.25, quazepam 10 occurs
 in no other table.
@@ -252,17 +442,24 @@ Used for the antidepressant exposure on the Medications tab. The pipeline doesn'
 
 **Hayasaka Y, Purgato M, Magni LR, et al. Dose equivalents of antidepressants: evidence-based
 recommendations from randomized controlled trials. J Affect Disord 2015;180:179–84.** PMID 25911132,
-DOI 10.1016/j.jad.2015.03.021 — Table 1, primary-analysis column. 23 of 24 values match digit for digit.
+DOI 10.1016/j.jad.2015.03.021 — Table 1, primary-analysis column. **Checked against the paper on
+2026-12-28: all 23 values exact.** The quality grades now carried per drug are the paper's own GRADE
+column, not our inference.
 
-- **`citalopram: 36` is unsourced.** Hayasaka lists citalopram as `n.a.` (no eligible studies). The
+- **`citalopram: 36` is unsourced**, and Furukawa's citable replacement is **20 mg on a fluoxetine-20
+  basis, i.e. 40 on ours** (section 0b). Hayasaka lists citalopram `n.a.` in every column; the authors write
+  "We found no study of amineptine, amisulpride, citalopram, milnacipran, nomifensine, phenelzine,
+  pramipexole, tianeptine, or trimipramine" — so this is *no eligible trial*, not *no difference*. The
   only arithmetic reaching 36 is 2 × escitalopram 18. Furukawa et al. Lancet Psychiatry 2019;6:601–9
   Table 1 gives a citable **40**. Still open, and since the table is in use, 36 now counts for the 72
   subjects on citalopram.
 - `maprotiline` was misspelled `matprotiline`, so its key could never match. Fixed 2026-12-24; the value
   118 is unchanged and nobody in the cohort takes it.
-- Weak rows: escitalopram 18, lofepramine 250.2, mianserin 101.1 and
-  nortriptyline 100.9 each rest on a single trial; doxepin 140.1 failed the authors' own sensitivity
-  analysis (93.2–196.3 across analyses).
+- Weak rows, now confirmed from the paper's own GRADE column: escitalopram 18, lofepramine 250.2,
+  mianserin 101.1 and nortriptyline 100.9 are the four graded **low**, each resting on a single trial
+  (n = 325, 122, 65, 205). Doxepin 140.1 is the only drug the authors call inconsistent — 93.2, 181.3
+  and 196.3 across sensitivity analyses. **Duloxetine has a row but every cell is `n.a.`**;
+  desvenlafaxine, vortioxetine, vilazodone and levomilnacipran do not appear in the paper at all.
 
 Nine drugs in the current cohort have no value, which makes a total that includes them NA: duloxetine
 (84 subjects), desvenlafaxine (66), vortioxetine (29), vilazodone (7), esketamine (2), and one subject
@@ -417,6 +614,7 @@ move together.
 **P0 — correctness bugs**
 
 1. Swap the two aripiprazole LAI factors in `med_idx_drug_equivalent_dose_leucht` (547 ↔ 723).
+   **Confirmed 2026-12-28 from both printed sources independently (section 0.3) — no longer an inference.**
 2. Move the asenapine-patch entries from `med_id` 732 to 729 in both tables.
 3. Decide how LAIs should be converted at all; at minimum stop reusing the oral per-mg factor, and
    record the injection interval rather than relying on `med_frequency_per_month`.
@@ -437,6 +635,18 @@ move together.
 15. Add flunitrazepam 0.5 and clotiazepam 10; both appear in the cohort today.
 16. Fix lemborexant's class in REDCap (it is not a benzodiazepine) and add an explicit exclusion list.
 
+**P1b — added 2026-12-28, from the papers**
+
+16b. Decide the ICSAD rescaling convention and state it (section 0.5). Divide-by-6, the sources' own
+     chlorpromazine ratio, is applied now; it is reversible but should be a reviewer's choice.
+16c. Give perphenazine 8 and thiothixene 4 a source or replace them — they match nothing published
+     (section 0.1). Published options: perphenazine 8.9 (Davis 1974), 10 (Maudsley, DDD), 5 (Gardner);
+     thiothixene 5.2 (Davis 1974), 5.0 (Gardner), 10 (DDD).
+16d. Decide cariprazine on the 13th-edition figures: Maudsley and ICSAD-2 now agree near 1.0–1.5 and
+     our 0.75 matches neither (section 0.6).
+16e. Decide whether the pipeline should divide an injection by its interval, as Leucht does, rather
+     than by 30.4375 (section 0.2) — and consider ICSAD-2 Table 3 as the LAI scheme (section 0.8).
+
 **P2 — structure**
 
 17. **Done 2026-12-24** — every entry in `lib/equivalents/*.json` carries `source`, `status`, a note
@@ -449,6 +659,10 @@ move together.
     tables, or is listed in an explicit "deliberately absent" set with a reason. Half of this exists —
     the data files carry `excluded` lists — but nothing enforces them, so a new `med_id` can still
     arrive unfactored and unnoticed. **Not done.**
+22. **Done 2026-12-28** — every entry carries a `verified` block (source, locus, date, what the source
+    prints), rendered in the expanded row, and `lib/__tests__/equivalents-verified.test.ts` fails the
+    build if anything claims `status: "verified"` without one. That test is what would have caught the
+    Davis attribution.
 20. Add a Z-drug-only exposure term alongside the pooled benzodiazepine total, and report the
     cohort total under Ashton and under VA/DoD. 18 subjects are benzodiazepine-exposed via Z-drugs
     alone, and Ashton runs ~2× VA/DoD for the four most-prescribed drugs.

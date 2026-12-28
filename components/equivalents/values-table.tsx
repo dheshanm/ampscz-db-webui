@@ -22,6 +22,7 @@ import {
   getSource,
   NEEDS_REVIEW,
   tableDisplay,
+  type Verification,
 } from "@/lib/medication-equivalents";
 import { cn, HIT_AREA } from "@/lib/utils";
 import { useArrival } from "./linked-row";
@@ -370,6 +371,7 @@ function Details({ entry, table }: { entry: EquivalenceEntry; table: Equivalence
       <div className="space-y-3">
         {entry.note && <p className="text-sm leading-relaxed">{entry.note}</p>}
         <Citation id={entry.source} />
+        <Checked entry={entry} />
         <p className="text-muted-foreground">
           {table.keyedBy === "med_id" ? "med_id" : "Looked up as"} <code className="text-foreground">{entry.key}</code>
         </p>
@@ -408,12 +410,55 @@ function Details({ entry, table }: { entry: EquivalenceEntry; table: Equivalence
             {others.map((a) => (
               <SourceRow key={a.source} table={table} value={a.value} inUse={entry.value}>
                 <SourceName id={a.source} />
+                <CheckMark verified={a.verified} />
               </SourceRow>
             ))}
           </tbody>
         </table>
       )}
     </div>
+  );
+}
+
+/**
+ * That a comparison value was read against its own source, and where.
+ *
+ * A tick rather than a line: the comparison table has four columns already, and what a reviewer
+ * needs at a glance is only whether anyone checked. The locus is in the tooltip. An alternative
+ * without evidence shows nothing, so the gap reads as a gap.
+ */
+function CheckMark({ verified }: { verified?: Verification }) {
+  if (!verified) return null;
+  const where = `Checked against ${getSource(verified.source)?.short ?? verified.source}, ${verified.locus} — ${verified.date}${verified.printed ? `. Printed there as ${verified.printed}` : ""}`;
+  return (
+    <span title={where} className="ml-1 inline-flex align-middle text-muted-foreground">
+      <Check aria-hidden className="size-3" />
+      <span className="sr-only">{where}</span>
+    </span>
+  );
+}
+
+/**
+ * Which printed table this value was read against, and when.
+ *
+ * The page's weak point was that "Verified" rested on nobody's signature. Naming the page a
+ * reviewer can open turns the claim into something they can refute in a minute.
+ */
+function Checked({ entry }: { entry: EquivalenceEntry }) {
+  const v = entry.verified;
+  if (!v) return null;
+  return (
+    <p className="flex items-baseline gap-1.5 text-muted-foreground">
+      <Check aria-hidden className="size-3 shrink-0 self-center" />
+      <span>
+        Checked against <SourceName id={v.source} />, {v.locus} — {v.date}
+        {v.printed && (
+          <>
+            . Printed there as <span className="text-foreground">{v.printed}</span>
+          </>
+        )}
+      </span>
+    </p>
   );
 }
 
