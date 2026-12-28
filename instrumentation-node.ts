@@ -1,3 +1,4 @@
+import { annotationsReady } from "@/lib/annotations/migrate";
 import { readAuthConfig } from "@/lib/auth-config";
 
 /** Checks the settings at server start. If this only threw, Next.js would keep running and answer every request with a 500. */
@@ -7,3 +8,6 @@ try {
   console.error(`\n${(error as Error).message}\n`);
   process.exit(1);
 }
+
+/** Not awaited, and no reason to stop: without its own tables, the app still shows the forms. Later uses try again. */
+annotationsReady().catch((error) => console.error("Flags, featured subjects and comments are unavailable:", error));

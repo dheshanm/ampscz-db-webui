@@ -70,6 +70,21 @@ Optional, and controlled by environment variables only (see `.env.example`). It 
 - The build doesn't know whether sign-in is on. Read the request (`headers()`, `connection()`) before the settings, or the answer is baked into the static page.
 - Without a session store, single sessions can't be revoked. Someone removed at the provider keeps access until their session ends, and a copied cookie outlives signing out. To end all sessions, change `BETTER_AUTH_SECRET`.
 - Signing out doesn't end the provider's own session.
+- better-auth's own user IDs change after a restart. `Viewer.user.id` is the provider's ID (`sub`), which doesn't. Names and IDs only come from the provider: `/api/auth/update-user` is switched off.
+
+## The app's own tables
+
+What users write is kept in a Postgres schema that belongs to this app, `lib/annotations/`. (So far only the tables; the features that use them follow.)
+
+| Server | Schema |
+|---|---|
+| Production with sign-in | `webui` |
+| Anything else: development, `pnpm start` without a login | `webui_dev`, with "Guest" as the author |
+
+- **Migrations** run when the server starts, with Kysely's migrator. To change a table, add a file in `lib/annotations/migrations/` and list it in `index.ts`. Never change a deployed one, and only add, so that older code still runs after a rollback.
+- If the tables can't be created or reached, the log says so and the forms still work. The next use tries again.
+- Nothing refers to the pipeline's tables with a foreign key: it deletes and rebuilds rows, which would fail or take the comments along. Check IDs in the app when writing.
+- The author comes from `getAuthor()` (`lib/session.ts`), never from the browser.
 
 ## Stack
 
@@ -115,6 +130,7 @@ Top-level sections go in `NAV` in `components/nav/app-sidebar.tsx`.
 
 ## Security
 
-- The app only reads: every DB session sets `default_transaction_read_only=on` and a 30 s `statement_timeout`.
-- Use a dedicated SELECT-only role, not the pipeline's account.
+- Forms data is only read: every session of `lib/db.ts` sets `default_transaction_read_only=on` and a 30 s `statement_timeout`.
+- Only `lib/annotations/db.ts` can write. Its `search_path` is the app's own schema, but that is no access control: the role should be allowed nothing else.
+- Use dedicated roles, not the pipeline's account: a SELECT-only one for `DATABASE_URL`, and one that owns the app's schema for `WEBUI_DATABASE_URL` (see [`deploy/README.md`](deploy/README.md)).
 - Without sign-in, keep the app on 127.0.0.1. With it, any account that the provider lets into the application sees all data; there are no roles. Identifier fields aren't in the DB (REDCap doesn't export them), so the UI shows all values as stored.

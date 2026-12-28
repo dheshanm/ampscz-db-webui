@@ -44,6 +44,22 @@ nginx -t && systemctl enable --now nginx
 firewall-cmd --permanent --add-service=http --add-service=https && firewall-cmd --reload
 ```
 
+## Database
+
+The app keeps what users write in its own schema, `webui`, and creates and updates it at the start. **The pipeline can't recreate this data, so it needs a backup**, unlike the rest of the database:
+
+```bash
+pg_dump -h pnl-postgres-1.partners.org -U pipeline -d ampscz_db -n webui -Fc -f webui-$(date +%F).dump
+```
+
+Without `WEBUI_DATABASE_URL`, it uses the account of `DATABASE_URL`, which needs `CREATE` on the database. Better is a role that can do nothing else. As a Postgres administrator:
+
+```sql
+CREATE ROLE webui_rw LOGIN PASSWORD '…';
+CREATE SCHEMA IF NOT EXISTS webui AUTHORIZATION webui_rw;
+-- If the app has already created the schema with another account, change the owner of the schema and its tables instead.
+```
+
 ## Update
 
 ```bash
@@ -58,8 +74,11 @@ podman tag localhost/ampscz-db-webui:<hash> localhost/ampscz-db-webui:current
 systemctl restart ampscz-db-webui
 ```
 
+The tables of the `webui` schema stay as they are: migrations only add, so older versions can use them. The log then names the migrations it doesn't know.
+
 ## Troubleshooting
 
+- "Flags, featured subjects and comments are unavailable" in the log: the `webui` schema couldn't be created or reached. The forms still work, and the next use tries again.
 - `journalctl -u ampscz-db-webui`: the container exits at once if the sign-in settings are missing or incomplete, and names them.
 - "The sign-in service can't be reached": the app couldn't load the discovery URL. It retries on the next sign-in. `unable to get local issuer certificate` in the log means `root_ca.crt` is missing or wrong.
 - Sign everyone out: change `BETTER_AUTH_SECRET` and restart.
