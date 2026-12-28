@@ -16,9 +16,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { type CommentText, docToComment } from "@/lib/annotations/comment-text";
 import type { Suggestion } from "@/lib/annotations/refs";
 import { COMMENT_MAX, refKey } from "@/lib/annotations/validate";
+import { familyByKey } from "@/lib/medications";
 import { recordPathMatch } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { type MentionAttrs, MentionList, MentionMenu } from "./mention-menu";
+import { SQUARE, squareFill } from "../medications/class-square";
 import { MENTION } from "./ref-link";
 
 /** Keeps what is meant (a RefKey), also through copy and paste. The server checks it. */
@@ -40,6 +42,12 @@ const RefMention = Mention.extend<MentionOptions<Suggestion, MentionAttrs>>({
         default: "",
         parseHTML: (el) => el.getAttribute("data-label"),
         renderHTML: ({ label }) => ({ "data-label": label }),
+      },
+      /** Only for the look: isn't sent. */
+      family: {
+        default: null,
+        parseHTML: (el) => familyByKey(el.getAttribute("data-family"))?.key ?? null,
+        renderHTML: ({ family }) => (family ? { "data-family": family } : {}),
       },
     };
   },
@@ -89,6 +97,12 @@ export default function Composer({
       Placeholder.configure({ placeholder: label }),
       RefMention.configure({
         HTMLAttributes: { class: MENTION },
+        renderHTML: ({ options, node }) => {
+          const family = familyByKey(node.attrs.family);
+          const square = family ? [["span", { class: SQUARE, style: `background: ${squareFill(family)}` }]] : [];
+          // Together, as in ./ref-link
+          return ["span", options.HTMLAttributes, ["span", { class: "whitespace-nowrap" }, ...square, "@"], node.attrs.label];
+        },
         deleteTriggerWithBackspace: true,
         suggestion: menu.suggestion,
       }),

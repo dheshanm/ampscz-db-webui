@@ -5,8 +5,10 @@ import { useSearchParams } from "next/navigation";
 import Link from "@/components/nav/app-link";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import type { ThreadRef } from "@/lib/annotations/refs";
+import { familyByKey } from "@/lib/medications";
 import { pickScope, withScope } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { ClassSquare } from "../medications/class-square";
 
 /** Look of a mention, in the text box and in a comment. */
 export const MENTION = "rounded bg-muted px-1 py-px font-medium box-decoration-clone";
@@ -15,6 +17,7 @@ const KINDS = { drug: "Medication", entry: "Medication entry", variable: "Variab
 
 /** Link to what a comment refers to. Pointing at it shows what the data has now. */
 export function RefLink({ to }: { to: ThreadRef }) {
+  const family = familyByKey(to.family);
   const scope = pickScope(Object.fromEntries(useSearchParams()));
   return (
     <HoverCard openDelay={250} closeDelay={100}>
@@ -28,7 +31,11 @@ export function RefLink({ to }: { to: ThreadRef }) {
             to.key.kind === "variable" && "font-mono text-xs",
           )}
         >
-          {to.inline && "@"}
+          {/* Or the square could be left behind at the end of a line. */}
+          <span className="whitespace-nowrap">
+            {family && <ClassSquare family={family} />}
+            {to.inline && "@"}
+          </span>
           {to.label}
           {to.problem && (
             <>
@@ -39,7 +46,10 @@ export function RefLink({ to }: { to: ThreadRef }) {
         </Link>
       </HoverCardTrigger>
       <HoverCardContent className="w-80 text-xs" collisionPadding={8}>
-        <p className="text-muted-foreground">{KINDS[to.key.kind]}</p>
+        <p className="text-muted-foreground">
+          {KINDS[to.key.kind]}
+          {family && ` · ${family.label}`}
+        </p>
         <p className="mb-1.5 font-medium wrap-anywhere">{to.label}</p>
         {to.problem && <p className="mb-1.5 text-amber-700 dark:text-amber-400">Changed since the comment. {to.problem}</p>}
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">

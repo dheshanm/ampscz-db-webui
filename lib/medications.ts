@@ -341,6 +341,9 @@ export function classFamily(medClass: string | null | undefined): ClassFamily {
   return FAMILIES[CLASS_TO_FAMILY[(medClass ?? "").toUpperCase()] ?? "other"];
 }
 
+/** By `key`. Null for a key that doesn't exist. */
+export const familyByKey = (key: string | null | undefined): ClassFamily | null => (key && FAMILIES[key]) || null;
+
 /* ------------------------------------------------------------------ rows */
 
 export type RowKind = "range" | "ongoing" | "openStart" | "openEnd" | "undated";
@@ -362,6 +365,9 @@ export interface TimelineRow {
   startDay: number | null;
   endDay: number | null;
 }
+
+/** Special code (111 / 777 / 888): medication unknown or not coded. */
+export const isUnknownMed = (r: TimelineRow) => r.family.key === "unknown";
 
 export interface SubjectMedications {
   rows: TimelineRow[];

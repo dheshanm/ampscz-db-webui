@@ -5,7 +5,7 @@ import { type MedRow, toTimelineRows } from "../medications";
 import { MIGRATIONS } from "../annotations/migrations";
 import { pageLabel } from "../annotations/page-label";
 import { keyToRow, rowToKey } from "../annotations/ref-rows";
-import { matchSuggestions, medicationSuggestions, type RefKey, refId } from "../annotations/refs";
+import { matchedMember, matchSuggestions, medicationSuggestions, type RefKey, refId } from "../annotations/refs";
 import { annotationSchema } from "../annotations/schema-name";
 import { initials } from "../annotations/thread";
 import { COMMENT_MAX, commentInput, editInput, featureInput, isPageOf } from "../annotations/validate";
@@ -232,8 +232,59 @@ describe("references", () => {
     expect(matchSuggestions(all, "RISP 4 mg", 9)).toHaveLength(1);
     // Not "all 2 entries"
     expect(matchSuggestions(all, "risp 2 mg", 9).map((s) => s.key.kind)).toEqual(["entry"]);
-    expect(matchSuggestions(all, "", 2)).toHaveLength(2);
+    expect(matchSuggestions(all, "", 2)).toHaveLength(3);
     expect(matchSuggestions(all, "home", 9)).toEqual([]);
+  });
+
+  const ativan = { medId: 201, medName: "lorazepam/Ativan", medClass: "BENZODIAZEPINE", start: "2024-05-01" };
+  const antihistamine = {
+    medId: 525,
+    medName: "antihistamines: Benadryl Allergy Sinus, cetirizine/Zyrtec, loratadine/Claritin",
+    medClass: "OTHER",
+    medIdx: 7,
+    start: "2022-09-15",
+  };
+
+  it("start with matches at the start of a word, with a drug and its entries together", () => {
+    const all = suggest(med({ ...ativan, medIdx: 2 }), med({ ...ativan, medIdx: 3, dosage: 5 }), med(antihistamine));
+    expect(matchSuggestions(all, "at", 9).map((s) => s.name)).toEqual([...Array(3).fill("lorazepam/Ativan"), "antihistamines"]);
+    expect(matchSuggestions(all, "ativan 5", 9).map((s) => s.key.kind)).toEqual(["entry"]);
+  });
+
+  it("have a short name for a code that lists its drugs, and say which one was found", () => {
+    const [s] = suggest(med(antihistamine));
+    expect(s.label).toBe("antihistamines · 2 mg · 2022-09-15 to 2024-06-12");
+    expect(matchedMember(s, ["at"])).toBe("loratadine/Claritin");
+    expect(matchedMember(s, ["zyr"])).toBe("cetirizine/Zyrtec");
+    expect(matchedMember(s, ["antihist"])).toBeNull();
+    expect(matchedMember(s, ["20"])).toBeNull();
+  });
+
+  it("are in the order of the classes, then by start", () => {
+    const all = suggest(
+      med({ ...ativan, medIdx: 2, start: "2020-01-01" }),
+      med({ medId: 305, medIdx: 3, start: "2024-05-01" }),
+      med({}),
+    );
+    expect(all.map((s) => s.family)).toEqual(["antipsychotic", "antipsychotic", "benzodiazepine"]);
+    expect(all.map((s) => s.key.kind !== "variable" && s.key.medId)).toEqual([12, 305, 201]);
+  });
+
+  it("know their place among the dated entries of the drug", () => {
+    const all = suggest(
+      med({ medIdx: 1, start: "2024-07-01", end: null, stopped: false }),
+      med({ medIdx: 2, start: "2001-01-01", end: "2002-01-01" }),
+      med({ medIdx: 3, start: null, end: null }),
+      med({ ...ativan, medIdx: 4 }),
+    );
+    expect(all.map((s) => [s.key.kind, s.dates, s.steps])).toEqual([
+      ["drug", undefined, { at: [0, 1], of: 2 }],
+      ["entry", "2001-01-01 to 2002-01-01", { at: [0], of: 2 }],
+      ["entry", expect.stringMatching("2024-07-01"), { at: [1], of: 2 }],
+      ["entry", "no dates", { at: [], of: 2 }],
+      ["drug", "2024-05-01 to 2024-06-12", { at: [0], of: 1 }],
+    ]);
+    expect(medicationSuggestions([])).toEqual([]);
   });
 
   it("are the same after being stored", () => {

@@ -22,6 +22,6 @@ async function formVariables(subject: string, event: string, form: string): Prom
   if (!event || !form || !(await getFormRecord(subject, event, form))) return [];
   return (await getFormFields(form)).map((f) => {
     const key = { kind: "variable" as const, event, form, field: f.name };
-    return { key, label: variableLabel(key), detail: f.label.replace(/\s+/g, " ").slice(0, MAX_LABEL) };
+    return { key, label: variableLabel(key), name: f.name, detail: f.label.replace(/\s+/g, " ").slice(0, MAX_LABEL) };
   });
 }

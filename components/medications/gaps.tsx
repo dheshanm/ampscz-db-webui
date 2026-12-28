@@ -1,14 +1,20 @@
 import { BadgeCheck } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { PressButton } from "@/components/press-button";
-import { affectsDoseMeasures, type FieldState, fieldStates, type Gap, GAPS, rowGaps, type TimelineRow } from "@/lib/medications";
+import {
+  affectsDoseMeasures,
+  type FieldState,
+  fieldStates,
+  type Gap,
+  GAPS,
+  isUnknownMed,
+  rowGaps,
+  type TimelineRow,
+} from "@/lib/medications";
 import { cn } from "@/lib/utils";
 
 /** Warning text in a tooltip, which is dark in light mode and light in dark mode. */
 export const TOOLTIP_WARN = "font-medium text-amber-300 dark:text-amber-700";
-
-/** Special code (111 / 777 / 888): medication unknown or not coded. */
-export const isUnknownMed = (r: TimelineRow) => r.family.key === "unknown";
 
 export const hatch = (color: string) =>
   `repeating-linear-gradient(135deg, ${color} 0 3px, color-mix(in srgb, ${color} 25%, transparent) 3px 6px)`;

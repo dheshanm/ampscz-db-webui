@@ -56,6 +56,7 @@ import {
   type Highlight,
   isIntermittent,
   isNoMeds,
+  isUnknownMed,
   type LastUpdates,
   matchesHighlight,
   noMedsPeriods,
@@ -87,7 +88,7 @@ import { ExposureCurve } from "./exposure-curve";
 import { ExposureLegend } from "./exposure-legend";
 import { ExposurePanel, type Jump, type RangeLength } from "./exposure-panel";
 import { HitArea } from "./hit-area";
-import { barFill, countGaps, FieldCell, FILLS, GapSummary, isUnknownMed, MissingChip, TOOLTIP_WARN } from "./gaps";
+import { barFill, countGaps, FieldCell, FILLS, GapSummary, MissingChip, TOOLTIP_WARN } from "./gaps";
 import { LastUpdated, NO_DATA_SHADE } from "./last-updated";
 import { Legend } from "./legend";
 import { MedTable } from "./med-table";

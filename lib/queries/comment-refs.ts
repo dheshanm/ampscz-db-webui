@@ -6,6 +6,7 @@ import {
   entryLabel,
   entryText,
   type Fact,
+  mentionName,
   type RefInfo,
   type RefKey,
   variableLabel,
@@ -54,7 +55,8 @@ export async function describeRefs(subjectId: string, keys: RefKey[]): Promise<R
           if (own.length === 0) return missing(path, "This medication is no longer in the subject's data.");
           const facts = own.slice(0, MAX_ENTRIES).map((r) => fact(entryDates(r), doseText(r) ? doseKey(r.med) : "dose missing"));
           if (own.length > MAX_ENTRIES) facts.push(fact("", `and ${own.length - MAX_ENTRIES} more`));
-          return { label: rowName(own[own.length - 1]), path, facts, problem: null };
+          const latest = own[own.length - 1];
+          return { label: rowName(latest), path, facts, family: latest.family.key, problem: null };
         }
         case "entry": {
           const row = rows.find((r) => medKey(r.med) === medKey(key));
@@ -70,7 +72,9 @@ export async function describeRefs(subjectId: string, keys: RefKey[]): Promise<R
               fact("Dates", entryDates(row)),
               ...(indication ? [fact("Indication", indication)] : []),
             ],
-            problem: row.med.medId === key.medId ? null : `This entry now is: ${rowName(row)}, ${entryText(row)}.`,
+            // The class of the drug that is there now would be wrong for the one mentioned.
+            family: row.med.medId === key.medId ? row.family.key : null,
+            problem: row.med.medId === key.medId ? null : `This entry now is: ${mentionName(row)}, ${entryText(row)}.`,
           };
         }
         case "variable": {
@@ -84,6 +88,7 @@ export async function describeRefs(subjectId: string, keys: RefKey[]): Promise<R
             facts: [fact("Label", pipeText(field.label, {})), fact("Value", displayValue(field, record.data) || "empty")].filter(
               (f) => f.value,
             ),
+            family: null,
             problem: null,
           };
         }
@@ -92,4 +97,4 @@ export async function describeRefs(subjectId: string, keys: RefKey[]): Promise<R
   );
 }
 
-const missing = (path: string, problem: string): RefInfo => ({ label: "", path, facts: [], problem });
+const missing = (path: string, problem: string): RefInfo => ({ label: "", path, facts: [], family: null, problem });

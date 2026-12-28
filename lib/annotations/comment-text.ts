@@ -38,12 +38,14 @@ export function splitMentions<T>(text: string, refs: T[]): (string | T)[] {
     .filter((p) => p !== "");
 }
 
-export function commentToDoc(body: string, refs: { key: RefKey; label: string }[]): JSONContent {
+export function commentToDoc(body: string, refs: { key: RefKey; label: string; family?: string | null }[]): JSONContent {
   let used = 0;
   const line = (text: string): JSONContent => {
     const own = refs.slice(used, (used += text.split(MENTION_CHAR).length - 1));
     const content = splitMentions(text, own).map((p) =>
-      typeof p === "string" ? { type: "text", text: p } : { type: "mention", attrs: { ref: p.key, label: p.label } },
+      typeof p === "string"
+        ? { type: "text", text: p }
+        : { type: "mention", attrs: { ref: p.key, label: p.label, family: p.family ?? null } },
     );
     return { type: "paragraph", content };
   };
