@@ -1,24 +1,17 @@
 "use client";
 
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, useState } from "react";
 import { useExploreParams } from "@/components/explore/use-explore-params";
 import type { DateBin } from "@/lib/date-bins";
 import { type Counts, total } from "@/lib/explore-analysis";
 import type { Group } from "@/lib/explore-groups";
 import { cn } from "@/lib/utils";
-
-const MOVES: Record<string, [number, number]> = {
-  ArrowUp: [-1, 0],
-  ArrowDown: [1, 0],
-  ArrowLeft: [0, -1],
-  ArrowRight: [0, 1],
-};
+import { useGridKeys } from "./use-grid-keys";
 
 /** Groups × periods, shaded by count: for more groups than colors can tell apart. One tab stop; arrow keys move. */
 export function CountGrid({ groups, bins }: { groups: Group[]; bins: (DateBin & { counts: Counts })[] }) {
   const { bar, group, pick } = useExploreParams();
-  const table = useRef<HTMLTableElement>(null);
-  const [active, setActive] = useState<[number, number]>([0, 0]);
+  const { table, row, col, move, cellProps } = useGridKeys(groups.length, bins.length);
   const [hover, setHover] = useState<[number, number] | null>(null);
 
   const max = bins.reduce((m, b) => Math.max(m, ...groups.map((g) => b.counts[g.key] ?? 0)), 1);
@@ -31,8 +24,6 @@ export function CountGrid({ groups, bins }: { groups: Group[]; bins: (DateBin & 
   const steps = [...new Set([1, ...[0.25, 0.5, 0.75, 1].map((f) => Math.max(1, Math.round(max * f * f)))])];
   const count = (r: number, c: number) => bins[c]?.counts[groups[r]?.key] ?? 0;
   const labelEvery = Math.max(1, Math.ceil(bins.length / 10));
-  const row = Math.min(active[0], groups.length - 1);
-  const col = Math.min(active[1], bins.length - 1);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -40,13 +31,7 @@ export function CountGrid({ groups, bins }: { groups: Group[]; bins: (DateBin & 
       if (count(row, col)) pick(bins[col].key, groups[row].key);
       return;
     }
-    const move = MOVES[e.key];
-    if (!move) return;
-    e.preventDefault();
-    const r = Math.max(0, Math.min(groups.length - 1, row + move[0]));
-    const c = Math.max(0, Math.min(bins.length - 1, col + move[1]));
-    setActive([r, c]);
-    table.current?.querySelector<HTMLElement>(`[data-cell="${r}-${c}"]`)?.focus();
+    move(e);
   };
 
   return (
@@ -102,13 +87,12 @@ export function CountGrid({ groups, bins }: { groups: Group[]; bins: (DateBin & 
                   return (
                     <td
                       key={b.key}
-                      data-cell={`${r}-${c}`}
-                      tabIndex={r === row && c === col ? 0 : -1}
+                      {...cellProps(r, c)}
                       aria-label={`${g.label}, ${b.label}: ${n} records`}
                       aria-selected={picked}
                       onMouseEnter={() => setHover([r, c])}
                       onFocus={() => {
-                        setActive([r, c]);
+                        cellProps(r, c).onFocus();
                         setHover([r, c]);
                       }}
                       onClick={() => n && pick(b.key, g.key)}

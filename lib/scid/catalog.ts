@@ -775,7 +775,7 @@ const mood: Diagnosis[] = [
 
 /* --------------------------------------------------------------- substance */
 
-const USE_CRITERIA = [
+export const USE_CRITERIA = [
   "More or longer than intended",
   "Wants or fails to cut down",
   "Much time spent",

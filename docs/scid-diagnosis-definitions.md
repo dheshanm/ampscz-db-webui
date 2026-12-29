@@ -1,4 +1,4 @@
-# How the Diagnoses tab reads the SCID-5
+# How the Diagnoses tab and the form summary read the SCID-5
 
 Form: `scid5_psychosis_mood_substance_abuse`. All variables start with `chrscid_`, left out below.
 The rules are data in `lib/scid/catalog.ts`; `pnpm test:scid` checks them against the database (read-only).
@@ -73,6 +73,16 @@ two) and `b23` (never any psychotic symptoms).
 
 - Baseline, Month 12, Month 24 and conversion. A conversion visit stands where its interview date puts it.
 - Records without any rating read "No SCID" with the recorded reason. Those at other visits are left out.
+
+## Summary above the form
+
+Same rules, for one visit (`lib/scid/visit.ts`).
+
+- **New since …**: met at this visit, coded "not met" at the previous SCID, and not met at any earlier one. If the previous SCID didn't
+  assess it, nothing is said.
+- **Counts**: symptoms or criteria coded 3, counted from the items; shown if there is at least one. The line marks the cutoff: 5 of 9
+  depressive symptoms, 3 of 7 manic or hypomanic ones (4 if the mood is only irritable), 2 criteria of a use disorder. Reaching it isn't
+  a diagnosis: duration, impairment and exclusions count too.
 
 ## Where checkboxes are stored
 

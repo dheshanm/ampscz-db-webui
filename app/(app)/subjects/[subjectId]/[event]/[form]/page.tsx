@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { FormRenderer } from "@/components/form-view/form-renderer";
 import { type FormItem, FormSidebar } from "@/components/form-view/form-sidebar";
+import { FormWidget } from "@/components/form-view/form-widget";
 import { type TimepointItem, TimepointBar } from "@/components/form-view/timepoint-bar";
 import { TimelineBanner } from "@/components/medications/timeline-banner";
 import Link from "@/components/nav/app-link";
@@ -161,6 +162,8 @@ async function FormContent({ params, searchParams }: Pick<Props, "params" | "sea
           </div>
 
           {meds.length > 0 && <TimelineBanner subjectId={subjectId} scope={scope} />}
+
+          {record && <FormWidget form={form} subjectId={subjectId} event={event} scope={scope} values={values} />}
 
           {wanted && !linked && (
             <Notice>

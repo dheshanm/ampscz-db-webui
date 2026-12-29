@@ -15,6 +15,7 @@ import { type DiagnosisRow, isNotable, type RatingRow, type SectionRows, type Sy
 import { cn } from "@/lib/utils";
 import { ScidLegend } from "./legend";
 import { DiagnosisMark, type DiagnosisMarkKind, markOf, MISSING_FILL, RATING_LABELS, RatingMark } from "./marks";
+import { OutcomeCard, outcomeDetails, outcomeText } from "./outcome";
 import { useDiagnosesParams } from "./use-diagnoses-params";
 
 export interface VisitColumn {
@@ -259,29 +260,9 @@ const TINTS: Partial<Record<DiagnosisMarkKind, string>> = {
   past: "color-mix(in oklab, var(--viz-1) 5%, transparent)",
 };
 
-/** In a few words; what "current" means for the diagnosis is in the tooltip. */
-function outcomeText({ group }: DiagnosisRow, o: VisitOutcome): string {
-  switch (o.state) {
-    case "met":
-      if (group === "substance") return o.time === "current" ? "Past year" : "Earlier";
-      return o.time === "current" ? "Current" : o.time === "past" ? "Past" : "Met";
-    case "unclear":
-      return "Unclear";
-    case "notMet":
-      return o.partial ? "Not in the past year" : "Not met";
-    default:
-      return "Not assessed";
-  }
-}
-
-function secondLine(row: DiagnosisRow, o: VisitOutcome): string | null {
-  const count = o.state === "met" && o.count ? [`${o.count.n} of ${o.count.of} criteria`] : [];
-  return [...count, ...o.details].join(" · ") || null;
-}
-
 function OutcomeCell({ row, outcome: o, visit }: { row: DiagnosisRow; outcome: VisitOutcome; visit: VisitColumn }) {
   const kind = markOf(o);
-  const second = secondLine(row, o);
+  const second = outcomeDetails(o);
   const text = outcomeText(row, o);
   const met = o.state === "met";
   return (
@@ -302,32 +283,7 @@ function OutcomeCell({ row, outcome: o, visit }: { row: DiagnosisRow; outcome: V
             {second && <span className="mt-0.5 block pl-4.5 text-muted-foreground">{second}</span>}
           </Link>
         </TooltipTrigger>
-        <TooltipCard className="max-w-72 space-y-1">
-          <div className="font-medium">
-            {row.label} · {eventLabel(visit.event)}
-          </div>
-          {met && (
-            <div>
-              Met.{" "}
-              {o.time === null
-                ? "The form doesn’t say whether it is current."
-                : `${o.time === "current" ? row.current : row.past}.`}
-            </div>
-          )}
-          {o.state === "notAssessed" && <div>Nothing recorded at this visit settles it.</div>}
-          {o.state === "notMet" && (
-            <div>{o.partial ? `Not met in the ${row.current.toLowerCase()}; the time before wasn’t assessed.` : "Not met."}</div>
-          )}
-          {o.reason && <div>{o.reason}</div>}
-          {o.metEarlier && (
-            <div>
-              Met at {eventLabel(o.metEarlier)}. Later SCIDs ask for updates since the last one, so earlier episodes may not have
-              been asked about again.
-            </div>
-          )}
-          {second && met && <div className="text-muted-foreground">{second}</div>}
-          <div className="font-mono text-[11px] text-muted-foreground">{o.field}</div>
-        </TooltipCard>
+        <OutcomeCard diagnosis={row} outcome={o} event={visit.event} />
       </Tooltip>
     </td>
   );
