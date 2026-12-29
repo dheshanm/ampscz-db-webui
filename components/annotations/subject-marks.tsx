@@ -56,7 +56,9 @@ function NotesButton({ n }: { n: number }) {
 
 /** Saves nothing itself: the flag is set and cleared in the panel, where the reason for it is. */
 function FlagButton({ subjectId, flag }: Pick<Thread, "subjectId" | "flag">) {
-  const { open, write, openToRead } = useNotes();
+  const { open, setOpen, write, openToRead, about } = useNotes();
+  // With the panel open on a subject without a flag, the button first turns to flagging it.
+  const showing = open && (flag !== null || about[subjectId]?.kind === "flag");
 
   const showFlag = () => {
     flushSync(openToRead);
@@ -69,6 +71,8 @@ function FlagButton({ subjectId, flag }: Pick<Thread, "subjectId" | "flag">) {
         <Button
           variant="outline"
           size="icon-sm"
+          aria-expanded={showing}
+          aria-controls={NOTES_PANEL_ID}
           aria-label={flag ? "Flagged: show why, or clear the flag" : "Flag this subject"}
           className={cn(
             "[&_svg]:size-3.5",
@@ -76,13 +80,19 @@ function FlagButton({ subjectId, flag }: Pick<Thread, "subjectId" | "flag">) {
             // The line between the buttons belongs to this one, but is part of the other's outline too.
             open && "border-r-foreground/50 dark:border-r-foreground/50",
           )}
-          onClick={flag ? showFlag : () => write(subjectId, { kind: "flag" })}
+          onClick={() => {
+            if (showing) setOpen(false);
+            else if (flag) showFlag();
+            else write(subjectId, { kind: "flag" });
+          }}
         >
           <Flag />
         </Button>
       </TooltipTrigger>
       <TooltipContent>
-        {flag ? (
+        {showing ? (
+          "Close notes"
+        ) : flag ? (
           <span className="grid gap-0.5">
             {flag.note && <span className="line-clamp-4 wrap-anywhere">{flag.note.text}</span>}
             <span className={flag.note ? "opacity-70" : undefined}>
