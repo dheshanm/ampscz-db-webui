@@ -56,7 +56,7 @@ function NotesButton({ n }: { n: number }) {
 
 /** Saves nothing itself: the flag is set and cleared in the panel, where the reason for it is. */
 function FlagButton({ subjectId, flag }: Pick<Thread, "subjectId" | "flag">) {
-  const { write, openToRead } = useNotes();
+  const { open, write, openToRead } = useNotes();
 
   const showFlag = () => {
     flushSync(openToRead);
@@ -71,7 +71,12 @@ function FlagButton({ subjectId, flag }: Pick<Thread, "subjectId" | "flag">) {
           variant="outline"
           size="icon-sm"
           aria-label={flag ? "Flagged: show why, or clear the flag" : "Flag this subject"}
-          className={cn("[&_svg]:size-3.5", flag ? cn(SELECTED, "[&_svg]:fill-current") : "text-muted-foreground")}
+          className={cn(
+            "[&_svg]:size-3.5",
+            flag ? cn(SELECTED, "[&_svg]:fill-current") : "text-muted-foreground",
+            // The line between the buttons belongs to this one, but is part of the other's outline too.
+            open && "border-r-foreground/50 dark:border-r-foreground/50",
+          )}
           onClick={flag ? showFlag : () => write(subjectId, { kind: "flag" })}
         >
           <Flag />
