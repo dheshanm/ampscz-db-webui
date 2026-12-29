@@ -106,6 +106,7 @@ remission, full remission.
 - There is none if nothing is rated at the visit.
 - **"Compared with"** is the last earlier visit with ratings, in the order above. It can be a conversion visit, or more than one planned
   visit back.
+- The grey bar behind a symptom is its severity at that earlier visit. "Was 4" is only written if it changed.
 - The tick beyond a bar (▴5) is the highest severity since the previous visit; at screening, the highest ever.
 
 ## Open points for the PIs
@@ -114,3 +115,5 @@ remission, full remission.
 2. Of 91 subjects with a recorded conversion, 59 have a visit at which the PSYCHS finds a psychosis for the first time. The tab shows both
    as recorded.
 3. Two subjects have a later visit at which the form no longer counts an earlier psychosis (`ac1` goes from 1 back to 0).
+4. Are the plain-language explanations in the tooltips right? They are in `lib/psychs/catalog.ts` (`text` of symptoms, criteria and totals,
+   `SYMPTOM_GROUP_TEXTS`, `STATUS_DETAILS`, `TERMS`). Those of the symptoms follow the questions that the form asks.

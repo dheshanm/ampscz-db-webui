@@ -1,6 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import Link from "@/components/nav/app-link";
+import { TooltipCard } from "@/components/tooltip-card";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventLabel } from "@/lib/events";
 import { formatStudyDay } from "@/lib/medications";
 import { cn } from "@/lib/utils";
@@ -134,34 +136,57 @@ export function RowName({
   open,
   onToggle,
   compact,
+  hint,
 }: {
   label: string;
   open: boolean;
   onToggle?: () => void;
   /** For tables with many low rows. */
   compact?: boolean;
+  /** What it means, as a tooltip. */
+  hint?: string;
 }) {
   const size = compact ? "py-1.5 text-xs" : "py-2 text-sm font-medium";
+  const name = onToggle ? (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className={cn(
+        "-ml-1.5 flex w-full cursor-pointer items-center gap-1 rounded-sm text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+        size,
+      )}
+    >
+      <ChevronRight
+        aria-hidden
+        className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
+      />
+      {label}
+    </button>
+  ) : (
+    <span
+      tabIndex={hint ? 0 : undefined}
+      className={cn(
+        "block pl-3",
+        size,
+        hint && "cursor-help rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+      )}
+    >
+      {label}
+    </span>
+  );
   return (
     <th scope="row" className={cn(FIRST, "py-0 align-top")}>
-      {onToggle ? (
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={onToggle}
-          className={cn(
-            "-ml-1.5 flex w-full cursor-pointer items-center gap-1 rounded-sm text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
-            size,
-          )}
-        >
-          <ChevronRight
-            aria-hidden
-            className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
-          />
-          {label}
-        </button>
+      {hint ? (
+        <Tooltip disableHoverableContent>
+          <TooltipTrigger asChild>{name}</TooltipTrigger>
+          <TooltipCard className="max-w-80 space-y-1">
+            <div className="font-medium">{label}</div>
+            <div className="font-normal">{hint}.</div>
+          </TooltipCard>
+        </Tooltip>
       ) : (
-        <span className={cn("block pl-3", size)}>{label}</span>
+        name
       )}
     </th>
   );

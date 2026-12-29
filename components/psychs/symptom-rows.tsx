@@ -54,7 +54,7 @@ export function SymptomRows({
   return (
     <>
       <tr>
-        <RowName label={s.label} open={open} onToggle={onToggle} compact />
+        <RowName label={s.label} open={open} onToggle={onToggle} compact hint={s.text} />
         {cells(String(s.n), (v, c) => (
           <SeverityCell symptom={s} visit={v} cell={c} />
         ))}

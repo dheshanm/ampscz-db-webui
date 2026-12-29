@@ -1,12 +1,14 @@
 "use client";
 
 import { Table2 } from "lucide-react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { RatingBar } from "@/components/charts/rating-bar";
 import { FieldLink } from "@/components/form-view/field-link";
 import { FormSummary, SummaryPart } from "@/components/form-view/form-summary";
+import { Hint } from "@/components/hint";
 import Link from "@/components/nav/app-link";
 import { fieldHref } from "@/components/subject/visit-table";
+import { TooltipCard } from "@/components/tooltip-card";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventLabel } from "@/lib/events";
@@ -21,12 +23,15 @@ import {
   type ScoreKey,
   SCORES,
   type Status,
+  STATUS_DETAILS,
   STATUS_LABELS,
   STATUS_TEXTS,
   type Symptom,
   SYMPTOM_GROUPS,
+  SYMPTOM_GROUP_TEXTS,
   type SymptomGroup,
   SYMPTOMS,
+  TERMS,
 } from "@/lib/psychs/catalog";
 import type { PsychsResult, VisitCriterion } from "@/lib/psychs/evaluate";
 import { longerPeak, type PsychsVisitSummary } from "@/lib/psychs/visit";
@@ -104,9 +109,19 @@ export function PsychsSummary({
         </>
       }
     >
-      <SummaryPart title="Result" text={since ? `Compared with ${since}` : "The first PSYCHS of this subject"}>
+      <SummaryPart
+        title="Result"
+        hint={
+          <>
+            <p>What the interview concludes at this visit: a status, and three totals of the past month.</p>
+            <p>{TERMS.chr}</p>
+            <p>{TERMS.interviews}</p>
+          </>
+        }
+        text={since ? `Compared with ${since}` : "The first PSYCHS of this subject"}
+      >
         <div className="flex flex-wrap items-stretch gap-x-6 gap-y-3">
-          <StatusCard result={r} previous={previous} place={place} />
+          <StatusCard result={r} previous={previous} event={event} place={place} />
           <dl className="flex flex-wrap gap-x-6 gap-y-3">
             {SCORE_KEYS.map((k) => (
               <Total key={k} score={k} result={r} previous={previous} />
@@ -117,8 +132,20 @@ export function PsychsSummary({
 
       <SummaryPart
         title="Symptoms"
+        hint={
+          <>
+            <p>The interviewer rates 15 positive symptoms from 0 (absent) to 6 (psychotic). {TERMS.positive}</p>
+            <p>Attenuated, 3 to 5: like a symptom of psychosis, but weaker.</p>
+          </>
+        }
         text="Highest severity in the past month, 0 to 6. The lines mark 3 (attenuated) and 6 (psychotic)."
       >
+        {since && (
+          <p className="mb-1 flex flex-wrap gap-x-4 gap-y-1 px-1.5 text-[11px] text-muted-foreground" aria-hidden>
+            <Key className="h-1.5 bg-(--viz-1)">{eventLabel(event)}</Key>
+            <Key className="h-3.5 bg-(--viz-before)">{since}</Key>
+          </p>
+        )}
         <div className="grid gap-x-8 gap-y-2 lg:grid-cols-2">
           {COLUMNS.map((groups) => (
             <div key={groups[0]}>
@@ -127,7 +154,8 @@ export function PsychsSummary({
                 return (
                   <section key={group}>
                     <h4 className="px-1.5 py-1 text-[11px] text-muted-foreground">
-                      {[SYMPTOM_GROUPS[group], elsewhere(formOfSymptom(r.version, symptoms[0].n))].filter(Boolean).join(" · ")}
+                      <Hint card={<p>{SYMPTOM_GROUP_TEXTS[group]}</p>}>{SYMPTOM_GROUPS[group]}</Hint>
+                      {elsewhere(formOfSymptom(r.version, symptoms[0].n)) && " · in the other form"}
                     </h4>
                     <ul>
                       {symptoms.map((s) => (
@@ -146,6 +174,12 @@ export function PsychsSummary({
 
       <SummaryPart
         title="Criteria met"
+        hint={
+          <>
+            <p>{TERMS.criteria}</p>
+            <p>{TERMS.chr}</p>
+          </>
+        }
         text={[elsewhere(formOfCriteria(r.version)) && "In the other form.", others && `Others: ${others}`]
           .filter(Boolean)
           .join(" ")}
@@ -168,38 +202,67 @@ export function PsychsSummary({
   );
 }
 
-function StatusCard({ result: r, previous, place }: { result: PsychsResult; previous: Previous; place: Place }) {
+function StatusCard({
+  result: r,
+  previous,
+  event,
+  place,
+}: {
+  result: PsychsResult;
+  previous: Previous;
+  event: string;
+  place: Place;
+}) {
   const field = psychsVar(r.version, "ac31");
   const plain = r.status === "never" || r.status === "undetermined";
   const before = previous?.result.status;
   return (
-    <VariableLink
-      place={place}
-      inForm={formOfCriteria(r.version)}
-      field={field}
-      title={field}
-      className={cn(LINK, "block max-w-sm border px-2.5 py-1.5 text-xs")}
-    >
-      <span className="flex items-center gap-1.5">
-        <StatusMark status={r.status} />
-        <span className={cn("text-sm", !plain && "font-medium")}>
-          {STATUS_LABELS[r.status]}
-          {r.psychosis && `: ${PSYCHOSIS_SHORT[r.psychosis].toLowerCase()}`}
-        </span>
-      </span>
-      <span className="block text-muted-foreground">
-        {r.psychosis ? PSYCHOSIS_TEXTS[r.psychosis] : `${STATUS_TEXTS[r.status]}.`}
-      </span>
-      {previous && before && (
-        <span className={cn("block", before === r.status ? "text-muted-foreground" : "font-medium")}>
-          {before === r.status
-            ? `Same as at ${eventLabel(previous.event)}`
-            : `${eventLabel(previous.event)}: ${STATUS_LABELS[before]}`}
-        </span>
-      )}
-    </VariableLink>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <VariableLink
+          place={place}
+          inForm={formOfCriteria(r.version)}
+          field={field}
+          className={cn(LINK, "block max-w-sm border px-2.5 py-1.5 text-xs")}
+        >
+          <span className="flex items-center gap-1.5">
+            <StatusMark status={r.status} />
+            <span className={cn("text-sm", !plain && "font-medium")}>
+              {STATUS_LABELS[r.status]}
+              {r.psychosis && `: ${PSYCHOSIS_SHORT[r.psychosis].toLowerCase()}`}
+            </span>
+          </span>
+          <span className="block text-muted-foreground">
+            {r.psychosis ? PSYCHOSIS_TEXTS[r.psychosis] : `${STATUS_TEXTS[r.status]}.`}
+          </span>
+          {previous && before && (
+            <span className={cn("block", before === r.status ? "text-muted-foreground" : "font-medium")}>
+              {before === r.status
+                ? `Same as at ${eventLabel(previous.event)}`
+                : `${eventLabel(previous.event)}: ${STATUS_LABELS[before]}`}
+            </span>
+          )}
+        </VariableLink>
+      </TooltipTrigger>
+      <TooltipCard className="max-w-80 space-y-1.5">
+        <div className="font-medium">
+          {STATUS_LABELS[r.status]} · {eventLabel(event)}
+        </div>
+        <div>{STATUS_DETAILS[r.status]}.</div>
+        <div className="text-muted-foreground">{TERMS.chr}</div>
+        <div className="font-mono text-[11px] text-muted-foreground">{field}</div>
+      </TooltipCard>
+    </Tooltip>
   );
 }
+
+/** Names a color of the bars. */
+const Key = ({ className, children }: { className: string; children: ReactNode }) => (
+  <span className="flex items-center gap-1.5">
+    <span className={cn("w-5 rounded-r-[3px]", className)} />
+    {children}
+  </span>
+);
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 
@@ -208,8 +271,23 @@ function Total({ score, result, previous }: { score: ScoreKey; result: PsychsRes
   const value = result.scores[score];
   const before = previous?.result.scores[score] ?? null;
   return (
-    <div title={text} className="py-1.5 text-xs">
-      <dt className="text-muted-foreground">{label}</dt>
+    <div className="py-1.5 text-xs">
+      <dt className="text-muted-foreground">
+        <Hint
+          card={
+            <>
+              <p className="font-medium">{label}</p>
+              <p>{text}.</p>
+              <p>
+                From 0 to {max}, over the past month. Higher means more or more severe{score === "caarms" && " or more frequent"}{" "}
+                symptoms. It isn’t a diagnosis, and has no variable in the form: it is worked out here from the ratings.
+              </p>
+            </>
+          }
+        >
+          {label}
+        </Hint>
+      </dt>
       <dd>
         {value === null ? (
           <span className="text-muted-foreground">{noTotalText(result)}</span>
@@ -247,10 +325,11 @@ function SymptomBar({
   const field = psychsVar(r.version, `${s.n}d1`);
   const peak = longerPeak(rating);
   const before = previous?.result.ratings[s.n - 1].severity ?? null;
-  const changed = severity !== null && before !== null && before !== severity;
+  const changed = before !== null && before !== severity;
   const longer = r.version === "screening" ? "earlier in life" : "since the previous visit";
+  // The card covers other rows, so it must not stay open under a pointer on its way to them.
   return (
-    <Tooltip>
+    <Tooltip disableHoverableContent>
       <TooltipTrigger asChild>
         <VariableLink
           place={place}
@@ -267,7 +346,7 @@ function SymptomBar({
           )}
         >
           <span className={cn("truncate", !severity && "text-muted-foreground")}>{s.label}</span>
-          <RatingBar value={severity} reach={peak} />
+          <RatingBar value={severity} reach={peak} previous={before} />
           <span
             className={cn("tabular-nums", !severity && "text-muted-foreground", (severity ?? 0) >= ATTENUATED && "font-semibold")}
           >
@@ -283,6 +362,7 @@ function SymptomBar({
         event={event}
         previous={previous ? { event: previous.event, severity: before } : undefined}
         field={field}
+        explain
       />
     </Tooltip>
   );

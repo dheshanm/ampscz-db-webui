@@ -58,29 +58,51 @@ export const SYMPTOM_GROUPS: Record<SymptomGroup, string> = {
   communication: "Communication",
 };
 
+/** In plain words, for readers without a clinical background. */
+export const SYMPTOM_GROUP_TEXTS: Record<SymptomGroup, string> = {
+  ideas: "Unusual beliefs and thoughts, such as feeling watched or having special powers. Symptoms P1 to P8 of the form.",
+  perception:
+    "Hearing, seeing, smelling, tasting or feeling things in an unusual way, or that others don’t notice. P9 to P14 of the form.",
+  communication: "How well the person gets a point across when speaking. P15 of the form.",
+};
+
 export interface Symptom {
   /** 1–15, as in the names of its variables. */
   n: number;
   label: string;
+  /** In plain words, after the questions that the form asks. */
+  text: string;
   group: SymptomGroup;
 }
 
-const symptoms = (group: SymptomGroup, from: number, labels: string[]): Symptom[] =>
-  labels.map((label, i) => ({ n: from + i, label, group }));
+const symptoms = (group: SymptomGroup, from: number, labels: [label: string, text: string][]): Symptom[] =>
+  labels.map(([label, text], i) => ({ n: from + i, label, text, group }));
 
 export const SYMPTOMS: Symptom[] = [
   ...symptoms("ideas", 1, [
-    "Unusual thoughts",
-    "Suspiciousness",
-    "Somatic ideas",
-    "Ideas of guilt",
-    "Jealous ideas",
-    "Religious ideas",
-    "Erotomanic ideas",
-    "Grandiosity",
+    [
+      "Unusual thoughts",
+      "Feeling that something odd is going on, that the world has changed, or that others can hear one’s thoughts",
+    ],
+    ["Suspiciousness", "Mistrusting others, or feeling watched, singled out or talked about (paranoia)"],
+    ["Somatic ideas", "Unusual worries or beliefs about one’s own body or health"],
+    ["Ideas of guilt", "Blaming oneself, or believing that one deserves to be punished"],
+    ["Jealous ideas", "Unusual suspicion that a partner is unfaithful, or jealousy of others"],
+    ["Religious ideas", "Unusual religious or philosophical beliefs, such as being chosen by God or able to save others"],
+    ["Erotomanic ideas", "Believing that someone is in love with oneself"],
+    ["Grandiosity", "Feeling especially important, gifted or powerful, or having unrealistic plans"],
   ]),
-  ...symptoms("perception", 9, ["Auditory", "Visual", "Olfactory", "Gustatory", "Tactile", "Somatic"]),
-  ...symptoms("communication", 15, ["Disorganized communication"]),
+  ...symptoms("perception", 9, [
+    ["Auditory", "Sounds seem different, or the person hears sounds or voices that others don’t"],
+    ["Visual", "Things look different, or the person sees shadows, figures or people that others don’t"],
+    ["Olfactory", "Smells seem different, or the person smells things that others don’t"],
+    ["Gustatory", "Tastes seem different, or there are odd tastes in the mouth"],
+    ["Tactile", "Strange feelings on or just beneath the skin, such as tingling, pressure or burning"],
+    ["Somatic", "Strange feelings inside the body, or a sense that parts of it have changed"],
+  ]),
+  ...symptoms("communication", 15, [
+    ["Disorganized communication", "Speech that is hard to follow: losing the thread, rambling or not finding the right words"],
+  ]),
 ];
 
 /** The form in which a symptom is rated. */
@@ -99,6 +121,16 @@ export const SEVERITIES = [
   "Severe but not psychotic",
   "Psychotic and very severe",
 ] as const;
+
+/** What a severity stands for, in plain words. */
+export const severityRange = (severity: number): string =>
+  severity === 0
+    ? "Not present."
+    : severity < ATTENUATED
+      ? "Below the attenuated range (3 to 5)."
+      : severity < PSYCHOTIC
+        ? "In the attenuated range (3 to 5): clearly present, but weaker than in a psychosis."
+        : "Psychotic intensity. Whether it counts as a psychosis also depends on frequency, duration and danger.";
 
 /** From here to 5: the range of attenuated symptoms. */
 export const ATTENUATED = 3;
@@ -137,19 +169,19 @@ export const SCORES: Record<ScoreKey, Score> = {
   psychs: {
     label: "PSYCHS total",
     max: 90,
-    text: "Sum of the severities of all 15 symptoms",
+    text: "Severities of all 15 symptoms, added up",
     groups: SYMPTOMS.map((s) => [s.n]),
   },
   sips: {
     label: "SIPS total",
     max: 30,
-    text: "Sum of the severities of the SIPS items P1–P5; each is the highest of its symptoms",
+    text: "As the SIPS interview counts it: the 15 symptoms form 5 items, each as severe as its worst symptom, added up",
     groups: [[1, 3, 4, 5, 6], [2], [7, 8], [9, 10, 11, 12, 13, 14], [15]],
   },
   caarms: {
     label: "CAARMS total",
     max: 144,
-    text: "Sum of severity × frequency of the four CAARMS items; each is the highest of its symptoms",
+    text: "As the CAARMS interview counts it: severity × frequency, the highest of each of 4 groups of symptoms, added up",
     groups: [[1], [2, 3, 4, 5, 6, 7, 8], [9, 10, 11, 12, 13, 14], [15]],
     timesFrequency: true,
   },
@@ -196,6 +228,27 @@ export const STATUS_TEXTS: Record<Status, string> = {
   never: "No CHR syndrome of the SIPS so far, and no psychosis",
   undetermined: "The form is not complete enough for a status",
 };
+
+/** Behind the status, in plain words. The form takes the most active phase (AC.27–AC.31). */
+export const STATUS_DETAILS: Record<Status, string> = {
+  psychosis: "Once the criteria are met, the form normally keeps this status at the later visits",
+  progression: "At least one risk syndrome is active and began or worsened recently",
+  persistence: "At least one risk syndrome is active, but none began or worsened recently",
+  partialRemission: "No risk syndrome is active any more, and at least one has eased only recently or in part",
+  fullRemission: "All risk syndromes that were once met have eased for longer",
+  never: "Neither a risk syndrome nor a psychosis has been found up to this visit",
+  undetermined: "Something that the form needs for its result isn’t recorded",
+};
+
+/** Terms of the PSYCHS, in plain words. */
+export const TERMS = {
+  chr: "Clinical high risk (CHR): signs that a psychosis could develop, without one being present. The risk syndromes are APSS, BIPS and GRD.",
+  interviews:
+    "SIPS and CAARMS are the two established interviews for this risk. The PSYCHS brings them together and gives the results of both.",
+  positive: "“Positive” symptoms are experiences that are added, such as hearing voices. It doesn’t mean that they are good.",
+  criteria:
+    "Rules that turn ratings into results: how severe, how often, since when, and how the person functions. A syndrome in remission still counts as met.",
+} as const;
 
 /** What has to be 0 for "never": psychosis and the four CHR statuses. */
 export const CRITERIA_OF_STATUS = ["ac1", "ac27", "ac28", "ac29", "ac30"] as const;
@@ -253,7 +306,7 @@ export const CRITERIA: CriterionInfo[] = [
     key: "psychosis",
     label: "Psychosis",
     group: "psychosis",
-    text: "CAARMS/SIPS psychosis: at psychotic intensity, and often and long enough or dangerous",
+    text: "At least one symptom reached psychotic intensity (6), and was frequent and lasting enough, or dangerous",
     fields: ["ac1"],
     symptomFields: null,
   },
@@ -261,7 +314,7 @@ export const CRITERIA: CriterionInfo[] = [
     key: "bips",
     label: "Brief intermittent psychotic (BIPS)",
     group: "sips",
-    text: "Brief Intermittent Psychotic Syndrome: psychotic intensity, but too short or too rare for a psychosis",
+    text: "Brief Intermittent Psychotic Syndrome, a risk syndrome: symptoms reached psychotic intensity (6), but too briefly or too rarely for a psychosis",
     fields: ["ac9", "ac10", "ac11", "ac12"],
     symptomFields: BIPS_PARTS,
   },
@@ -269,7 +322,7 @@ export const CRITERIA: CriterionInfo[] = [
     key: "apss",
     label: "Attenuated positive (APSS)",
     group: "sips",
-    text: "Attenuated Positive Symptom Syndrome: symptoms rated 3 to 5",
+    text: "Attenuated Positive Symptom Syndrome, the most common risk syndrome: symptoms like those of a psychosis, but weaker (rated 3 to 5)",
     fields: ["ac15", "ac16", "ac17", "ac18"],
     symptomFields: APSS_PARTS,
   },
@@ -277,7 +330,7 @@ export const CRITERIA: CriterionInfo[] = [
     key: "grd",
     label: "Genetic risk, deterioration (GRD)",
     group: "sips",
-    text: "Genetic Risk and Deterioration: schizotypal disorder or a first-degree relative with psychosis, and a drop in functioning",
+    text: "Genetic Risk and Deterioration, a risk syndrome: a parent, sibling or child with a psychosis, or a schizotypal personality disorder, together with a drop in daily functioning",
     fields: ["ac21", "ac22", "ac23", "ac24"],
     symptomFields: null,
   },
@@ -285,7 +338,7 @@ export const CRITERIA: CriterionInfo[] = [
     key: "aps",
     label: "Attenuated psychosis syndrome",
     group: "dsm5",
-    text: "DSM-5 Attenuated Psychosis Syndrome: APSS in progression, with distress or disability",
+    text: "The related diagnosis in the DSM-5, the manual of psychiatric diagnoses: APSS in progression that also causes distress or disability",
     fields: ["ac32"],
     symptomFields: null,
   },
@@ -293,7 +346,7 @@ export const CRITERIA: CriterionInfo[] = [
     key: "uhr",
     label: "Ultra-high risk (UHR)",
     group: "caarms",
-    text: "Any of the CAARMS groups below",
+    text: "The CAARMS term for clinical high risk: at least one of its groups is met",
     fields: ["ac7"],
     symptomFields: null,
     screeningOnly: true,
@@ -302,7 +355,7 @@ export const CRITERIA: CriterionInfo[] = [
     key: "blips",
     label: "Brief limited psychotic (BLIPS)",
     group: "caarms",
-    text: "Brief Limited Intermittent Psychotic Symptoms over the past year",
+    text: "Brief Limited Intermittent Psychotic Symptoms: psychotic symptoms over the past year that ended by themselves after a short time",
     fields: ["ac2"],
     symptomFields: ["b5"],
     screeningOnly: true,
@@ -311,7 +364,7 @@ export const CRITERIA: CriterionInfo[] = [
     key: "frequency",
     label: "Attenuated, by frequency",
     group: "caarms",
-    text: "Attenuated psychosis group: psychotic intensity, but too rare (subthreshold frequency)",
+    text: "CAARMS attenuated psychosis group: symptoms reached psychotic intensity (6), but too rarely for a psychosis",
     fields: ["ac3"],
     symptomFields: ["b6"],
     screeningOnly: true,
@@ -320,7 +373,7 @@ export const CRITERIA: CriterionInfo[] = [
     key: "intensity",
     label: "Attenuated, by intensity",
     group: "caarms",
-    text: "Attenuated psychosis group: rated 3 to 5 (subthreshold intensity)",
+    text: "CAARMS attenuated psychosis group: symptoms like those of a psychosis, but weaker (rated 3 to 5)",
     fields: ["ac4"],
     symptomFields: ["b19"],
     screeningOnly: true,
@@ -329,7 +382,7 @@ export const CRITERIA: CriterionInfo[] = [
     key: "vulnerability",
     label: "Vulnerability",
     group: "caarms",
-    text: "Schizotypal disorder or a first-degree relative with psychosis, and low functioning or a drop in it",
+    text: "CAARMS vulnerability group: a parent, sibling or child with a psychosis, or a schizotypal personality disorder, together with low or reduced daily functioning",
     fields: ["ac6"],
     symptomFields: null,
     screeningOnly: true,

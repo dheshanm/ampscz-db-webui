@@ -82,7 +82,12 @@ export function BarsLegend({ longer, previous }: { longer: string; previous: str
       <Item mark={<RatingBar value={2} className="w-14" />}>0 (absent) to 6. The lines mark 3 and 6</Item>
       <Item mark={<RatingBar value={4} className="w-14" />}>From 3: attenuated range. At 6: psychotic and very severe</Item>
       <Item mark={<RatingBar value={2} reach={5} className="w-14" />}>It was higher {longer}, here 5 (▴5)</Item>
-      {previous && <Item mark="was 3">Severity at {previous}, if it was another</Item>}
+      {previous && (
+        <>
+          <Item mark={<RatingBar value={2} previous={4} className="w-14" />}>Grey: at {previous}. It went down, from 4 to 2</Item>
+          <Item mark={<RatingBar value={4} previous={2} className="w-14" />}>It went up, from 2 to 4</Item>
+        </>
+      )}
       <Item mark="·">Not rated</Item>
     </Part>
   );

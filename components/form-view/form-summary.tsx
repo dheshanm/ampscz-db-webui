@@ -2,6 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { Hint } from "@/components/hint";
 import { useStoredFlag } from "@/components/use-stored-flag";
 import { cn } from "@/lib/utils";
 
@@ -51,11 +52,22 @@ export function FormSummary({
 }
 
 /** A part of the summary, its name to the left. */
-export function SummaryPart({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
+export function SummaryPart({
+  title,
+  hint,
+  text,
+  children,
+}: {
+  title: string;
+  /** Explains the part, for readers who are new to the form. */
+  hint?: ReactNode;
+  text?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="grid gap-x-4 gap-y-2 px-3 py-3 md:grid-cols-[9rem_minmax(0,1fr)]">
       <div>
-        <h3 className="text-xs font-medium">{title}</h3>
+        <h3 className="text-xs font-medium">{hint ? <Hint card={hint}>{title}</Hint> : title}</h3>
         {text && <p className="mt-0.5 text-[11px] text-muted-foreground">{text}</p>}
       </div>
       <div className="min-w-0">{children}</div>
