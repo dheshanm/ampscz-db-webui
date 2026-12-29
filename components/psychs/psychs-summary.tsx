@@ -286,6 +286,14 @@ const Key = ({ className, children }: { className: string; children: ReactNode }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 
+/** "▲ +2, was 3": the same for totals and symptoms. Without a value now, only the one before. */
+const Change = ({ value, before, className }: { value: number | null; before: number; className?: string }) => (
+  <span className={cn("flex items-center gap-1 whitespace-nowrap text-muted-foreground tabular-nums", className)}>
+    <ChangeMark value={value} before={before} />
+    {value === before ? "No change" : `${value === null ? "" : `${signed(value - before)}, `}was ${before}`}
+  </span>
+);
+
 function Total({ score, result, previous }: { score: ScoreKey; result: PsychsResult; previous: Previous }) {
   const { label, max, text, groups, parts } = SCORES[score];
   const values = partsOf(result.ratings, score);
@@ -339,12 +347,7 @@ function Total({ score, result, previous }: { score: ScoreKey; result: PsychsRes
           <>
             <span className="text-lg leading-6 font-semibold tabular-nums">{value}</span>
             <span className="text-muted-foreground"> of {max}</span>
-            {before !== null && (
-              <span className="block text-muted-foreground tabular-nums">
-                <ChangeMark value={value} before={before} className="mr-1" />
-                {before === value ? "No change" : `${signed(value - before)}, was ${before}`}
-              </span>
-            )}
+            {before !== null && <Change value={value} before={before} />}
           </>
         )}
       </dd>
@@ -387,7 +390,7 @@ function SymptomBar({
           ].join(", ")}
           className={cn(
             LINK,
-            "grid grid-cols-[1.5rem_10.5rem_minmax(3rem,1fr)_3rem_3.25rem] items-center gap-x-2 px-1.5 py-0.5 text-xs",
+            "grid grid-cols-[1.5rem_10.5rem_minmax(3rem,1fr)_3rem_4.75rem] items-center gap-x-2 px-1.5 py-0.5 text-xs",
           )}
         >
           <span className="text-muted-foreground tabular-nums">{symptomCode(s.n)}</span>
@@ -399,14 +402,7 @@ function SymptomBar({
             {severity ?? "·"}
             {peak !== null && <span className="text-[10px] font-medium"> max {peak}</span>}
           </span>
-          <span className="flex items-center gap-1 text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
-            {changed && (
-              <>
-                <ChangeMark value={severity} before={before} />
-                was {before}
-              </>
-            )}
-          </span>
+          <span>{changed && <Change value={severity} before={before} className="text-[11px]" />}</span>
         </VariableLink>
       </TooltipTrigger>
       <RatingCard
