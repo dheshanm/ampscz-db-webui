@@ -1,4 +1,4 @@
-# How the PSYCHS tab reads the PSYCHS
+# How the PSYCHS tab and the summaries read the PSYCHS
 
 The rules are data in `lib/psychs/catalog.ts`; `pnpm test:psychs` checks them against the database (read-only).
 
@@ -99,6 +99,14 @@ remission, full remission.
 - In the order of the schedule. A conversion visit is placed by its date, after a visit of the same day.
 - Planned visits without ratings are shown as gaps, up to the last visit with ratings. The reason is the one recorded in the first form.
 - One column per visit, whatever the time between them. The study day is in the header.
+
+## Summary above the forms
+
+- Both forms of a visit have the same summary, of the whole interview. Links to the form that isn't open go there.
+- There is none if nothing is rated at the visit.
+- **"Compared with"** is the last earlier visit with ratings, in the order above. It can be a conversion visit, or more than one planned
+  visit back.
+- The tick beyond a bar (▴5) is the highest severity since the previous visit; at screening, the highest ever.
 
 ## Open points for the PIs
 

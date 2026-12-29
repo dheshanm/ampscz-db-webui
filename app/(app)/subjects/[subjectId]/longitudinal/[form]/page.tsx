@@ -4,6 +4,7 @@ import { TimelineBanner } from "@/components/medications/timeline-banner";
 import Link from "@/components/nav/app-link";
 import { KeyboardNav } from "@/components/nav/keyboard-nav";
 import { Reveal } from "@/components/reveal";
+import { PsychsBanner } from "@/components/psychs/psychs-banner";
 import { DiagnosesBanner } from "@/components/scid/diagnoses-banner";
 import { LongitudinalSkeleton } from "@/components/skeletons";
 import { SubjectTabs } from "@/components/subject/subject-header";
@@ -13,6 +14,7 @@ import { displayValue, fieldHasValue, type FieldDef } from "@/lib/display";
 import { eventShortLabel, parseEvent } from "@/lib/events";
 import { humanize } from "@/lib/format";
 import { isMedicationForm } from "@/lib/medications";
+import { isPsychsForm } from "@/lib/psychs/catalog";
 import { getFormAcrossEvents } from "@/lib/queries/forms";
 import { getSubjectMedications } from "@/lib/queries/medications";
 import { pickScope, routes } from "@/lib/routes";
@@ -91,6 +93,12 @@ async function LongitudinalContent({ params, searchParams }: Pick<Props, "params
       {records.length > 0 && (form === SCID_FORM || form === SCHIZOTYPAL_FORM) && (
         <div className="mb-3">
           <DiagnosesBanner subjectId={subjectId} scope={scope} />
+        </div>
+      )}
+
+      {records.length > 0 && isPsychsForm(form) && (
+        <div className="mb-3">
+          <PsychsBanner subjectId={subjectId} scope={scope} />
         </div>
       )}
 

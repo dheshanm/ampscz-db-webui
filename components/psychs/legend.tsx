@@ -1,5 +1,6 @@
 import { Info } from "lucide-react";
 import type { ReactNode } from "react";
+import { RatingBar } from "@/components/charts/rating-bar";
 import { SeverityMark } from "@/components/charts/severity";
 import { MISSING_FILL } from "@/components/subject/visit-table";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,10 @@ const SEVERITY_ROWS: [values: number[], text: string][] = [
   [[6], "Psychotic and very severe"],
 ];
 
-/** Explains the marks; of the statuses, only the ones in use. */
-export function PsychsLegend({ statuses, peaks, missing }: { statuses: Set<Status>; peaks: boolean; missing: boolean }) {
+const SYMPTOMS_TITLE = "Symptoms, highest severity in the past month";
+
+/** Explains the marks; of the statuses, only the ones in use. `children`: the parts below. */
+export function PsychsLegend({ statuses, children }: { statuses: Set<Status>; children: ReactNode }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -32,31 +35,56 @@ export function PsychsLegend({ statuses, peaks, missing }: { statuses: Set<Statu
               </Item>
             ))}
           </Part>
-          <Part title="Symptoms, highest severity in the past month">
-            {SEVERITY_ROWS.map(([values, text]) => (
-              <Item
-                key={text}
-                mark={values.map((v) => (
-                  <SeverityMark key={v} value={v} className="h-5 w-5" />
-                ))}
-              >
-                {text}
-              </Item>
-            ))}
-            {peaks && <Item mark="3 ▴5">It was higher since the previous visit, before the past month</Item>}
-            <Item mark="·">Not rated</Item>
-          </Part>
-          <Part title="Visits">
-            <Item mark={<span className="h-px w-5 bg-(--viz-1)" />}>
-              One column per visit, whatever the time between them: the slope of the line is not a speed
-            </Item>
-            {missing && (
-              <Item mark={<span className="h-3.5 w-5 rounded-sm border" style={MISSING_FILL} />}>No PSYCHS at this visit</Item>
-            )}
-          </Part>
+          {children}
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** For the cells of the tab. */
+export function SeverityLegend({ peaks }: { peaks: boolean }) {
+  return (
+    <Part title={SYMPTOMS_TITLE}>
+      {SEVERITY_ROWS.map(([values, text]) => (
+        <Item
+          key={text}
+          mark={values.map((v) => (
+            <SeverityMark key={v} value={v} className="h-5 w-5" />
+          ))}
+        >
+          {text}
+        </Item>
+      ))}
+      {peaks && <Item mark="3 ▴5">It was higher since the previous visit, before the past month</Item>}
+      <Item mark="·">Not rated</Item>
+    </Part>
+  );
+}
+
+export function VisitsLegend({ missing }: { missing: boolean }) {
+  return (
+    <Part title="Visits">
+      <Item mark={<span className="h-px w-5 bg-(--viz-1)" />}>
+        One column per visit, whatever the time between them: the slope of the line is not a speed
+      </Item>
+      {missing && (
+        <Item mark={<span className="h-3.5 w-5 rounded-sm border" style={MISSING_FILL} />}>No PSYCHS at this visit</Item>
+      )}
+    </Part>
+  );
+}
+
+/** For the bars of the summary. `longer`: the time frame of the ticks. */
+export function BarsLegend({ longer, previous }: { longer: string; previous: string | null }) {
+  return (
+    <Part title={SYMPTOMS_TITLE}>
+      <Item mark={<RatingBar value={2} className="w-14" />}>0 (absent) to 6. The lines mark 3 and 6</Item>
+      <Item mark={<RatingBar value={4} className="w-14" />}>From 3: attenuated range. At 6: psychotic and very severe</Item>
+      <Item mark={<RatingBar value={2} reach={5} className="w-14" />}>It was higher {longer}, here 5 (▴5)</Item>
+      {previous && <Item mark="was 3">Severity at {previous}, if it was another</Item>}
+      <Item mark="·">Not rated</Item>
+    </Part>
   );
 }
 

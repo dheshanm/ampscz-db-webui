@@ -2,14 +2,14 @@ import { Fragment, type ReactNode } from "react";
 import { SeverityMark } from "@/components/charts/severity";
 import Link from "@/components/nav/app-link";
 import { CELL, fieldHref, FIRST, MissingCell, RowName } from "@/components/subject/visit-table";
-import { TooltipCard } from "@/components/tooltip-card";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventLabel } from "@/lib/events";
-import { CRITERIA, FREQUENCIES, psychsVar, SEVERITIES, type Symptom } from "@/lib/psychs/catalog";
+import { CRITERIA, FREQUENCIES, psychsVar, type Symptom } from "@/lib/psychs/catalog";
 import { type Criterion, peakOf, type SymptomRating } from "@/lib/psychs/evaluate";
 import { cn } from "@/lib/utils";
 import { isRated, type PsychsColumn, type RatedColumn, symptomHref } from "./column";
 import { CriterionCell } from "./criterion";
+import { RatingCard, severityText } from "./rating-card";
 
 const textOf = (key: string) => CRITERIA.find((c) => c.key === key)!.text;
 
@@ -28,8 +28,6 @@ const LINK =
   "block rounded-sm -outline-offset-2 outline-foreground/50 hover:outline-2 focus-visible:outline-2 focus-visible:outline-foreground";
 const DETAIL_ROW = "bg-muted/25";
 const DETAIL_NAME = cn(FIRST, "bg-[color-mix(in_oklab,var(--muted)_25%,var(--background))] py-1.5 pl-7 text-muted-foreground");
-
-const severityText = (v: number) => `${v} – ${SEVERITIES[v]}`;
 
 export function SymptomRows({
   symptom: s,
@@ -125,7 +123,7 @@ function SeverityCell({ symptom: s, visit, cell }: { symptom: Symptom; visit: Ra
             {severity === null ? <NotRated /> : <SeverityMark value={severity} peak={peak} className="h-full" />}
           </Link>
         </TooltipTrigger>
-        <RatingCard symptom={s} visit={visit} field={field} />
+        <RatingCard symptom={s} rating={visit.result.ratings[s.n - 1]} event={visit.event} field={field} />
       </Tooltip>
     </td>
   );
@@ -158,7 +156,7 @@ function FrequencyCell({ symptom: s, visit, cell }: { symptom: Symptom; visit: R
             )}
           </Link>
         </TooltipTrigger>
-        <RatingCard symptom={s} visit={visit} field={field} />
+        <RatingCard symptom={s} rating={visit.result.ratings[s.n - 1]} event={visit.event} field={field} />
       </Tooltip>
     </td>
   );
@@ -194,50 +192,11 @@ function LongerCell({ symptom: s, visit, cell }: { symptom: Symptom; visit: Rate
                   {name && <span className="block truncate text-center text-[10px] text-muted-foreground">{name}</span>}
                 </Link>
               </TooltipTrigger>
-              <RatingCard symptom={s} visit={visit} field={field} />
+              <RatingCard symptom={s} rating={visit.result.ratings[s.n - 1]} event={visit.event} field={field} />
             </Tooltip>
           );
         })}
       </div>
     </td>
-  );
-}
-
-/** All ratings of a symptom at a visit, whichever of its cells is pointed at. */
-function RatingCard({ symptom: s, visit, field }: { symptom: Symptom; visit: RatedColumn; field: string }) {
-  const { severity, frequency, sinceLast, pastYear, lifetime } = visit.result.ratings[s.n - 1];
-  const others: [string, number | null][] = [
-    ["Since the previous visit", sinceLast],
-    ["Past year", pastYear],
-    ["Lifetime", lifetime],
-  ];
-  return (
-    <TooltipCard className="max-w-80 space-y-1.5">
-      <div className="font-medium">
-        {s.label} · {eventLabel(visit.event)}
-      </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-        <dt className="text-muted-foreground">Past month</dt>
-        <dd>{severity === null ? "Not rated" : severityText(severity)}</dd>
-        {frequency !== null && severity !== 0 && (
-          <>
-            <dt className="text-muted-foreground">Frequency</dt>
-            <dd>
-              {frequency} – {FREQUENCIES[frequency]}
-            </dd>
-          </>
-        )}
-        {others.map(
-          ([label, value]) =>
-            value !== null && (
-              <Fragment key={label}>
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd>{severityText(value)}</dd>
-              </Fragment>
-            ),
-        )}
-      </dl>
-      <div className="font-mono text-[11px] text-muted-foreground">{field}</div>
-    </TooltipCard>
   );
 }

@@ -5,12 +5,24 @@
  * It is one interview over two forms, in three versions that only differ in the prefix of their variables.
  */
 
+export const PSYCHS_FORMS = [
+  "psychs_p1p8",
+  "psychs_p9ac32",
+  "psychs_p1p8_fu",
+  "psychs_p9ac32_fu",
+  "psychs_p1p8_fu_hc",
+  "psychs_p9ac32_fu_hc",
+] as const;
+export type PsychsForm = (typeof PSYCHS_FORMS)[number];
+
+export const isPsychsForm = (form: string): form is PsychsForm => (PSYCHS_FORMS as readonly string[]).includes(form);
+
 export type Version = "screening" | "followUp" | "followUpHc";
 
 export interface VersionInfo {
   prefix: string;
   /** The form of symptoms 1–8, and the one of symptoms 9–15 and the overall criteria. */
-  forms: readonly [string, string];
+  forms: readonly [PsychsForm, PsychsForm];
   /** Marks the first form as missing, and says why. */
   missing: { missing: string; spec: string };
 }

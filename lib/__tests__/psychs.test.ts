@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { RecordData } from "../record-values";
-import { CRITERIA, FREQUENCIES, psychsVar, SCORES, SEVERITIES, SYMPTOMS, type Version } from "../psychs/catalog";
+import {
+  CRITERIA,
+  FREQUENCIES,
+  PSYCHS_FORMS,
+  psychsVar,
+  SCORES,
+  SEVERITIES,
+  SYMPTOMS,
+  type Version,
+  VERSIONS,
+} from "../psychs/catalog";
 import { evaluatePsychs, missingReason, partsOf, peakOf } from "../psychs/evaluate";
 import { psychsHistory } from "../psychs/history";
+import { longerPeak, summarizePsychs } from "../psychs/visit";
 
 /** A visit with the same rating for all symptoms, and what differs: { "2d1": 5 }. */
 function visit(version: Version, severity: number | null, more: Record<string, unknown> = {}): RecordData {
@@ -185,5 +196,41 @@ describe("history", () => {
     expect(missingReason({ chrpsychs_fu_missing_fu: 1, chrpsychs_fu_missing_spec_fu: "M6" })).toBe(
       "Not needed after a recent screening",
     );
+  });
+});
+
+describe("summary above the forms", () => {
+  const values = {
+    screening_arm_1: visit("screening", 3),
+    month_1_arm_1: visit("followUp", 2),
+    month_2_arm_1: { chrpsychs_fu_missing_fu: 1 },
+    month_3_arm_1: visit("followUp", 1),
+  };
+
+  it("covers both forms, and compares with the last visit that has ratings", () => {
+    const s = summarizePsychs(values, "month_3_arm_1", "psychs_p9ac32_fu")!;
+    expect(s.otherForm).toBe("psychs_p1p8_fu");
+    expect(s.previous?.event).toBe("month_1_arm_1");
+    expect(s.result.scores.psychs).toBe(15);
+    expect(summarizePsychs(values, "month_3_arm_1", "psychs_p1p8_fu")!.otherForm).toBe("psychs_p9ac32_fu");
+    expect(summarizePsychs(values, "screening_arm_1", "psychs_p1p8")!.previous).toBeNull();
+  });
+
+  it("has none without ratings, or for a form that wasn't used at the visit", () => {
+    expect(summarizePsychs(values, "month_2_arm_1", "psychs_p1p8_fu")).toBeNull();
+    expect(summarizePsychs(values, "month_6_arm_1", "psychs_p1p8_fu")).toBeNull();
+    expect(summarizePsychs(values, "month_3_arm_1", "psychs_p1p8_fu_hc")).toBeNull();
+  });
+
+  it("points out a longer time frame only if it was higher", () => {
+    const of = (version: Version, more: Record<string, unknown>) =>
+      longerPeak(evaluatePsychs(visit(version, 3, more))!.ratings[0]);
+    expect(of("followUp", { "1c1": 5 })).toBe(5);
+    expect(of("followUp", { "1c1": 3 })).toBeNull();
+    expect(of("screening", { "1a1": 6 })).toBe(6);
+  });
+
+  it("knows all of the forms", () => {
+    expect(Object.values(VERSIONS).flatMap((v) => v.forms)).toEqual([...PSYCHS_FORMS]);
   });
 });

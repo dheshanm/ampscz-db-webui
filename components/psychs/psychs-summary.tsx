@@ -1,0 +1,347 @@
+"use client";
+
+import { Table2 } from "lucide-react";
+import type { ComponentProps } from "react";
+import { RatingBar } from "@/components/charts/rating-bar";
+import { FieldLink } from "@/components/form-view/field-link";
+import { FormSummary, SummaryPart } from "@/components/form-view/form-summary";
+import Link from "@/components/nav/app-link";
+import { fieldHref } from "@/components/subject/visit-table";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
+import { eventLabel } from "@/lib/events";
+import {
+  ATTENUATED,
+  CRITERIA,
+  type CriterionInfo,
+  formOfCriteria,
+  formOfSymptom,
+  psychsVar,
+  SCORE_KEYS,
+  type ScoreKey,
+  SCORES,
+  type Status,
+  STATUS_LABELS,
+  STATUS_TEXTS,
+  type Symptom,
+  SYMPTOM_GROUPS,
+  type SymptomGroup,
+  SYMPTOMS,
+} from "@/lib/psychs/catalog";
+import type { PsychsResult, VisitCriterion } from "@/lib/psychs/evaluate";
+import { longerPeak, type PsychsVisitSummary } from "@/lib/psychs/visit";
+import { cn } from "@/lib/utils";
+import { CriterionCard, CriterionMark, criterionText } from "./criterion";
+import { BarsLegend, PsychsLegend } from "./legend";
+import { StatusMark } from "./marks";
+import { RatingCard, severityText } from "./rating-card";
+import { noTotalText, PSYCHOSIS_SHORT, PSYCHOSIS_TEXTS } from "./texts";
+
+const LINK = "rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
+
+/** Side by side they are equally long, and each is one of the two forms. */
+const COLUMNS: SymptomGroup[][] = [["ideas"], ["perception", "communication"]];
+
+type Previous = PsychsVisitSummary["previous"];
+
+interface Place {
+  /** The form of the page. */
+  form: string;
+  /** The other form of the interview, at the same visit. */
+  otherHref: string;
+}
+
+/** To a variable: further down on this page, or in the other form. */
+function VariableLink({
+  place,
+  inForm,
+  field,
+  ...props
+}: Omit<ComponentProps<typeof Link>, "href"> & { place: Place; inForm: string; field: string }) {
+  return inForm === place.form ? (
+    <FieldLink {...props} field={field} />
+  ) : (
+    <Link {...props} href={fieldHref({ href: place.otherHref }, field)} prefetch={false} />
+  );
+}
+
+/** The whole interview at a glance, above each of its two forms. */
+export function PsychsSummary({
+  event,
+  summary: { result: r, previous },
+  acrossHref,
+  ...place
+}: Place & { event: string; summary: PsychsVisitSummary; acrossHref: string }) {
+  const met = r.criteria.flatMap((c, i) => (c.state === "met" ? [{ info: CRITERIA[i], criterion: c }] : []));
+  const count = (state: VisitCriterion["state"], text: string) => {
+    const n = r.criteria.filter((c) => c.state === state).length;
+    return n > 0 ? [`${n} ${text}`] : [];
+  };
+  const others = [
+    ...count("notMet", "not met"),
+    ...count("afterPsychosis", "not looked at after a psychosis"),
+    ...count("undetermined", "not determined"),
+  ].join(", ");
+  const total = r.scores.psychs;
+  const statuses = new Set<Status>([r.status, ...met.flatMap(({ criterion }) => criterion.phase ?? [])]);
+  const elsewhere = (inForm: string) => (inForm === place.form ? null : "in the other form");
+  const since = previous && eventLabel(previous.event);
+
+  return (
+    <FormSummary
+      text="Both forms of the interview, past month. Click anything to go to its variable."
+      inShort={`${STATUS_LABELS[r.status]}, PSYCHS total ${total ?? `missing (${noTotalText(r)})`}`}
+      actions={
+        <>
+          <PsychsLegend statuses={statuses}>
+            <BarsLegend longer={r.version === "screening" ? "earlier in life" : "since the previous visit"} previous={since} />
+          </PsychsLegend>
+          <Button variant="outline" size="xs" asChild>
+            <Link href={acrossHref}>
+              <Table2 /> Across visits
+            </Link>
+          </Button>
+        </>
+      }
+    >
+      <SummaryPart title="Result" text={since ? `Compared with ${since}` : "The first PSYCHS of this subject"}>
+        <div className="flex flex-wrap items-stretch gap-x-6 gap-y-3">
+          <StatusCard result={r} previous={previous} place={place} />
+          <dl className="flex flex-wrap gap-x-6 gap-y-3">
+            {SCORE_KEYS.map((k) => (
+              <Total key={k} score={k} result={r} previous={previous} />
+            ))}
+          </dl>
+        </div>
+      </SummaryPart>
+
+      <SummaryPart
+        title="Symptoms"
+        text="Highest severity in the past month, 0 to 6. The lines mark 3 (attenuated) and 6 (psychotic)."
+      >
+        <div className="grid gap-x-8 gap-y-2 lg:grid-cols-2">
+          {COLUMNS.map((groups) => (
+            <div key={groups[0]}>
+              {groups.map((group) => {
+                const symptoms = SYMPTOMS.filter((s) => s.group === group);
+                return (
+                  <section key={group}>
+                    <h4 className="px-1.5 py-1 text-[11px] text-muted-foreground">
+                      {[SYMPTOM_GROUPS[group], elsewhere(formOfSymptom(r.version, symptoms[0].n))].filter(Boolean).join(" · ")}
+                    </h4>
+                    <ul>
+                      {symptoms.map((s) => (
+                        <li key={s.n}>
+                          <SymptomBar symptom={s} result={r} previous={previous} event={event} place={place} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </SummaryPart>
+
+      <SummaryPart
+        title="Criteria met"
+        text={[elsewhere(formOfCriteria(r.version)) && "In the other form.", others && `Others: ${others}`]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        {met.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            No criteria are {r.criteria.some((c) => c.state === "undetermined") && "known to be "}met at this visit.
+          </p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {met.map(({ info, criterion }) => (
+              <li key={info.key}>
+                <CriterionLink info={info} criterion={criterion} result={r} previous={previous} event={event} place={place} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </SummaryPart>
+    </FormSummary>
+  );
+}
+
+function StatusCard({ result: r, previous, place }: { result: PsychsResult; previous: Previous; place: Place }) {
+  const field = psychsVar(r.version, "ac31");
+  const plain = r.status === "never" || r.status === "undetermined";
+  const before = previous?.result.status;
+  return (
+    <VariableLink
+      place={place}
+      inForm={formOfCriteria(r.version)}
+      field={field}
+      title={field}
+      className={cn(LINK, "block max-w-sm border px-2.5 py-1.5 text-xs")}
+    >
+      <span className="flex items-center gap-1.5">
+        <StatusMark status={r.status} />
+        <span className={cn("text-sm", !plain && "font-medium")}>
+          {STATUS_LABELS[r.status]}
+          {r.psychosis && `: ${PSYCHOSIS_SHORT[r.psychosis].toLowerCase()}`}
+        </span>
+      </span>
+      <span className="block text-muted-foreground">
+        {r.psychosis ? PSYCHOSIS_TEXTS[r.psychosis] : `${STATUS_TEXTS[r.status]}.`}
+      </span>
+      {previous && before && (
+        <span className={cn("block", before === r.status ? "text-muted-foreground" : "font-medium")}>
+          {before === r.status
+            ? `Same as at ${eventLabel(previous.event)}`
+            : `${eventLabel(previous.event)}: ${STATUS_LABELS[before]}`}
+        </span>
+      )}
+    </VariableLink>
+  );
+}
+
+const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
+
+function Total({ score, result, previous }: { score: ScoreKey; result: PsychsResult; previous: Previous }) {
+  const { label, max, text } = SCORES[score];
+  const value = result.scores[score];
+  const before = previous?.result.scores[score] ?? null;
+  return (
+    <div title={text} className="py-1.5 text-xs">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd>
+        {value === null ? (
+          <span className="text-muted-foreground">{noTotalText(result)}</span>
+        ) : (
+          <>
+            <span className="text-lg leading-6 font-semibold tabular-nums">{value}</span>
+            <span className="text-muted-foreground"> of {max}</span>
+            {before !== null && (
+              <span className="block text-muted-foreground tabular-nums">
+                {before === value ? "No change" : `${signed(value - before)}, was ${before}`}
+              </span>
+            )}
+          </>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+function SymptomBar({
+  symptom: s,
+  result: r,
+  previous,
+  event,
+  place,
+}: {
+  symptom: Symptom;
+  result: PsychsResult;
+  previous: Previous;
+  event: string;
+  place: Place;
+}) {
+  const rating = r.ratings[s.n - 1];
+  const { severity } = rating;
+  const field = psychsVar(r.version, `${s.n}d1`);
+  const peak = longerPeak(rating);
+  const before = previous?.result.ratings[s.n - 1].severity ?? null;
+  const changed = severity !== null && before !== null && before !== severity;
+  const longer = r.version === "screening" ? "earlier in life" : "since the previous visit";
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <VariableLink
+          place={place}
+          inForm={formOfSymptom(r.version, s.n)}
+          field={field}
+          aria-label={[
+            `${s.label}: ${severity === null ? "not rated" : severityText(severity)}`,
+            ...(peak === null ? [] : [`${peak} ${longer}`]),
+            ...(changed ? [`was ${before} at ${eventLabel(previous!.event)}`] : []),
+          ].join(", ")}
+          className={cn(
+            LINK,
+            "grid grid-cols-[10.25rem_minmax(3rem,1fr)_2.25rem_2.5rem] items-center gap-x-2 px-1.5 py-0.5 text-xs",
+          )}
+        >
+          <span className={cn("truncate", !severity && "text-muted-foreground")}>{s.label}</span>
+          <RatingBar value={severity} reach={peak} />
+          <span
+            className={cn("tabular-nums", !severity && "text-muted-foreground", (severity ?? 0) >= ATTENUATED && "font-semibold")}
+          >
+            {severity ?? "·"}
+            {peak !== null && <span className="text-[10px] font-medium"> ▴{peak}</span>}
+          </span>
+          <span className="text-[11px] text-muted-foreground tabular-nums">{changed && `was ${before}`}</span>
+        </VariableLink>
+      </TooltipTrigger>
+      <RatingCard
+        symptom={s}
+        rating={rating}
+        event={event}
+        previous={previous ? { event: previous.event, severity: before } : undefined}
+        field={field}
+      />
+    </Tooltip>
+  );
+}
+
+function CriterionLink({
+  info,
+  criterion: c,
+  result,
+  previous,
+  event,
+  place,
+}: {
+  info: CriterionInfo;
+  criterion: VisitCriterion;
+  result: PsychsResult;
+  previous: Previous;
+  event: string;
+  place: Place;
+}) {
+  const isPsychosis = info.key === "psychosis";
+  const before = previous?.result.criteria.find((x) => x.key === info.key);
+  // A psychosis says by itself whether it is new.
+  const change =
+    isPsychosis || !previous || !before
+      ? null
+      : before.state === "notMet"
+        ? `${eventLabel(previous.event)}: Not met`
+        : before.state === "met" && before.phase !== c.phase
+          ? `${eventLabel(previous.event)}: ${criterionText(before, false)}`
+          : null;
+  const names = c.symptoms.map((n) => SYMPTOMS[n - 1].label);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <VariableLink
+          place={place}
+          inForm={formOfCriteria(result.version)}
+          field={c.field}
+          className={cn(LINK, "block h-full max-w-xs border px-2.5 py-1.5 text-xs")}
+        >
+          <span className="flex items-center gap-1.5">
+            <CriterionMark criterion={c} isPsychosis={isPsychosis} />
+            <span className="text-sm font-medium">{info.label}</span>
+          </span>
+          <span className="block text-muted-foreground">
+            {[criterionText(c, false), names.join(", ")].filter(Boolean).join(" · ")}
+          </span>
+          {change && <span className="block font-medium">{change}</span>}
+        </VariableLink>
+      </TooltipTrigger>
+      <CriterionCard
+        title={info.label}
+        text={info.text}
+        criterion={c}
+        hasPhases={info.symptomFields !== null}
+        symptoms={c.symptoms}
+        event={event}
+      />
+    </Tooltip>
+  );
+}

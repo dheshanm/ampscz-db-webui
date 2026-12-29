@@ -5,22 +5,12 @@ import { TooltipCard } from "@/components/tooltip-card";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventLabel } from "@/lib/events";
 import { PHASE_TEXTS, STATUS_LABELS, SYMPTOMS } from "@/lib/psychs/catalog";
-import type { Criterion, CriterionState, PsychosisTime } from "@/lib/psychs/evaluate";
+import type { Criterion, CriterionState } from "@/lib/psychs/evaluate";
 import { cn } from "@/lib/utils";
 import { StatusMark } from "./marks";
+import { PSYCHOSIS_SHORT, PSYCHOSIS_TEXTS } from "./texts";
 
 /** The result of one criterion at one visit, in words and as a cell. */
-
-export const PSYCHOSIS_SHORT: Record<PsychosisTime, string> = {
-  first: "First met",
-  sinceLast: "Met again",
-  earlier: "Met earlier",
-};
-export const PSYCHOSIS_TEXTS: Record<PsychosisTime, string> = {
-  first: "The criteria are met for the first time at this visit.",
-  sinceLast: "The criteria were met at an earlier visit, and again since the previous one.",
-  earlier: "The criteria were met at an earlier visit, but not since the previous one.",
-};
 
 const STATE_SHORT: Record<Exclude<CriterionState, "met">, string> = {
   notMet: "Not met",
@@ -40,7 +30,8 @@ const STATE_TEXTS: Record<Exclude<CriterionState, "met">, string> = {
 const timeText = (c: Criterion, bySymptom: boolean) =>
   c.time === null || (bySymptom && c.time !== "earlier") ? "Met" : PSYCHOSIS_SHORT[c.time];
 
-const shortText = (c: Criterion, bySymptom: boolean) =>
+/** The result in one or two words. */
+export const criterionText = (c: Criterion, bySymptom: boolean) =>
   c.state !== "met" ? STATE_SHORT[c.state] : c.phase ? STATUS_LABELS[c.phase] : timeText(c, bySymptom);
 
 export function CriterionCell({
@@ -82,7 +73,7 @@ export function CriterionCell({
     );
   const met = c.state === "met";
   const names = (symptoms ?? []).map((n) => SYMPTOMS[n - 1].label);
-  const label = `${title}, ${eventLabel(event)}: ${shortText(c, symptoms === undefined)}${names.length > 0 ? `, ${names.join(", ")}` : ""}`;
+  const label = `${title}, ${eventLabel(event)}: ${criterionText(c, symptoms === undefined)}${names.length > 0 ? `, ${names.join(", ")}` : ""}`;
   return (
     <td className={CELL}>
       <Tooltip>
@@ -95,10 +86,8 @@ export function CriterionCell({
             className={cn(CELL_LINK, "px-2 py-1.5", className)}
           >
             <span className={cn("flex items-start gap-1.5", met ? "font-medium" : "text-muted-foreground")}>
-              {met && (c.phase || isPsychosis) && <StatusMark status={c.phase ?? "psychosis"} className="mt-0.5" />}
-              {met && !c.phase && !isPsychosis && <Check aria-hidden className="mt-0.5 size-3 shrink-0" strokeWidth={3} />}
-              {c.state === "undetermined" && <StatusMark status="undetermined" className="mt-0.5" />}
-              {shortText(c, symptoms === undefined)}
+              <CriterionMark criterion={c} isPsychosis={isPsychosis} className="mt-0.5" />
+              {criterionText(c, symptoms === undefined)}
             </span>
             {names.length > 0 && (
               <span className="mt-0.5 block pl-4.5 text-muted-foreground">
@@ -107,28 +96,66 @@ export function CriterionCell({
             )}
           </Link>
         </TooltipTrigger>
-        <TooltipCard className="max-w-80 space-y-1">
-          <div className="font-medium">
-            {title} · {eventLabel(event)}
-          </div>
-          {text && <div className="text-muted-foreground">{text}.</div>}
-          {c.state !== "met" ? (
-            <div>{STATE_TEXTS[c.state]}</div>
-          ) : (
-            <div>
-              <span className="font-medium">{shortText(c, symptoms === undefined)}.</span>{" "}
-              {c.phase && hasPhases && `${PHASE_TEXTS[c.phase]}.`}
-              {c.time && symptoms && PSYCHOSIS_TEXTS[c.time]}
-            </div>
-          )}
-          {names.length > 0 && (
-            <div>
-              {c.phase ? `In ${STATUS_LABELS[c.phase].toLowerCase()}` : "By"}: {names.join(", ")}
-            </div>
-          )}
-          <div className="font-mono text-[11px] text-muted-foreground">{c.field}</div>
-        </TooltipCard>
+        <CriterionCard title={title} text={text} criterion={c} hasPhases={hasPhases} symptoms={symptoms} event={event} />
       </Tooltip>
     </td>
+  );
+}
+
+export function CriterionMark({
+  criterion: c,
+  isPsychosis,
+  className,
+}: {
+  criterion: Criterion;
+  isPsychosis?: boolean;
+  className?: string;
+}) {
+  if (c.state === "undetermined") return <StatusMark status="undetermined" className={className} />;
+  if (c.state !== "met") return null;
+  if (c.phase || isPsychosis) return <StatusMark status={c.phase ?? "psychosis"} className={className} />;
+  return <Check aria-hidden className={cn("size-3 shrink-0", className)} strokeWidth={3} />;
+}
+
+/** Tooltip: what the criterion means, its result, and what led to it. */
+export function CriterionCard({
+  title,
+  text,
+  criterion: c,
+  hasPhases,
+  symptoms,
+  event,
+}: {
+  title: string;
+  text?: string;
+  criterion: Criterion;
+  hasPhases?: boolean;
+  symptoms?: number[];
+  event: string;
+}) {
+  if (c.state === "notAsked") return null;
+  const names = (symptoms ?? []).map((n) => SYMPTOMS[n - 1].label);
+  return (
+    <TooltipCard className="max-w-80 space-y-1">
+      <div className="font-medium">
+        {title} · {eventLabel(event)}
+      </div>
+      {text && <div className="text-muted-foreground">{text}.</div>}
+      {c.state !== "met" ? (
+        <div>{STATE_TEXTS[c.state]}</div>
+      ) : (
+        <div>
+          <span className="font-medium">{criterionText(c, symptoms === undefined)}.</span>{" "}
+          {c.phase && hasPhases && `${PHASE_TEXTS[c.phase]}.`}
+          {c.time && symptoms && PSYCHOSIS_TEXTS[c.time]}
+        </div>
+      )}
+      {names.length > 0 && (
+        <div>
+          {c.phase ? `In ${STATUS_LABELS[c.phase].toLowerCase()}` : "By"}: {names.join(", ")}
+        </div>
+      )}
+      <div className="font-mono text-[11px] text-muted-foreground">{c.field}</div>
+    </TooltipCard>
   );
 }

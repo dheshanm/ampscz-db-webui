@@ -38,12 +38,13 @@ import type { Conversion } from "@/lib/queries/conversion";
 import { cn } from "@/lib/utils";
 import { COLUMN, type PsychsColumn } from "./column";
 import { CriteriaTable } from "./criteria-table";
-import { PSYCHOSIS_SHORT, PSYCHOSIS_TEXTS } from "./criterion";
-import { PsychsLegend } from "./legend";
+import { PsychsLegend, SeverityLegend, VisitsLegend } from "./legend";
 import { StatusMark } from "./marks";
 import { symptomRowKeys, SymptomRows } from "./symptom-rows";
+import { noTotalText, PSYCHOSIS_SHORT, PSYCHOSIS_TEXTS } from "./texts";
 
 const GROUPS = Object.keys(SYMPTOM_GROUPS) as SymptomGroup[];
+
 export function Psychs({
   visits,
   conversion,
@@ -77,11 +78,10 @@ export function Psychs({
           title="PSYCHS"
           text="Status and positive symptoms by visit. A row opens its details, a number the form."
           legend={
-            <PsychsLegend
-              statuses={statuses}
-              peaks={results.some((r) => r.ratings.some((x) => peakOf(x) !== null))}
-              missing={visits.some((v) => v.missing)}
-            />
+            <PsychsLegend statuses={statuses}>
+              <SeverityLegend peaks={results.some((r) => r.ratings.some((x) => peakOf(x) !== null))} />
+              <VisitsLegend missing={visits.some((v) => v.missing)} />
+            </PsychsLegend>
           }
         >
           <div role="group" aria-label="Total score" className="flex items-center gap-1.5">
@@ -204,9 +204,8 @@ function ScoreRow({ visits, score, cell }: { visits: PsychsColumn[]; score: Scor
           cellProps={cell}
           points={visits.map((v) => {
             if (!v.result) return null;
-            const { scores, nRated } = v.result;
-            const value = scores[score];
-            const note = nRated < SYMPTOMS.length ? `${nRated} of ${SYMPTOMS.length} rated` : "Frequency missing";
+            const value = v.result.scores[score];
+            const note = noTotalText(v.result);
             return {
               key: v.event,
               value,
