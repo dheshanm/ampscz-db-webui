@@ -5,19 +5,18 @@
 # AUTH_DISABLED=true. They are only needed at runtime; the build touches neither the database nor the provider.
 # Server setup: deploy/README.md
 
-FROM node:24-alpine AS deps
-WORKDIR /app
-RUN corepack enable
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
-
+# One stage for installing and building: copying node_modules from one stage to another took 90 seconds on the
+# server even when nothing had changed. The cache mounts stay on the machine and are not part of the image.
 FROM node:24-alpine AS build
 WORKDIR /app
 RUN corepack enable
-COPY --from=deps /app/node_modules ./node_modules
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN --mount=type=cache,id=ampscz-db-webui-pnpm,target=/pnpm-store \
+  pnpm install --frozen-lockfile --store-dir /pnpm-store
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1 NEXT_OUTPUT=standalone
-RUN pnpm build
+# Turbopack only compiles what has changed since the last build.
+RUN --mount=type=cache,id=ampscz-db-webui-next,target=/app/.next/cache pnpm build
 
 FROM node:24-alpine AS run
 WORKDIR /app
