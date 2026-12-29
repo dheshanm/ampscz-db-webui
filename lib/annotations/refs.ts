@@ -37,6 +37,8 @@ export interface RefInfo {
   label: string;
   /** Page that shows it. */
   path: string;
+  /** Of an entry: where it was recorded. */
+  formPath?: string;
   facts: Fact[];
   /** ClassFamily key of a medication. Null if that isn't known any more. */
   family: string | null;

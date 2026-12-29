@@ -34,7 +34,7 @@ export function CommentsPanel() {
   const { subjectId } = useParams<{ subjectId?: string }>();
   const { open, setOpen } = useComments();
   const router = useRouter();
-  const linked = Number(useSearchParams().get("comment")) || null;
+  const linked = Number(useSearchParams().get("note")) || null;
 
   useEffect(() => {
     if (linked) setOpen(true);

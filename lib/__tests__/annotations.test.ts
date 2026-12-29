@@ -19,7 +19,17 @@ import { annotationSchema } from "../annotations/schema-name";
 import { type FlagRecord, initials, type ThreadComment, toThread } from "../annotations/thread";
 import { COMMENT_MAX, commentInput, editInput, flagInput, isPageOf } from "../annotations/validate";
 import type { SubjectSummary } from "../queries/subjects";
-import { pickScope, routes, pickMed, scopeQuery, withoutScope, withScope } from "../routes";
+import {
+  keepMedicationView,
+  pickMed,
+  pickMedEntry,
+  pickScope,
+  routes,
+  scopeQuery,
+  withNote,
+  withoutScope,
+  withScope,
+} from "../routes";
 import { neighborsOf, scopeSubjects } from "../subject-scope";
 
 const SIGN_IN = {
@@ -129,7 +139,7 @@ describe("mark in the URL", () => {
     expect(withoutScope("/subjects/AB1/medications", "mark=flagged&site=AB&from=2024-01-01")).toBe(
       "/subjects/AB1/medications?from=2024-01-01",
     );
-    expect(withoutScope("/subjects/AB1", "?site=AB&comment=3")).toBe("/subjects/AB1");
+    expect(withoutScope("/subjects/AB1", "?site=AB&note=3")).toBe("/subjects/AB1");
   });
 
   it("is added again when such a link is opened from a list", () => {
@@ -367,5 +377,34 @@ describe("references", () => {
   it("point to a drug on the timeline", () => {
     const med = (q: string) => pickMed(new URLSearchParams(q));
     expect([med("med=12"), med("med=-9"), med("med=x"), med("med=1e3"), med("")]).toEqual([12, -9, null, null, null]);
+  });
+
+  it("point to an entry on the timeline", () => {
+    const entry = (q: string) => pickMedEntry(new URLSearchParams(q));
+    const path = routes.medication("AB1", 12, "past_treatment:2");
+    expect(entry(path.split("?")[1])).toBe("past_treatment:2");
+    expect(entry("entry=past_treatment%3A2")).toBe("past_treatment:2");
+    for (const bad of ["", "entry=", "entry=a", "entry=a:b", "entry=a b:1", 'entry=a":1', "entry=a:1:2"]) {
+      expect(entry(bad), bad).toBeNull();
+    }
+  });
+
+  it("keep the settings of the timeline", () => {
+    const link = routes.medication("AB1", 12, "f:2");
+    const onPage = "/subjects/AB1/medications?full=1&to=2020-10-19&med=9&entry=g:1";
+    expect(keepMedicationView(link, onPage)).toBe("/subjects/AB1/medications?full=1&to=2020-10-19&med=12&entry=f:2");
+    expect(keepMedicationView(link, "/subjects/AB1/medications", onPage), "the first one counts").toBe(link);
+    for (const other of ["/subjects/AB1?x=1", "/subjects/AB2/medications?full=1", "/subjects/AB1/e_arm_1/f"]) {
+      expect(keepMedicationView(link, other), other).toBe(link);
+    }
+  });
+});
+
+describe("a link to a note", () => {
+  it("opens the page it was written on", () => {
+    expect(withNote("/subjects/AB1", 3)).toBe("/subjects/AB1?note=3");
+    const path = withNote("/subjects/AB1/medications?full=1&to=2020-10-19", 3);
+    expect(path).toBe("/subjects/AB1/medications?full=1&to=2020-10-19&note=3");
+    expect(withoutScope(...(path.split("?") as [string, string]))).toBe("/subjects/AB1/medications?full=1&to=2020-10-19");
   });
 });

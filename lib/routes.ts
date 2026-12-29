@@ -32,6 +32,12 @@ export const pickMed = (search: { get(name: string): string | null }): number | 
   return /^-?\d{1,9}$/.test(raw) ? Number(raw) : null;
 };
 
+/** One entry of that drug (`?entry=`), as its medKey: "past_pharmaceutical_treatment:2". */
+export const pickMedEntry = (search: { get(name: string): string | null }): string | null => {
+  const raw = search.get("entry") ?? "";
+  return /^\w{1,100}:\d{1,4}$/.test(raw) ? raw : null;
+};
+
 /** Variable that a form link points to (`?field=`). */
 export const pickField = (sp: SearchParams): string | undefined => one(sp.field)?.trim() || undefined;
 
@@ -54,8 +60,9 @@ export const routes = {
   form: (id: string, event: string, form: string, scope: Scope = {}, field?: string | null) =>
     `/subjects/${id}/${event}/${form}${scopeQuery(scope, field)}`,
   medications: (id: string, scope: Scope = {}) => `/subjects/${id}/medications${scopeQuery(scope)}`,
-  /** `medId`: the timeline scrolls to this drug. */
-  medication: (id: string, medId: number) => `/subjects/${id}/medications?med=${medId}`,
+  /** The timeline scrolls to this drug, or to one entry of it (`entry` is its medKey). */
+  medication: (id: string, medId: number, entry?: string) =>
+    `/subjects/${id}/medications?med=${medId}${entry ? `&entry=${entry}` : ""}`,
   longitudinal: (id: string, form: string, scope: Scope = {}) => `/subjects/${id}/longitudinal/${form}${scopeQuery(scope)}`,
   /** `row` is the key of a drug in the table: the page scrolls to it. (`drug` lists its subjects.) */
   equivalents: (table: string, row: string) => `/equivalents?${new URLSearchParams({ table, row })}`,
@@ -66,10 +73,10 @@ export const routes = {
   },
 };
 
-/** What a link to the page someone is on should keep: everything but the list they came from, and the comment they opened. */
+/** What a link to the page someone is on should keep: everything but the list they came from, and the note they opened. */
 export function withoutScope(pathname: string, search: string): string {
   const p = new URLSearchParams(search);
-  for (const k of ["site", "network", "cohort", "mark", "comment"]) p.delete(k);
+  for (const k of ["site", "network", "cohort", "mark", "note"]) p.delete(k);
   return pathname + (p.size > 0 ? `?${p}` : "");
 }
 
@@ -77,6 +84,23 @@ export function withoutScope(pathname: string, search: string): string {
 export function withScope(path: string, scope: Scope): string {
   const query = scopeQuery(scope).slice(1);
   return query ? `${path}${path.includes("?") ? "&" : "?"}${query}` : path;
+}
+
+/** Opens the panel at a note, on the page it was written on. */
+export function withNote(path: string, noteId: number): string {
+  return `${path}${path.includes("?") ? "&" : "?"}note=${noteId}`;
+}
+
+/**
+ * A link from `routes.medication` with the settings of the tab (range, full history…) from the first of
+ * `shown` that is a link to it too. Without them, the entry could be outside the window.
+ */
+export function keepMedicationView(path: string, ...shown: string[]): string {
+  const [page, target] = path.split("?");
+  const settings = shown.map((s) => s.split("?")).find(([shownPage]) => shownPage === page)?.[1];
+  const p = new URLSearchParams(settings);
+  for (const k of ["med", "entry"]) p.delete(k);
+  return `${page}?${[p.toString(), target].filter(Boolean).join("&")}`;
 }
 
 /** Matches /subjects/<id>/<rest> where rest is "<event>/<form>" or "longitudinal/<form>". */

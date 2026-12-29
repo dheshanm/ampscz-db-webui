@@ -2,7 +2,7 @@
 
 import { Flag, Link2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useParams, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import Link from "@/components/nav/app-link";
@@ -24,7 +24,7 @@ import { commentToDoc, splitMentions } from "@/lib/annotations/comment-text";
 import { pageLabel } from "@/lib/annotations/page-label";
 import { initials, type ThreadComment } from "@/lib/annotations/thread";
 import { fmtLocalTime } from "@/lib/format";
-import { pickScope, withScope } from "@/lib/routes";
+import { pickScope, withNote, withScope } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { RefLink } from "./ref-link";
 import { save } from "./save";
@@ -70,7 +70,15 @@ export function Comment({
             {fmtLocalTime(comment.at)}
             {comment.editedAt && <span title={`Edited ${fmtLocalTime(comment.editedAt)}`}> · edited</span>}
           </span>
-          {!editing && <CommentMenu comment={comment} own={own} onEdit={() => setEditing(true)} />}
+          {!editing && (
+            <CommentMenu
+              comment={comment}
+              // A variable is found by its own link, unless the form no longer has it.
+              path={about && !about.problem ? about.path : comment.path}
+              own={own}
+              onEdit={() => setEditing(true)}
+            />
+          )}
         </div>
         {comment.flagNote && (
           <p className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
@@ -80,7 +88,7 @@ export function Comment({
         )}
         {about && (
           <p className="mb-1 text-xs text-muted-foreground">
-            On <RefLink to={about} />
+            On <RefLink to={about} writtenOn={comment.path} />
           </p>
         )}
         {editing ? (
@@ -100,7 +108,7 @@ export function Comment({
           <>
             <p className="wrap-anywhere whitespace-pre-wrap">
               {splitMentions(comment.body, mentions).map((part, i) =>
-                typeof part === "string" ? part : <RefLink key={i} to={part} />,
+                typeof part === "string" ? part : <RefLink key={i} to={part} writtenOn={comment.path} />,
               )}
             </p>
             {/* The variable is on that page. */}
@@ -120,14 +128,24 @@ export function Comment({
   );
 }
 
-function CommentMenu({ comment, own, onEdit }: { comment: ThreadComment; own: boolean; onEdit: () => void }) {
-  const { subjectId } = useParams<{ subjectId: string }>();
+function CommentMenu({
+  comment,
+  path,
+  own,
+  onEdit,
+}: {
+  comment: ThreadComment;
+  /** The page that a link to the comment opens. */
+  path: string;
+  own: boolean;
+  onEdit: () => void;
+}) {
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/subjects/${subjectId}?comment=${comment.id}`);
+      await navigator.clipboard.writeText(window.location.origin + withNote(path, comment.id));
       toast("Link copied");
     } catch {
       toast.error("The browser doesn't allow copying here.");

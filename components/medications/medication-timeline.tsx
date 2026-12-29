@@ -87,7 +87,7 @@ import {
   type Window,
 } from "@/lib/medications";
 import type { VisitDate } from "@/lib/queries/medications";
-import { pickMed, routes } from "@/lib/routes";
+import { pickMed, pickMedEntry, routes } from "@/lib/routes";
 import { revealFirst, visitKey } from "@/lib/scroll-to";
 import { cn, HIT_AREA } from "@/lib/utils";
 import { usePicker, usePointedMed } from "../annotations/pointed";
@@ -194,18 +194,25 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const [hovered, setHovered] = useState<string | null>(null);
   const [noMedsInTable, setNoMedsInTable] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  /** Drug that the URL points to, from a comment. */
-  const linkedMed = pickMed(useSearchParams());
-  const isLinked = (r: TimelineRow) => r.med.medId === linkedMed;
+  /** Drug that the URL points to, from a comment, or one entry of it. */
+  const search = useSearchParams();
+  const linkedMed = pickMed(search);
+  const linkedKey = pickMedEntry(search);
+  const linkedRows = useMemo(() => {
+    const own = data.rows.filter((r) => r.med.medId === linkedMed);
+    const entry = own.filter((r) => r.key === linkedKey);
+    return entry.length > 0 ? entry : own;
+  }, [data.rows, linkedMed, linkedKey]);
+  const isLinked = (r: TimelineRow) => linkedRows.includes(r);
   /** Once per visit, like in FormRenderer: "back" returns to where the reader was. */
   const revealedFor = useRef<string | null>(null);
   useEffect(() => {
     if (linkedMed === null) return;
-    const visit = `${visitKey()} ${linkedMed}`;
+    const visit = `${visitKey()} ${linkedMed} ${linkedKey}`;
     if (revealedFor.current === visit) return;
     revealedFor.current = visit;
-    revealEntries(root.current, new Set(data.rows.filter((r) => r.med.medId === linkedMed).map((r) => r.key)));
-  }, [linkedMed, data.rows]);
+    revealEntries(root.current, new Set(linkedRows.map((r) => r.key)));
+  }, [linkedMed, linkedKey, linkedRows]);
   const [trackRef, trackPx] = useTrackWidth();
   const placed = data.rows.filter((r) => r.kind !== "undated");
   const undated = data.rows.filter((r) => r.kind === "undated");
@@ -351,7 +358,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
             table={table}
             isDimmed={isDimmed}
             // For a drug, that the others are dimmed is enough.
-            isMarked={(r) => pointedKey?.kind === "entry" && isPointed(r)}
+            isMarked={(r) => (pointedKey?.kind === "entry" && isPointed(r)) || (r.key === linkedKey && isLinked(r))}
             linked={l.rows.some(isLinked)}
           />
         )}
@@ -1084,7 +1091,7 @@ function Lane({
   /** Table of the antipsychotics that the name links to. */
   table: DoseTable;
   isDimmed: (r: TimelineRow) => boolean;
-  /** Entry pointed at in the comment panel: the bars next to it can look the same. */
+  /** Entry pointed at in the comment panel, or that the URL points to: the bars next to it can look the same. */
   isMarked: (r: TimelineRow) => boolean;
   /** The URL points to it. */
   linked: boolean;

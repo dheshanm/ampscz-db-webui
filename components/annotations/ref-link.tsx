@@ -1,13 +1,13 @@
 "use client";
 
 import { AlertTriangle } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "@/components/nav/app-link";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import type { ThreadRef } from "@/lib/annotations/refs";
 import { familyByKey } from "@/lib/medications";
-import { pickScope, withScope } from "@/lib/routes";
+import { keepMedicationView, pickScope, withoutScope, withScope } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { ClassSquare } from "../medications/class-square";
 import { setPointedMed } from "./pointed";
@@ -17,10 +17,17 @@ export const MENTION = "rounded bg-muted px-1 py-px font-medium box-decoration-c
 
 const KINDS = { drug: "Medication", entry: "Medication entry", variable: "Variable" };
 
-/** Link to what a comment refers to. Pointing at it shows what the data has now. */
-export function RefLink({ to }: { to: ThreadRef }) {
+/**
+ * Link to what a comment refers to: a medication on the timeline, or a variable in its form. Pointing
+ * at it shows what the data has now. `writtenOn`: the page of the comment.
+ */
+export function RefLink({ to, writtenOn }: { to: ThreadRef; writtenOn: string }) {
   const family = familyByKey(to.family);
-  const scope = pickScope(Object.fromEntries(useSearchParams()));
+  const search = useSearchParams();
+  const scope = pickScope(Object.fromEntries(search));
+  const here = withoutScope(usePathname(), search.toString());
+  // On the timeline, it stays as it is. From elsewhere, it opens as the author saw it.
+  const path = to.key.kind === "variable" ? to.path : keepMedicationView(to.path, here, writtenOn);
   const [owner] = useState(() => ({}));
   // Without this, a comment that disappears under the pointer would leave the timeline dimmed.
   useEffect(() => () => setPointedMed(owner, null), [owner]);
@@ -32,7 +39,7 @@ export function RefLink({ to }: { to: ThreadRef }) {
     >
       <HoverCardTrigger asChild>
         <Link
-          href={withScope(to.path, scope)}
+          href={withScope(path, scope)}
           prefetch={false}
           className={cn(
             MENTION,
@@ -71,6 +78,15 @@ export function RefLink({ to }: { to: ThreadRef }) {
             </div>
           ))}
         </dl>
+        {to.formPath && (
+          <Link
+            href={withScope(to.formPath, scope)}
+            prefetch={false}
+            className="mt-2 inline-block text-muted-foreground underline underline-offset-2 hover:text-foreground"
+          >
+            Open source form
+          </Link>
+        )}
       </HoverCardContent>
     </HoverCard>
   );

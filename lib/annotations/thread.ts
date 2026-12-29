@@ -1,6 +1,6 @@
 /**
  * What the panel shows for a subject, oldest first. Times are ISO strings.
- * The interface calls comments "notes". Code, tables and links (`?comment=`) keep the older name.
+ * The interface calls comments "notes". Code and tables keep the older name.
  */
 import type { ThreadRef, VariableKey } from "./refs";
 

@@ -65,7 +65,8 @@ export async function describeRefs(subjectId: string, keys: RefKey[]): Promise<R
           const indication = indicationText(row.med);
           return {
             label: entryLabel(row),
-            path: routes.form(subjectId, event, key.sourceForm, {}, medNameVariable(row.med)),
+            path: routes.medication(subjectId, row.med.medId, row.key),
+            formPath: routes.form(subjectId, event, key.sourceForm, {}, medNameVariable(row.med)),
             facts: [
               fact("Dose", doseText(row) ? doseKey(row.med) : "missing"),
               fact("Compliance", complianceText(row) || "not known"),

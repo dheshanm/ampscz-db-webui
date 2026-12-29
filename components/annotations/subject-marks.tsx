@@ -4,16 +4,14 @@ import { Flag, NotebookPen } from "lucide-react";
 import { useLayoutEffect } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fmtLocalTime } from "@/lib/format";
 import { cn, SELECTED } from "@/lib/utils";
 import { CLEAR_FLAG_ID, COMMENTS_PANEL_ID, type Thread, useComments } from "./comments-provider";
 
-/** For a button that only has its icon left when the header is too narrow for the text. */
-const ICON_IF_NARROW = "w-7 px-0 @min-[40rem]/header:w-auto @min-[40rem]/header:px-2.5";
-
 /**
- * What people wrote about a subject, in the app header: its flag and comments. Both are in the panel.
+ * What people wrote about a subject, in the app header: its flag and comments. One group, as both open the panel.
  * `viewerId` is null if they have to sign in again before they can write.
  */
 export function SubjectMarks({ subjectId, flag, thread, viewerId }: Thread) {
@@ -21,10 +19,10 @@ export function SubjectMarks({ subjectId, flag, thread, viewerId }: Thread) {
   // The panel is part of the layout, which doesn't know the subject.
   useLayoutEffect(() => show({ subjectId, flag, thread, viewerId }), [show, subjectId, flag, thread, viewerId]);
   return (
-    <div className="flex items-center gap-1">
+    <ButtonGroup aria-label="Flag and notes">
       <FlagButton subjectId={subjectId} flag={flag} />
       <CommentsButton n={thread.filter((t) => t.kind === "comment").length} />
-    </div>
+    </ButtonGroup>
   );
 }
 
@@ -39,7 +37,11 @@ function CommentsButton({ n }: { n: number }) {
           aria-expanded={open}
           aria-controls={COMMENTS_PANEL_ID}
           aria-label={n > 0 ? `Notes (${n})` : "Notes"}
-          className={cn("tabular-nums", n === 0 && ICON_IF_NARROW, open ? SELECTED : n === 0 && "text-muted-foreground")}
+          className={cn(
+            "tabular-nums",
+            n === 0 && "w-7 px-0 text-muted-foreground @min-[40rem]/header:w-auto @min-[40rem]/header:px-2.5",
+            open && SELECTED,
+          )}
           onClick={() => setOpen(!open)}
         >
           <NotebookPen />
@@ -67,13 +69,12 @@ function FlagButton({ subjectId, flag }: Pick<Thread, "subjectId" | "flag">) {
       <TooltipTrigger asChild>
         <Button
           variant="outline"
-          size="sm"
+          size="icon-sm"
           aria-label={flag ? "Flagged: show why, or clear the flag" : "Flag this subject"}
-          className={cn(ICON_IF_NARROW, flag ? cn(SELECTED, "[&_svg]:fill-current") : "text-muted-foreground")}
+          className={cn("[&_svg]:size-3.5", flag ? cn(SELECTED, "[&_svg]:fill-current") : "text-muted-foreground")}
           onClick={flag ? showFlag : () => write(subjectId, { kind: "flag" })}
         >
           <Flag />
-          <span className="hidden @min-[40rem]/header:inline">{flag ? "Flagged" : "Flag"}</span>
         </Button>
       </TooltipTrigger>
       <TooltipContent>
