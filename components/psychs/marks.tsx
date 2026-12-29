@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 const COLOR = "var(--viz-1)";
 
 const SQUARES: Record<Exclude<Status, "undetermined">, CSSProperties> = {
-  psychosis: { background: "var(--viz-ord-7)", border: "1.5px solid var(--viz-ord-7)" },
+  psychosis: { background: "var(--viz-sev-6)", border: "1.5px solid var(--viz-sev-6)" },
   progression: { background: COLOR, border: `1.5px solid ${COLOR}` },
   persistence: { background: `linear-gradient(to right, ${COLOR} 50%, transparent 50%)`, border: `1.5px solid ${COLOR}` },
   partialRemission: { background: `color-mix(in oklab, ${COLOR} 18%, transparent)`, border: `1.5px solid ${COLOR}` },

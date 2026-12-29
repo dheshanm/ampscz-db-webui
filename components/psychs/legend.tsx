@@ -25,7 +25,7 @@ export function PsychsLegend({ statuses, peaks, missing }: { statuses: Set<Statu
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto max-w-[min(30rem,calc(100vw-1rem))] text-xs" aria-label="Legend">
         <div className="space-y-3">
-          <Part title="Status, as the form works it out">
+          <Part title="Status and syndromes, as the form works them out">
             {STATUSES.filter((s) => statuses.has(s)).map((s) => (
               <Item key={s} mark={<StatusMark status={s} />}>
                 {STATUS_TEXTS[s]}

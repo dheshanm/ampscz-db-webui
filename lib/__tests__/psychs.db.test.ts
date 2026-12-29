@@ -5,7 +5,12 @@
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  APSS_PARTS,
+  BIPS_PARTS,
+  CRITERIA,
   CRITERIA_OF_STATUS,
+  LIFETIME_PARTS,
+  PSYCHOSIS_PARTS,
   formOfCriteria,
   formOfSymptom,
   psychsVar,
@@ -22,11 +27,25 @@ const forms = versions.flatMap((v) => VERSIONS[v].forms);
 /** Variables that the rules read, with their form. */
 const variables = versions.flatMap((version) => {
   const criteria = formOfCriteria(version);
-  const parts = version === "screening" ? ["d1", "d2", "a1", "b0"] : ["d1", "d2", "c1"];
-  const overall = [...CRITERIA_OF_STATUS, "ac31", ...(version === "screening" ? [] : ["ac1_conv", "ac1_curr"])];
+  const screening = version === "screening";
+  const asked = CRITERIA.filter((c) => screening || !c.screeningOnly);
+  const parts = new Set([
+    ...(screening ? ["d1", "d2", "a1", "b0"] : ["d1", "d2", "c1"]),
+    ...APSS_PARTS,
+    ...BIPS_PARTS,
+    ...Object.values(LIFETIME_PARTS),
+    ...Object.values(PSYCHOSIS_PARTS[screening ? "screening" : "followUp"]),
+    ...asked.flatMap((c) => c.symptomFields ?? []),
+  ]);
+  const overall = new Set([
+    ...CRITERIA_OF_STATUS,
+    "ac31",
+    ...asked.flatMap((c) => c.fields),
+    ...(screening ? [] : ["ac1_conv", "ac1_curr"]),
+  ]);
   return [
-    ...SYMPTOMS.flatMap(({ n }) => parts.map((p) => [psychsVar(version, `${n}${p}`), formOfSymptom(version, n)])),
-    ...overall.map((name) => [psychsVar(version, name), criteria]),
+    ...SYMPTOMS.flatMap(({ n }) => [...parts].map((p) => [psychsVar(version, `${n}${p}`), formOfSymptom(version, n)])),
+    ...[...overall].map((name) => [psychsVar(version, name), criteria]),
     [psychsVar(version, "interview_date"), VERSIONS[version].forms[0]],
     ...Object.values(VERSIONS[version].missing).map((name) => [name, VERSIONS[version].forms[0]]),
   ];
@@ -82,6 +101,38 @@ describe.skipIf(!process.env.PSYCHS_DB)("PSYCHS rules and the database", () => {
     const found = ["psychosis", "progression", "persistence", "partialRemission", "fullRemission"].map(count);
     found.forEach((n, i) => expect(Math.abs(n - (sql[i + 1] ?? 0)), `status ${i + 1}`).toBeLessThan(5));
     expect(count("undetermined") / results.length).toBeLessThan(0.05);
+  });
+
+  it("finds the same criteria as SQL, and symptoms for them", async () => {
+    const { rows } = await client.query<{ key: string; n: number }>(
+      `select e.key, count(*)::int as n
+       from forms.forms f, jsonb_each(f.form_data) e
+       where f.form_name = any($1) and e.key ~ '_ac[0-9]+$' and e.value #>> '{}' = '1'
+       group by 1`,
+      [versions.map(formOfCriteria)],
+    );
+    const sql = new Map(rows.map((r) => [r.key, r.n]));
+    let met = 0;
+    let without = 0;
+    for (const version of versions)
+      for (const c of CRITERIA) {
+        if (c.screeningOnly && version !== "screening") continue;
+        const found = results
+          .filter((r) => r.result.version === version)
+          .map((r) => r.result.criteria.find((x) => x.key === c.key)!)
+          .filter((x) => x.state === "met");
+        for (const field of c.fields) {
+          const name = psychsVar(version, field);
+          // A few records have criteria without any rating of the past month.
+          expect(Math.abs(found.filter((x) => x.field === name).length - (sql.get(name) ?? 0)), name).toBeLessThan(8);
+        }
+        if (c.symptomFields || c.key === "psychosis") {
+          met += found.length;
+          without += found.filter((x) => x.symptoms.length === 0).length;
+        }
+      }
+    console.log(`Criteria met: ${met}, ${without} of them without a symptom`);
+    expect(without / met).toBeLessThan(0.005);
   });
 
   it("has the totals of the calculated outcomes", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RecordData } from "../record-values";
-import { FREQUENCIES, psychsVar, SCORES, SEVERITIES, SYMPTOMS, type Version } from "../psychs/catalog";
+import { CRITERIA, FREQUENCIES, psychsVar, SCORES, SEVERITIES, SYMPTOMS, type Version } from "../psychs/catalog";
 import { evaluatePsychs, missingReason, partsOf, peakOf } from "../psychs/evaluate";
 import { psychsHistory } from "../psychs/history";
 
@@ -80,6 +80,64 @@ describe("status", () => {
     expect(time({ ac1_conv: 0, ac1_curr: 1 })).toBe("sinceLast");
     expect(time({ ac1_conv: 0, ac1_curr: 0 })).toBe("earlier");
     expect(evaluatePsychs(visit("screening", 1, { ac31: 1 }))!.psychosis).toBeNull();
+  });
+});
+
+describe("criteria", () => {
+  const ZERO = Object.fromEntries(
+    CRITERIA.flatMap((c) => [...c.fields, ...SYMPTOMS.flatMap((s) => (c.symptomFields ?? []).map((f) => `${s.n}${f}`))]).map(
+      (name) => [name, 0],
+    ),
+  );
+  const at = (version: Version, more: Record<string, unknown>) => evaluatePsychs(visit(version, 3, { ...ZERO, ...more }))!;
+  const find = (version: Version, key: string, more: Record<string, unknown>) =>
+    at(version, more).criteria.find((c) => c.key === key)!;
+
+  it("has unique keys, and as many fields by symptom as overall", () => {
+    expect(new Set(CRITERIA.map((c) => c.key)).size).toBe(CRITERIA.length);
+    for (const c of CRITERIA) if (c.symptomFields) expect(c.symptomFields.length, c.key).toBe(c.fields.length);
+  });
+
+  it("reads the phase, with the symptoms that are in the same one", () => {
+    expect(find("followUp", "apss", { ac16: 1, "1d23": 1, "9d23": 1, "2d28": 1 })).toEqual({
+      key: "apss",
+      state: "met",
+      phase: "persistence",
+      time: null,
+      field: "chrpsychs_fu_ac16",
+      symptoms: [1, 9],
+    });
+  });
+
+  it("doesn't call a criterion not met once a psychosis is: the form sets it to 0 unseen", () => {
+    expect(find("followUp", "apss", { ac1: 1 }).state).toBe("afterPsychosis");
+    expect(find("followUp", "apss", {}).state).toBe("notMet");
+    expect(find("followUp", "apss", { ac18: null }).state).toBe("undetermined");
+    // By symptom, only the psychosis of that symptom counts.
+    const { ratings } = at("followUp", { ac1: 1, "1c6": 1, "1c6a": 0, "2d22": 1, "2c6": 0, "3c6": 0 });
+    expect(ratings.slice(0, 3).map((r) => r.apss.state)).toEqual(["afterPsychosis", "met", "notMet"]);
+  });
+
+  it("asks for the CAARMS groups at screening only", () => {
+    expect(find("screening", "intensity", { ac4: 1, "2b19": 1 })).toMatchObject({ state: "met", phase: null, symptoms: [2] });
+    expect(find("followUp", "intensity", {})).toMatchObject({ state: "notAsked", field: "chrpsychs_scr_ac4" });
+  });
+
+  it("names the symptoms of a psychosis: at this visit, or those of earlier ones", () => {
+    const both = { ac31: 1, ac1: 1, "1c6": 1, "1c6a": 1, "2c6": 1, "2c6a": 0 };
+    expect(find("followUp", "psychosis", { ...both, ac1_conv: 1, ac1_curr: 1 })).toMatchObject({ time: "first", symptoms: [1] });
+    expect(find("followUp", "psychosis", { ...both, "1c6a": 0 })).toMatchObject({ time: "earlier", symptoms: [1, 2] });
+    expect(
+      at("followUp", both)
+        .ratings.slice(0, 2)
+        .map((r) => r.psychosis.time),
+    ).toEqual(["sinceLast", "earlier"]);
+    expect(at("screening", { "1a6": 1 }).ratings[0].psychosis).toMatchObject({ state: "met", time: null });
+  });
+
+  it("leaves a symptom open that had the syndrome, but is in none of its phases", () => {
+    expect(at("followUp", { "1d17": 1 }).ratings[0].apss.state).toBe("undetermined");
+    expect(at("followUp", { "1d17": 0 }).ratings[0].apss.state).toBe("notMet");
   });
 });
 

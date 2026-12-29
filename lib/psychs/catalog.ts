@@ -188,6 +188,142 @@ export const STATUS_TEXTS: Record<Status, string> = {
 /** What has to be 0 for "never": psychosis and the four CHR statuses. */
 export const CRITERIA_OF_STATUS = ["ac1", "ac27", "ac28", "ac29", "ac30"] as const;
 
+/* ---------------------------------------------------------------- criteria */
+
+/** How a CHR syndrome is doing. In the order of the variables that say so. */
+export const PHASES = ["progression", "persistence", "partialRemission", "fullRemission"] as const satisfies Status[];
+export type Phase = (typeof PHASES)[number];
+
+/** For the syndromes that rest on symptoms (APSS and BIPS). GRD goes by functioning instead. */
+export const PHASE_TEXTS: Record<Phase, string> = {
+  progression: "Present in the past month, and began or worsened recently (APSS: past year, BIPS: past three months)",
+  persistence: "Present in the past month, but did not begin or worsen recently",
+  partialRemission: "Below the range for six months at most, too rare, or for now better explained by another disorder",
+  fullRemission: "Below the range, or better explained by another disorder, for more than six months",
+};
+
+export type CriterionGroup = "psychosis" | "sips" | "dsm5" | "caarms";
+
+export const CRITERION_GROUPS: Record<CriterionGroup, string> = {
+  psychosis: "Psychosis",
+  sips: "SIPS syndromes",
+  dsm5: "DSM-5",
+  caarms: "CAARMS, asked at screening only",
+};
+
+export interface CriterionInfo {
+  key: string;
+  label: string;
+  group: CriterionGroup;
+  /** What it means, for the tooltip. */
+  text: string;
+  /** One variable that is 1 or 0, or one per phase. */
+  fields: [string] | [string, string, string, string];
+  /** The same for each symptom: the parts after its number. null = not worked out by symptom. */
+  symptomFields: [string] | [string, string, string, string] | null;
+  screeningOnly?: boolean;
+}
+
+/** Of each symptom. */
+export const APSS_PARTS: [string, string, string, string] = ["d22", "d23", "d28", "d30"];
+export const BIPS_PARTS: [string, string, string, string] = ["d8", "d9", "d14", "d16"];
+/** Whether a symptom ever had the syndrome. */
+export const LIFETIME_PARTS = { apss: "d17", bips: "d3" } as const;
+/** Psychosis by a symptom: ever, and since the previous visit. */
+export const PSYCHOSIS_PARTS: Record<"screening" | "followUp", { ever: string; now: string }> = {
+  screening: { ever: "a6", now: "a6" },
+  followUp: { ever: "c6", now: "c6a" },
+};
+
+/** The overall criteria (AC). Psychosis is read by itself, because it also says when. */
+export const CRITERIA: CriterionInfo[] = [
+  {
+    key: "psychosis",
+    label: "Psychosis",
+    group: "psychosis",
+    text: "CAARMS/SIPS psychosis: at psychotic intensity, and often and long enough or dangerous",
+    fields: ["ac1"],
+    symptomFields: null,
+  },
+  {
+    key: "bips",
+    label: "Brief intermittent psychotic (BIPS)",
+    group: "sips",
+    text: "Brief Intermittent Psychotic Syndrome: psychotic intensity, but too short or too rare for a psychosis",
+    fields: ["ac9", "ac10", "ac11", "ac12"],
+    symptomFields: BIPS_PARTS,
+  },
+  {
+    key: "apss",
+    label: "Attenuated positive (APSS)",
+    group: "sips",
+    text: "Attenuated Positive Symptom Syndrome: symptoms rated 3 to 5",
+    fields: ["ac15", "ac16", "ac17", "ac18"],
+    symptomFields: APSS_PARTS,
+  },
+  {
+    key: "grd",
+    label: "Genetic risk, deterioration (GRD)",
+    group: "sips",
+    text: "Genetic Risk and Deterioration: schizotypal disorder or a first-degree relative with psychosis, and a drop in functioning",
+    fields: ["ac21", "ac22", "ac23", "ac24"],
+    symptomFields: null,
+  },
+  {
+    key: "aps",
+    label: "Attenuated psychosis syndrome",
+    group: "dsm5",
+    text: "DSM-5 Attenuated Psychosis Syndrome: APSS in progression, with distress or disability",
+    fields: ["ac32"],
+    symptomFields: null,
+  },
+  {
+    key: "uhr",
+    label: "Ultra-high risk (UHR)",
+    group: "caarms",
+    text: "Any of the CAARMS groups below",
+    fields: ["ac7"],
+    symptomFields: null,
+    screeningOnly: true,
+  },
+  {
+    key: "blips",
+    label: "Brief limited psychotic (BLIPS)",
+    group: "caarms",
+    text: "Brief Limited Intermittent Psychotic Symptoms over the past year",
+    fields: ["ac2"],
+    symptomFields: ["b5"],
+    screeningOnly: true,
+  },
+  {
+    key: "frequency",
+    label: "Attenuated, by frequency",
+    group: "caarms",
+    text: "Attenuated psychosis group: psychotic intensity, but too rare (subthreshold frequency)",
+    fields: ["ac3"],
+    symptomFields: ["b6"],
+    screeningOnly: true,
+  },
+  {
+    key: "intensity",
+    label: "Attenuated, by intensity",
+    group: "caarms",
+    text: "Attenuated psychosis group: rated 3 to 5 (subthreshold intensity)",
+    fields: ["ac4"],
+    symptomFields: ["b19"],
+    screeningOnly: true,
+  },
+  {
+    key: "vulnerability",
+    label: "Vulnerability",
+    group: "caarms",
+    text: "Schizotypal disorder or a first-degree relative with psychosis, and low functioning or a drop in it",
+    fields: ["ac6"],
+    symptomFields: null,
+    screeningOnly: true,
+  },
+];
+
 /* ---------------------------------------------------------------- schedule */
 
 /** Visits at which the study plans a PSYCHS, by arm (1 = CHR, 2 = HC). */

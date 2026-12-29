@@ -128,8 +128,20 @@ export function NoneRow({ visits, children }: { visits: VisitColumn[]; children:
   );
 }
 
-/** The name of a diagnosis: a button if it has criteria to open. */
-export function RowName({ label, open, onToggle }: { label: string; open: boolean; onToggle?: () => void }) {
+/** The name of a row, such as a diagnosis: a button if there is something to open. */
+export function RowName({
+  label,
+  open,
+  onToggle,
+  compact,
+}: {
+  label: string;
+  open: boolean;
+  onToggle?: () => void;
+  /** For tables with many low rows. */
+  compact?: boolean;
+}) {
+  const size = compact ? "py-1.5 text-xs" : "py-2 text-sm font-medium";
   return (
     <th scope="row" className={cn(FIRST, "py-0 align-top")}>
       {onToggle ? (
@@ -137,7 +149,10 @@ export function RowName({ label, open, onToggle }: { label: string; open: boolea
           type="button"
           aria-expanded={open}
           onClick={onToggle}
-          className="-ml-1.5 flex w-full cursor-pointer items-center gap-1 rounded-sm py-2 text-left text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            "-ml-1.5 flex w-full cursor-pointer items-center gap-1 rounded-sm text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+            size,
+          )}
         >
           <ChevronRight
             aria-hidden
@@ -146,7 +161,7 @@ export function RowName({ label, open, onToggle }: { label: string; open: boolea
           {label}
         </button>
       ) : (
-        <span className="block py-2 pl-3 text-sm font-medium">{label}</span>
+        <span className={cn("block pl-3", size)}>{label}</span>
       )}
     </th>
   );

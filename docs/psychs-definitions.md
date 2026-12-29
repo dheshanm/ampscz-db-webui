@@ -68,6 +68,32 @@ groups of the SIPS and CAARMS totals were found by comparing with it. On 2026-12
 
 A frequency is needed only for symptoms with a severity above 0.
 
+## Criteria
+
+All are read from the form's own results. Of those with four variables, each stands for a phase: progression, persistence, partial
+remission, full remission.
+
+| Criterion                        | Overall       | By symptom                              |
+| -------------------------------- | ------------- | --------------------------------------- |
+| Psychosis                        | `ac1`         | `a6` (screening), `c6` and `c6a`        |
+| SIPS BIPS                        | `ac9`–`ac12`  | `d8`, `d9`, `d14`, `d16`; ever: `d3`    |
+| SIPS APSS                        | `ac15`–`ac18` | `d22`, `d23`, `d28`, `d30`; ever: `d17` |
+| SIPS GRD                         | `ac21`–`ac24` | –                                       |
+| DSM-5 attenuated psychosis       | `ac32`        | –                                       |
+| CAARMS UHR (screening)           | `ac7`         | –                                       |
+| CAARMS BLIPS (screening)         | `ac2`         | `b5`                                    |
+| CAARMS attenuated, by frequency  | `ac3`         | `b6`                                    |
+| CAARMS attenuated, by intensity  | `ac4`         | `b19`                                   |
+| CAARMS vulnerability (screening) | `ac6`         | –                                       |
+
+- **"After psychosis" instead of "Not met":** once the criteria for a psychosis are met, the form sets all others to 0 without looking at
+  them.
+- **"Not determined":** something the form needs is missing. By symptom, also if it once had the syndrome but none of the four phases is
+  met; so far these are mostly attenuated symptoms that are now rated 6.
+- **The symptoms named for a phase are those in that phase.** Others can be in another one: a visit in progression can have a second symptom
+  in persistence.
+- **Of a single symptom, a psychosis is only "Met" or "Met earlier".** The tab doesn't tell "first" from "again" there.
+
 ## Visits
 
 - In the order of the schedule. A conversion visit is placed by its date, after a visit of the same day.

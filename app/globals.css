@@ -164,6 +164,13 @@
   --viz-ord-8: #002c5e;
   --viz-seq-low: #cce3fd;
   --viz-seq-high: #0e3d7e;
+  /* Ratings 1–6 as filled cells (0 is the page). Neighbors differ by a ΔE of at least 9 (OKLab × 100), here and in dark. */
+  --viz-sev-1: #d1e5ff;
+  --viz-sev-2: #9dc7fe;
+  --viz-sev-3: #62a4f7;
+  --viz-sev-4: #1a73d5;
+  --viz-sev-5: #0050a0;
+  --viz-sev-6: #05264c;
 }
 .dark {
   --viz-surface: #191919;
@@ -192,6 +199,12 @@
   --viz-ord-8: #b1e2ff;
   --viz-seq-low: #1757ac;
   --viz-seq-high: #cce3fd;
+  --viz-sev-1: #162537;
+  --viz-sev-2: #204069;
+  --viz-sev-3: #0961bb;
+  --viz-sev-4: #3c8ae7;
+  --viz-sev-5: #84b7f9;
+  --viz-sev-6: #d9eaff;
 }
 
 /* Bar at the top of the window (components/nav/nav-progress.tsx). */
