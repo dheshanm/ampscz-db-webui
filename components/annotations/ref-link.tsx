@@ -15,6 +15,9 @@ import { setPointedMed } from "./pointed";
 /** Look of a mention, in the text box and in a note. */
 export const MENTION = "rounded bg-muted px-1 py-px font-medium box-decoration-clone";
 
+/** In a group, so that split() keeps it: every second part is a date. */
+const DATE = /(\d{4}-\d{2}-\d{2})/;
+
 const KINDS = { drug: "Medication", entry: "Medication entry", variable: "Variable" };
 
 /**
@@ -52,7 +55,16 @@ export function RefLink({ to, writtenOn }: { to: ThreadRef; writtenOn: string })
             {family && <ClassSquare family={family} />}
             {to.inline && "@"}
           </span>
-          {to.label}
+          {/* Dates would break at their hyphens. */}
+          {to.label.split(DATE).map((part, i) =>
+            i % 2 ? (
+              <span key={i} className="whitespace-nowrap">
+                {part}
+              </span>
+            ) : (
+              part
+            ),
+          )}
           {to.problem && (
             <>
               <AlertTriangle className="mb-0.5 ml-1 inline size-3 text-amber-600 dark:text-amber-400" aria-hidden />

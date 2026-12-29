@@ -3,7 +3,7 @@
 import { Flag, Link2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 import { toast } from "sonner";
 import Link from "@/components/nav/app-link";
 import {
@@ -16,13 +16,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { deleteNote, editNote } from "@/lib/annotations/actions";
 import { noteToDoc, splitMentions } from "@/lib/annotations/note-text";
 import { pageLabel } from "@/lib/annotations/page-label";
-import { initials, type ThreadNote } from "@/lib/annotations/thread";
+import type { ThreadNote } from "@/lib/annotations/thread";
 import { fmtLocalTime } from "@/lib/format";
 import { pickScope, withNote, withScope } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -31,105 +30,125 @@ import { save } from "./save";
 
 const Composer = dynamic(() => import("./composer"), { ssr: false });
 
+const mentionsIn = (note: ThreadNote) => note.refs.filter((r) => r.inline);
+
+/** The text of a note, with links to what it mentions. */
+export function NoteBody({ note }: { note: ThreadNote }) {
+  return (
+    <p className="wrap-anywhere whitespace-pre-wrap">
+      {splitMentions(note.body, mentionsIn(note)).map((part, i) =>
+        typeof part === "string" ? part : <RefLink key={i} to={part} writtenOn={note.path} />,
+      )}
+    </p>
+  );
+}
+
+/** Look of a note that the URL points to, or that is about the variable that is being noted on. */
+export const highlight = ({ linked, marked }: { linked: boolean; marked: boolean }) =>
+  cn(marked && "bg-muted/60", linked && "bg-primary/5 ring-2 ring-primary/60 ring-inset");
+
+const aboutOf = (note: ThreadNote) => note.refs.find((r) => !r.inline);
+
+/** What the note is about: a variable, or else the page it was written on. */
+export function NotePlace({ note }: { note: ThreadNote }) {
+  const about = aboutOf(note);
+  const scope = pickScope(Object.fromEntries(useSearchParams()));
+  // The variable is on that page.
+  if (about) return <RefLink to={about} writtenOn={note.path} />;
+  return (
+    <Link href={withScope(note.path, scope)} title="The page this was written on" className="hover:underline">
+      {pageLabel(note.path)}
+    </Link>
+  );
+}
+
+export function NoteEditor({ note, onClose }: { note: ThreadNote; onClose: () => void }) {
+  return (
+    <Composer
+      autoFocus
+      initial={noteToDoc(note.body, mentionsIn(note))}
+      label="Edit note"
+      submitLabel="Save"
+      onCancel={onClose}
+      onSubmit={async (text) => {
+        const saved = await save(editNote(note.id, text));
+        if (saved) onClose();
+        return saved;
+      }}
+    />
+  );
+}
+
+/** Who, when and where, above a note. Each part moves to the next line as a whole. */
+export function NoteMeta({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 py-1 text-xs wrap-anywhere text-muted-foreground">
+      {children}
+    </div>
+  );
+}
+
+/** "2026-12-28 15:24", or only the time of day. */
+export function NoteTime({ note, timeOnly = false }: { note: ThreadNote; timeOnly?: boolean }) {
+  const at = fmtLocalTime(note.at);
+  return (
+    <span className="whitespace-nowrap">
+      <time dateTime={note.at} title={timeOnly ? at : undefined} className="tabular-nums">
+        {timeOnly ? at.slice(11) : at}
+      </time>
+      {note.editedAt && <span title={`Edited ${fmtLocalTime(note.editedAt)}`}> · edited</span>}
+    </span>
+  );
+}
+
 /**
  * `own`: written by the viewer, who can then edit and delete it. `linked`: the URL points to it.
- * `marked`: about the variable that is being noteed on.
+ * `marked`: about the variable that is being noted on. `repeated`: what the note above says already.
  */
-export function Note({ note, own, linked, marked }: { note: ThreadNote; own: boolean; linked: boolean; marked: boolean }) {
+export function Note({
+  note,
+  own,
+  linked,
+  marked,
+  repeated,
+}: {
+  note: ThreadNote;
+  own: boolean;
+  linked: boolean;
+  marked: boolean;
+  repeated: { author: boolean; day: boolean };
+}) {
   const [editing, setEditing] = useState(false);
-  const mentions = note.refs.filter((r) => r.inline);
-  const about = note.refs.find((r) => !r.inline);
-  const scope = pickScope(Object.fromEntries(useSearchParams()));
   return (
     <article
       data-note={note.id}
       data-marked={marked || undefined}
-      className={cn(
-        "group/note flex gap-2.5 rounded-lg p-2",
-        marked && "bg-muted/60",
-        linked && "bg-primary/5 ring-2 ring-primary/60 ring-inset",
-      )}
+      className={cn("rounded-lg px-2 py-1 text-sm", highlight({ linked, marked }))}
     >
-      <Avatar size="sm" className="mt-0.5">
-        <AvatarFallback aria-hidden>{initials(note.author)}</AvatarFallback>
-      </Avatar>
-      <div className="min-w-0 flex-1 text-sm">
-        <div className="flex min-h-6 items-center gap-2">
-          <span className="truncate font-medium">{note.author}</span>
-          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-            {fmtLocalTime(note.at)}
-            {note.editedAt && <span title={`Edited ${fmtLocalTime(note.editedAt)}`}> · edited</span>}
-          </span>
-          {!editing && (
-            <NoteMenu
-              note={note}
-              // A variable is found by its own link, unless the form no longer has it.
-              path={about && !about.problem ? about.path : note.path}
-              own={own}
-              onEdit={() => setEditing(true)}
-            />
+      {/* All in one line, if it fits. */}
+      <div className="flex items-start gap-1">
+        <NoteMeta>
+          <span className={repeated.author ? "sr-only" : "text-sm/4 font-medium text-foreground"}>{note.author}</span>
+          <NoteTime note={note} timeOnly={repeated.day} />
+          {note.flagNote && (
+            <span>
+              <Flag className="mb-0.5 inline size-3 fill-current" aria-hidden />{" "}
+              {note.flagNote === "set" ? "Flagged" : "Why it was flagged"}
+            </span>
           )}
-        </div>
-        {note.flagNote && (
-          <p className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
-            <Flag className="size-3 shrink-0 fill-current" aria-hidden />
-            {note.flagNote === "set" ? "Flagged the subject" : "Why it was flagged"}
-          </p>
-        )}
-        {about && (
-          <p className="mb-1 text-xs text-muted-foreground">
-            On <RefLink to={about} writtenOn={note.path} />
-          </p>
-        )}
-        {editing ? (
-          <Composer
-            autoFocus
-            initial={noteToDoc(note.body, mentions)}
-            label="Edit note"
-            submitLabel="Save"
-            onCancel={() => setEditing(false)}
-            onSubmit={async (text) => {
-              const saved = await save(editNote(note.id, text));
-              if (saved) setEditing(false);
-              return saved;
-            }}
-          />
-        ) : (
-          <>
-            <p className="wrap-anywhere whitespace-pre-wrap">
-              {splitMentions(note.body, mentions).map((part, i) =>
-                typeof part === "string" ? part : <RefLink key={i} to={part} writtenOn={note.path} />,
-              )}
-            </p>
-            {/* The variable is on that page. */}
-            {!about && (
-              <Link
-                href={withScope(note.path, scope)}
-                title="The page this was written on"
-                className="mt-0.5 inline-block text-xs text-muted-foreground hover:underline"
-              >
-                {pageLabel(note.path)}
-              </Link>
-            )}
-          </>
-        )}
+          <NotePlace note={note} />
+        </NoteMeta>
+        {!editing && <NoteMenu note={note} own={own} onEdit={() => setEditing(true)} />}
       </div>
+      {editing ? <NoteEditor note={note} onClose={() => setEditing(false)} /> : <NoteBody note={note} />}
     </article>
   );
 }
 
-function NoteMenu({
-  note,
-  path,
-  own,
-  onEdit,
-}: {
-  note: ThreadNote;
-  /** The page that a link to the note opens. */
-  path: string;
-  own: boolean;
-  onEdit: () => void;
-}) {
+export function NoteMenu({ note, own, onEdit }: { note: ThreadNote; own: boolean; onEdit: () => void }) {
+  const about = aboutOf(note);
+  // The page that a link to the note opens. A variable is found by its own link, unless the form no longer has it.
+  const path = about && !about.problem ? about.path : note.path;
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -150,7 +169,7 @@ function NoteMenu({
             variant="ghost"
             size="icon-xs"
             aria-label={`More for the note by ${note.author}`}
-            className="ml-auto text-muted-foreground"
+            className="shrink-0 text-muted-foreground"
           >
             <MoreHorizontal />
           </Button>

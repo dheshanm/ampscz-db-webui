@@ -60,7 +60,6 @@ function FlagButton({ subjectId, flag }: Pick<Thread, "subjectId" | "flag">) {
 
   const showFlag = () => {
     flushSync(openToRead);
-    document.querySelector(`#${NOTES_PANEL_ID} [data-note="${flag?.note?.id}"]`)?.scrollIntoView({ block: "center" });
     document.getElementById(CLEAR_FLAG_ID)?.focus();
   };
 

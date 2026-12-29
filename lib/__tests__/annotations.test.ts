@@ -16,7 +16,7 @@ import {
   suggestionFor,
 } from "../annotations/refs";
 import { annotationSchema } from "../annotations/schema-name";
-import { type FlagRecord, initials, type ThreadNote, toThread } from "../annotations/thread";
+import { type FlagRecord, repeats, type ThreadItem, type ThreadNote, toThread } from "../annotations/thread";
 import { NOTE_MAX, noteInput, editInput, flagInput, isPageOf } from "../annotations/validate";
 import type { SubjectSummary } from "../queries/subjects";
 import {
@@ -245,8 +245,16 @@ describe("notes", () => {
     expect(pageLabel("/subjects/AB1/longitudinal/perceived_stress_scale")).toBe("Perceived Stress Scale · all visits");
   });
 
-  it("show initials", () => {
-    expect(["Ada Lovelace", "ada", "Lovelace, Ada B.", " "].map(initials)).toEqual(["AL", "A", "LB", "?"]);
+  it("don't repeat the author and day of the note above", () => {
+    const at = (authorId: string, at: string) => ({ kind: "note", authorId, at }) as ThreadNote;
+    const cleared: ThreadItem = { kind: "flag", id: "clear-1", set: false, by: "Ada", at: "2026-01-01T10:05" };
+    const after = (prev: ThreadItem | undefined) => repeats(prev, at("a", "2026-01-01T10:10"), (iso) => iso.slice(0, 10));
+    expect(after(undefined)).toEqual({ author: false, day: false });
+    expect(after(at("a", "2026-01-01T10:00"))).toEqual({ author: true, day: true });
+    expect(after(at("a", "2025-12-31T10:00"))).toEqual({ author: true, day: false });
+    // The time alone would seem to belong to the other one's note.
+    expect(after(at("b", "2026-01-01T10:00"))).toEqual({ author: false, day: false });
+    expect(after(cleared)).toEqual({ author: false, day: false });
   });
 });
 

@@ -9,14 +9,17 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { addNote, addFlagNote, clearFlag, flagSubject, restoreFlag } from "@/lib/annotations/actions";
 import type { FlagMark } from "@/lib/annotations/marks";
 import type { NoteText } from "@/lib/annotations/note-text";
 import { type VariableKey, variableLabel } from "@/lib/annotations/refs";
-import { isAbout, type ThreadFlag, type ThreadItem } from "@/lib/annotations/thread";
+import { isAbout, repeats, type ThreadItem, type ThreadNote } from "@/lib/annotations/thread";
 import { fmtLocalTime } from "@/lib/format";
 import { withoutScope } from "@/lib/routes";
-import { Note } from "./note";
+import { cn } from "@/lib/utils";
+import { highlight, Note, NoteBody, NoteEditor, NoteMenu, NoteMeta, NotePlace, NoteTime } from "./note";
+import { BESIDE_PAGE, DockedNotes } from "./docked-notes";
 import { CLEAR_FLAG_ID, NOTES_PANEL_ID, type Thread, useNotes, useVariableNotes } from "./notes-provider";
 import { save } from "./save";
 
@@ -28,7 +31,7 @@ const Composer = dynamic(() => import("./composer"), {
 
 /**
  * Notes on the subject of the page. Beside the page where there is room for both, so that the data
- * can be read and used meanwhile; over its right side otherwise. Not a dialog: j / k keep working.
+ * can be read and used meanwhile, with an edge to drag; over its right side otherwise. Not a dialog: j / k keep working.
  */
 export function NotesPanel() {
   const { subjectId } = useParams<{ subjectId?: string }>();
@@ -54,12 +57,16 @@ function OpenPanel({ subjectId, linked }: { subjectId: string; linked: number | 
   // j or k would be typed into it.
   const [focusFor, setFocusFor] = useState(toWrite ? subjectId : null);
   if (focusFor !== null && focusFor !== subjectId) setFocusFor(null);
+  const docked = useMediaQuery(BESIDE_PAGE);
 
-  return (
+  const panel = (
     <aside
       id={NOTES_PANEL_ID}
       aria-label={`Notes on ${subjectId}`}
-      className="fixed inset-y-0 right-0 z-40 flex h-svh w-full shrink-0 flex-col border-l bg-background shadow-lg sm:w-96 xl:sticky xl:top-0 xl:shadow-none"
+      className={cn(
+        "flex h-svh flex-col bg-background",
+        docked ? "sticky top-0" : "fixed inset-y-0 right-0 z-40 w-full border-l shadow-lg sm:w-96",
+      )}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !e.defaultPrevented) setOpen(false);
       }}
@@ -81,6 +88,7 @@ function OpenPanel({ subjectId, linked }: { subjectId: string; linked: number | 
       )}
     </aside>
   );
+  return docked ? <DockedNotes>{panel}</DockedNotes> : panel;
 }
 
 function ThreadView({ subjectId, flag, thread, viewerId, linked, focus }: Thread & { linked: number | null; focus: boolean }) {
@@ -91,6 +99,7 @@ function ThreadView({ subjectId, flag, thread, viewerId, linked, focus }: Thread
   // Someone else may have flagged it or written why since the button was clicked.
   const flagging = target?.kind === "flag" && !flag;
   const addingWhy = target?.kind === "flag" && !!flag && !flag.note;
+  const why = thread.find((t): t is ThreadNote => t.kind === "note" && t.id === flag?.note?.id);
   const onVariable = variable ? countOn(variable) : 0;
   const here = withoutScope(usePathname(), useSearchParams().toString());
 
@@ -108,8 +117,18 @@ function ThreadView({ subjectId, flag, thread, viewerId, linked, focus }: Thread
 
   return (
     <>
-      {flag && <FlagStatus subjectId={subjectId} flag={flag} canWrite={viewerId !== null} />}
-      <Items thread={thread} viewerId={viewerId} linked={linked} variable={variable} />
+      {flag && (
+        <FlagStatus
+          key={why?.id}
+          subjectId={subjectId}
+          flag={flag}
+          why={why}
+          viewerId={viewerId}
+          linked={why !== undefined && why.id === linked}
+          marked={why !== undefined && variable !== undefined && isAbout(why, variable)}
+        />
+      )}
+      <Items thread={thread} flagNoteId={why?.id} viewerId={viewerId} linked={linked} variable={variable} />
       <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-2 border-t p-4">
         {viewerId === null ? (
           <p className="text-sm text-muted-foreground">Sign out and in again to write a note.</p>
@@ -172,9 +191,29 @@ function ThreadView({ subjectId, flag, thread, viewerId, linked, focus }: Thread
   );
 }
 
-/** That the subject is flagged, above everything else. The note is in the thread, with the other notes. */
-function FlagStatus({ subjectId, flag, canWrite }: { subjectId: string; flag: FlagMark; canWrite: boolean }) {
+const dayOf = (iso: string) => fmtLocalTime(iso).slice(0, 10);
+
+/**
+ * That the subject is flagged and `why`, above everything else. This is the only place that shows the note
+ * while the subject is flagged; the thread has it once the flag is cleared.
+ */
+function FlagStatus({
+  subjectId,
+  flag,
+  why,
+  viewerId,
+  linked,
+  marked,
+}: {
+  subjectId: string;
+  flag: FlagMark;
+  why: ThreadNote | undefined;
+  viewerId: string | null;
+  linked: boolean;
+  marked: boolean;
+}) {
   const { write } = useNotes();
+  const [editing, setEditing] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const clear = () =>
@@ -186,26 +225,55 @@ function FlagStatus({ subjectId, flag, canWrite }: { subjectId: string; flag: Fl
     });
 
   return (
-    <div className="grid shrink-0 gap-2 border-b bg-muted/40 px-4 py-2.5 text-xs">
-      <p className="flex items-start gap-2">
-        <Flag className="mt-0.5 size-3 shrink-0 fill-current" aria-hidden />
-        <span className="min-w-0 wrap-anywhere">
-          <span className="font-medium">Flagged by {flag.by}</span>
-          <span className="text-muted-foreground tabular-nums"> · {fmtLocalTime(flag.at)}</span>
-        </span>
-      </p>
-      {canWrite && (
-        <div className="flex gap-2">
-          <Button id={CLEAR_FLAG_ID} variant="outline" size="xs" disabled={pending} onClick={clear}>
-            {pending && <Spinner />}
-            Clear flag
-          </Button>
-          {!flag.note && (
-            <Button variant="ghost" size="xs" onClick={() => write(subjectId, { kind: "flag" })}>
-              Say why
-            </Button>
+    <div
+      className={cn(
+        "grid shrink-0 grid-cols-[minmax(0,1fr)] gap-1 border-b bg-muted/40 px-4 py-2",
+        highlight({ linked, marked }),
+      )}
+    >
+      <div className="flex items-start gap-1">
+        <NoteMeta>
+          <span className="font-medium text-foreground">
+            <Flag className="mr-1.5 mb-0.5 inline size-3 fill-current" aria-hidden />
+            Flagged by {flag.by}
+          </span>
+          {why?.flagNote === "set" ? (
+            <>
+              <NoteTime note={why} />
+              <NotePlace note={why} />
+            </>
+          ) : (
+            <span className="whitespace-nowrap tabular-nums">{fmtLocalTime(flag.at)}</span>
           )}
+        </NoteMeta>
+        {viewerId !== null && !why && (
+          <Button variant="ghost" size="xs" onClick={() => write(subjectId, { kind: "flag" })}>
+            Say why
+          </Button>
+        )}
+        {viewerId !== null && (
+          <Button id={CLEAR_FLAG_ID} variant="outline" size="xs" aria-label="Clear flag" disabled={pending} onClick={clear}>
+            {pending && <Spinner />}
+            Clear
+          </Button>
+        )}
+        {why && !editing && <NoteMenu note={why} own={why.authorId === viewerId} onEdit={() => setEditing(true)} />}
+      </div>
+      {why && editing && <NoteEditor note={why} onClose={() => setEditing(false)} />}
+      {why && !editing && (
+        // A long one scrolls, to leave room for the thread. The height cuts a line in half, or it would seem to end there.
+        <div className="max-h-42.5 overflow-y-auto text-sm">
+          <NoteBody note={why} />
         </div>
+      )}
+      {why?.flagNote === "added" && (
+        <NoteMeta>
+          <span>
+            Added {why.author !== flag.by && `by ${why.author} `}
+            <NoteTime note={why} timeOnly={dayOf(why.at) === dayOf(flag.at)} />
+          </span>
+          <NotePlace note={why} />
+        </NoteMeta>
       )}
     </div>
   );
@@ -213,11 +281,14 @@ function FlagStatus({ subjectId, flag, canWrite }: { subjectId: string; flag: Fl
 
 function Items({
   thread,
+  flagNoteId,
   viewerId,
   linked,
   variable,
 }: {
   thread: ThreadItem[];
+  /** The note that is shown with the flag instead. */
+  flagNoteId: number | undefined;
   viewerId: string | null;
   linked: number | null;
   variable: VariableKey | undefined;
@@ -243,6 +314,9 @@ function Items({
     if (variable) [...(list.current?.querySelectorAll("[data-marked]") ?? [])].at(-1)?.scrollIntoView({ block: "center" });
   }, [variable]);
 
+  /** Shown above, with the flag: only a line here. */
+  const inFull = (item: ThreadItem) => item.kind === "note" && item.id === flagNoteId;
+
   if (thread.length === 0) {
     return (
       <Empty>
@@ -255,33 +329,41 @@ function Items({
   }
   return (
     <div ref={list} className="min-h-0 flex-1 overflow-y-auto">
-      <ol className="grid grid-cols-[minmax(0,1fr)] gap-1 p-2">
-        {thread.map((item) => (
-          <li key={item.id}>
-            {item.kind === "flag" ? (
-              <FlagChange flag={item} />
-            ) : (
+      <ol className="grid grid-cols-[minmax(0,1fr)] p-2">
+        {thread.map((item, i) => {
+          if (item.kind === "flag" || inFull(item))
+            return (
+              <li key={item.id}>
+                <FlagLine item={item} />
+              </li>
+            );
+          const above = thread.at(i - 1);
+          const repeated = repeats(i === 0 || !above || inFull(above) ? undefined : above, item, dayOf);
+          return (
+            <li key={item.id} className={i > 0 && !repeated.author ? "mt-2" : undefined}>
               <Note
                 note={item}
                 own={item.authorId === viewerId}
                 linked={item.id === linked}
                 marked={variable !== undefined && isAbout(item, variable)}
+                repeated={repeated}
               />
-            )}
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
 }
 
-function FlagChange({ flag }: { flag: ThreadFlag }) {
+/** A change of the flag, or the note that says why, without its text. */
+function FlagLine({ item }: { item: ThreadItem }) {
+  const cleared = item.kind === "flag" && !item.set;
+  const what = cleared ? "Flag cleared" : item.kind === "note" && item.flagNote === "added" ? "Why it was flagged," : "Flagged";
   return (
-    <p className="flex items-start gap-2 px-2 py-1 text-xs text-muted-foreground">
-      <Flag className={flag.set ? "mt-0.5 size-3 shrink-0 fill-current" : "mt-0.5 size-3 shrink-0"} aria-hidden />
-      <span>
-        {flag.set ? "Flagged" : "Flag cleared"} by {flag.by} · {fmtLocalTime(flag.at)}
-      </span>
+    <p className="px-2 py-1 text-xs wrap-anywhere text-muted-foreground">
+      <Flag className={cn("mr-1.5 mb-0.5 inline size-3", !cleared && "fill-current")} aria-hidden />
+      {what} by {item.kind === "flag" ? item.by : item.author} · {fmtLocalTime(item.at)}
     </p>
   );
 }

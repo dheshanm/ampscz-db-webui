@@ -66,9 +66,11 @@ type VisitVariable = Pick<VariableKey, "event" | "field">;
 export const isAbout = (c: ThreadNote, { event, field }: VisitVariable) =>
   c.refs.some(({ key }) => key.kind === "variable" && key.field === field && key.event === event);
 
-/** "Ada Lovelace" -> "AL", "ada" -> "A" */
-export function initials(name: string): string {
-  const words = name.split(/[\s,.]+/).filter(Boolean);
-  const picked = words.length > 1 ? [words[0], words.at(-1)!] : words;
-  return picked.map((w) => [...w][0].toUpperCase()).join("") || "?";
+/**
+ * What a note doesn't have to say again, because the item above it just did. `dayOf` a time depends on the time
+ * zone of the reader. A change of the flag in between has a name of its own, so the next note says its author again.
+ */
+export function repeats(prev: ThreadItem | undefined, note: ThreadNote, dayOf: (iso: string) => string) {
+  const author = prev?.kind === "note" && prev.authorId === note.authorId;
+  return { author, day: author && dayOf(prev.at) === dayOf(note.at) };
 }
