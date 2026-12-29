@@ -217,7 +217,10 @@ export interface Score {
   timesFrequency?: boolean;
 }
 
-/** Of the past month. The groups are those behind forms_derived.calculated_outcomes (checked by psychs.db.test.ts). */
+/**
+ * Of the past month. Groups and rules as published: Woods et al. 2024, doi:10.1111/eip.13457, Table 1 and 3.1.7–3.1.9.
+ * They agree with forms_derived.calculated_outcomes (psychs.db.test.ts).
+ */
 export const SCORES: Record<ScoreKey, Score> = {
   psychs: {
     label: "PSYCHS total",

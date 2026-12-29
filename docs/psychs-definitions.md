@@ -23,7 +23,8 @@ Variables of a symptom are `<symptom 1–15><part><item>`, such as `1d1`:
 
 ## Symptoms P1 to P15
 
-The SIPS has its own P1 to P5, which are not those of the PSYCHS. Which symptom counts towards which item is the open point 1 below.
+The SIPS has its own P1 to P5, which are not those of the PSYCHS. Which symptom counts towards which item is under "Totals of the past
+month" below.
 
 | PSYCHS | Shown as                   | Title in the form                                                 | SIPS item                     | CAARMS item                 |
 | ------ | -------------------------- | ----------------------------------------------------------------- | ----------------------------- | --------------------------- |
@@ -79,8 +80,14 @@ from the PSYCHS, see Open points.
 | SIPS   | 0–30  | Sum of P1 = highest of 1, 3, 4, 5, 6; P2 = 2; P3 = highest of 7, 8; P4 = highest of 9–14; P5 = 15           |
 | CAARMS | 0–144 | Severity × frequency per symptom; sum of the highest of: symptom 1; symptoms 2–8; symptoms 9–14; symptom 15 |
 
-They are computed from the ratings, because `forms_derived.calculated_outcomes` had no row for about 1,100 completely rated visits. The
-groups of the SIPS and CAARMS totals were found by comparing with it. On 2026-12-29, of the visits that have both, these agreed:
+The groups and the rules are those published by the authors of the PSYCHS: Woods et al., Development of the PSYCHS, Early Intervention in
+Psychiatry 2024;18(4):255–272, [doi:10.1111/eip.13457](https://doi.org/10.1111/eip.13457), Table 1 and sections 3.1.7 to 3.1.9. Table 1 of
+the [PSYCHS Manual for Interviewers](https://zenodo.org/records/10127399) (2023-08-29) has the same groups. Erotomanic ideas (7) count
+towards P3 of the SIPS because the SIPS rated them there; the PSYCHS made them a symptom of their own. The paper calls the items of the
+CAARMS P1 to P4. The app shows UTC, NBI, PA and DS instead, so that they are not taken for those of the SIPS.
+
+The totals are computed from the ratings, because `forms_derived.calculated_outcomes` had no row for about 1,100 completely rated visits. On
+2026-12-29, of the visits that have both, these agreed:
 
 | Score  | Agree  | Of     |
 | ------ | ------ | ------ |
@@ -145,9 +152,8 @@ remission, full remission.
 
 ## Open points for the PIs
 
-1. Are these the intended groups of the SIPS and CAARMS totals? Above all: erotomanic ideas (7) count towards P3 grandiosity.
-2. Of 91 subjects with a recorded conversion, 59 have a visit at which the PSYCHS finds a psychosis for the first time. The tab shows both
+1. Of 91 subjects with a recorded conversion, 59 have a visit at which the PSYCHS finds a psychosis for the first time. The tab shows both
    as recorded.
-3. Two subjects have a later visit at which the form no longer counts an earlier psychosis (`ac1` goes from 1 back to 0).
-4. Are the plain-language explanations in the tooltips right? They are in `lib/psychs/catalog.ts` (`text` of symptoms, criteria and totals,
+2. Two subjects have a later visit at which the form no longer counts an earlier psychosis (`ac1` goes from 1 back to 0).
+3. Are the plain-language explanations in the tooltips right? They are in `lib/psychs/catalog.ts` (`text` of symptoms, criteria and totals,
    `SYMPTOM_GROUP_TEXTS`, `STATUS_DETAILS`, `TERMS`). Those of the symptoms follow the questions that the form asks.
