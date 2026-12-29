@@ -1,7 +1,7 @@
 import type { RefKey } from "./refs";
-import type { CommentRefsTable } from "./tables";
+import type { NoteRefsTable } from "./tables";
 
-type KeyColumns = Pick<CommentRefsTable, "kind" | "med_id" | "source_form" | "med_idx" | "event" | "form" | "field">;
+type KeyColumns = Pick<NoteRefsTable, "kind" | "med_id" | "source_form" | "med_idx" | "event" | "form" | "field">;
 
 const NO_KEY = { med_id: null, source_form: null, med_idx: null, event: null, form: null, field: null };
 

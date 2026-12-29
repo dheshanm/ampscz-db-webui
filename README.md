@@ -87,13 +87,13 @@ What users write is kept in a Postgres schema that belongs to this app, `lib/ann
 | Anything else: development, `pnpm start` without a login | `webui_dev`, with "Guest" as the author |
 
 - **Migrations** run when the server starts, with Kysely's migrator. To change a table, add a file in `lib/annotations/migrations/` and list it in `index.ts`. Never change a deployed one, and only add, so that older code still runs after a rollback.
+- To start over in development, stop the app and run `node --env-file=.env.local scripts/drop-schema.mjs webui_dev`. It shows what is in the schema and asks first. For the server, see `deploy/README.md`.
 - If the tables can't be created or reached, the log says so and the forms still work. It tries again every half minute.
 - Nothing refers to the pipeline's tables with a foreign key: it deletes and rebuilds rows, which would fail or take the notes along. Check IDs in the app when writing.
-- Notes are called "comments" in the code and the tables: that was their first name.
-- What a comment refers to is in `comment_refs`. A mention is one U+FFFC character in the text, matched to its rows by order (`lib/annotations/comment-text.ts`). The browser only sends keys: the server looks them up in the subject's data and writes the label (`lib/queries/comment-refs.ts`).
+- What a note refers to is in `note_refs`. A mention is one U+FFFC character in the text, matched to its rows by order (`lib/annotations/note-text.ts`). The browser only sends keys: the server looks them up in the subject's data and writes the label (`lib/queries/note-refs.ts`).
 - A medication entry is identified by its place in the form (`source_form`, `med_idx`), where a site can put another drug later. So `med_id` is stored too, and a link whose entry has changed says so.
-- Comments are stored as plain text, not in the format of the editor (Tiptap), and only hidden when deleted (`deleted_at`).
-- The comment panel belongs to the layout, so that it stays open. The subject's header hands it the thread (`show()` in `components/annotations/comments-provider.tsx`).
+- Notes are stored as plain text, not in the format of the editor (Tiptap), and only hidden when deleted (`deleted_at`).
+- The notes panel belongs to the layout, so that it stays open. The subject's header hands it the thread (`show()` in `components/annotations/notes-provider.tsx`).
 - The author comes from `getAuthor()` (`lib/session.ts`), never from the browser.
 
 ## Stack

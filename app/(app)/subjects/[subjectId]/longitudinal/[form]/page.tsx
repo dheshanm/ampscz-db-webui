@@ -1,5 +1,5 @@
 import { Grid3x3 } from "lucide-react";
-import { VariableComments } from "@/components/annotations/variable-comments";
+import { VariableNotes } from "@/components/annotations/variable-notes";
 import Link from "@/components/nav/app-link";
 import { KeyboardNav } from "@/components/nav/keyboard-nav";
 import { Reveal } from "@/components/reveal";
@@ -125,7 +125,7 @@ async function LongitudinalContent({ params, searchParams }: Pick<Props, "params
                             <div className="line-clamp-3 min-w-0 break-words" title={v}>
                               {v || <span className="text-muted-foreground/40">·</span>}
                             </div>
-                            <VariableComments event={r.event} form={form} field={f.name} onlyCount />
+                            <VariableNotes event={r.event} form={form} field={f.name} onlyCount />
                           </div>
                         </td>
                       );

@@ -107,7 +107,7 @@ async function SubjectsContent({ searchParams }: Pick<PageProps<"/subjects">, "s
 
 function SubjectMarkIcons({ id, marks }: { id: string; marks: Marks | null }) {
   const flag = marks?.flags[id];
-  const comments = marks?.comments[id];
+  const notes = marks?.notes[id];
   return (
     <span className="flex items-center gap-1.5">
       {flag && (
@@ -120,10 +120,10 @@ function SubjectMarkIcons({ id, marks }: { id: string; marks: Marks | null }) {
           {flag.note && <span className="max-w-64 truncate text-xs text-muted-foreground">{flag.note.text}</span>}
         </span>
       )}
-      {comments && (
+      {notes && (
         <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums" title="Notes">
           <NotebookPen className="size-3.5" aria-hidden />
-          {comments}
+          {notes}
           <span className="sr-only">notes</span>
         </span>
       )}

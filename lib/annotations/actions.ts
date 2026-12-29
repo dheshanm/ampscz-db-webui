@@ -4,17 +4,17 @@ import { type Selectable, sql, type Transaction, type UpdateObject } from "kysel
 import { updateTag } from "next/cache";
 import type { z } from "zod";
 import { ANNOTATIONS_TAG } from "../queries/annotations";
-import { describeRefs } from "../queries/comment-refs";
+import { describeRefs } from "../queries/note-refs";
 import { getSubject } from "../queries/subjects";
 import { getAuthor } from "../session";
-import type { CommentText } from "./comment-text";
+import type { NoteText } from "./note-text";
 import { annotationsDb } from "./db";
 import { annotationsReady } from "./migrate";
 import { keyToRow, rowToKey } from "./ref-rows";
 import { type RefKey, refId, type VariableKey } from "./refs";
-import type { AnnotationsDB, CommentRefsTable } from "./tables";
+import type { AnnotationsDB, NoteRefsTable } from "./tables";
 import { type Author, saveUser } from "./users";
-import { commentIdInput, commentInput, editInput, flagInput, subjectInput } from "./validate";
+import { noteIdInput, noteInput, editInput, flagInput, subjectInput } from "./validate";
 
 /** `error` is for the user. */
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -26,7 +26,7 @@ class Refused extends Error {}
  * Every write goes through here. Anyone can call these functions with a POST request, so nothing
  * the browser sends is trusted: the author comes from the session, and the rest is checked.
  */
-async function write<T extends { subjectId?: string; commentId?: number }>(
+async function write<T extends { subjectId?: string; noteId?: number }>(
   schema: z.ZodType<T>,
   input: unknown,
   run: (trx: Transaction<AnnotationsDB>, value: T, author: Author) => Promise<unknown>,
@@ -54,7 +54,7 @@ async function write<T extends { subjectId?: string; commentId?: number }>(
 }
 
 /** If someone else flagged it in the meantime, it is still their flag. */
-export async function flagSubject(subjectId: string, note: CommentText | null, path: string): Promise<ActionResult> {
+export async function flagSubject(subjectId: string, note: NoteText | null, path: string): Promise<ActionResult> {
   return write(flagInput, { subjectId, note, path }, async (trx, v, author) => {
     await trx
       .insertInto("flags")
@@ -66,19 +66,19 @@ export async function flagSubject(subjectId: string, note: CommentText | null, p
 }
 
 /** Anyone can say why a subject is flagged, if nobody has yet. */
-export async function addFlagNote(subjectId: string, { body, refs }: CommentText, path: string): Promise<ActionResult> {
-  return write(commentInput, { subjectId, body, refs, about: null, path }, insertFlagNote);
+export async function addFlagNote(subjectId: string, { body, refs }: NoteText, path: string): Promise<ActionResult> {
+  return write(noteInput, { subjectId, body, refs, about: null, path }, insertFlagNote);
 }
 
-/** Only a comment if the flag has another note or was cleared in the meantime: no text is lost. */
-async function insertFlagNote(trx: Transaction<AnnotationsDB>, note: NewComment, author: Author) {
-  const id = await insertComment(trx, note, author);
+/** Only a note if the flag has another note or was cleared in the meantime: no text is lost. */
+async function insertFlagNote(trx: Transaction<AnnotationsDB>, note: NewNote, author: Author) {
+  const id = await insertNote(trx, note, author);
   await trx
     .updateTable("flags")
-    .set({ comment_id: id })
+    .set({ note_id: id })
     .where("subject_id", "=", note.subjectId)
     .where("cleared_at", "is", null)
-    .where("comment_id", "is", null)
+    .where("note_id", "is", null)
     .execute();
 }
 
@@ -109,24 +109,24 @@ export async function restoreFlag(subjectId: string): Promise<ActionResult> {
 }
 
 /** `about`: the variable it was written beside, if any. `path`: the page it is written on. */
-export async function addComment(
+export async function addNote(
   subjectId: string,
-  { body, refs }: CommentText,
+  { body, refs }: NoteText,
   about: VariableKey | null,
   path: string,
 ): Promise<ActionResult> {
-  return write(commentInput, { subjectId, body, refs, about, path }, insertComment);
+  return write(noteInput, { subjectId, body, refs, about, path }, insertNote);
 }
 
-interface NewComment extends CommentText {
+interface NewNote extends NoteText {
   subjectId: string;
   about?: VariableKey | null;
   path: string;
 }
 
-async function insertComment(trx: Transaction<AnnotationsDB>, c: NewComment, author: Author): Promise<number> {
+async function insertNote(trx: Transaction<AnnotationsDB>, c: NewNote, author: Author): Promise<number> {
   const { id } = await trx
-    .insertInto("comments")
+    .insertInto("notes")
     .values({ subject_id: c.subjectId, author_id: author.id, body: c.body, path: c.path })
     .returning("id")
     .executeTakeFirstOrThrow();
@@ -134,21 +134,21 @@ async function insertComment(trx: Transaction<AnnotationsDB>, c: NewComment, aut
   return id;
 }
 
-/** Mentions are replaced. What the comment is about stays. */
-export async function editComment(commentId: number, { body, refs }: CommentText): Promise<ActionResult> {
-  return write(editInput, { commentId, body, refs }, async (trx, v, author) => {
-    const subjectId = await changeOwnComment(trx, v.commentId, author, { body: v.body, edited_at: sql<Date>`now()` });
+/** Mentions are replaced. What the note is about stays. */
+export async function editNote(noteId: number, { body, refs }: NoteText): Promise<ActionResult> {
+  return write(editInput, { noteId, body, refs }, async (trx, v, author) => {
+    const subjectId = await changeOwnNote(trx, v.noteId, author, { body: v.body, edited_at: sql<Date>`now()` });
     const old = await trx
-      .deleteFrom("comment_refs")
-      .where("comment_id", "=", v.commentId)
+      .deleteFrom("note_refs")
+      .where("note_id", "=", v.noteId)
       .where("inline", "=", true)
       .returningAll()
       .execute();
-    await insertRefs(trx, v.commentId, subjectId, inText(v.refs), labelsOf(old));
+    await insertRefs(trx, v.noteId, subjectId, inText(v.refs), labelsOf(old));
   });
 }
 
-function labelsOf(rows: Selectable<CommentRefsTable>[]): Map<string, string> {
+function labelsOf(rows: Selectable<NoteRefsTable>[]): Map<string, string> {
   return new Map(
     rows.flatMap((r) => {
       const key = rowToKey(r);
@@ -166,11 +166,11 @@ const inText = (refs: RefKey[]): PlacedRef[] => refs.map((key, i) => ({ key, pos
 
 /**
  * The labels come from the data, never from the browser: a link must not say something else than where
- * it leads. `known`: labels of the comment before it was edited. Those stay, also if the data changed since.
+ * it leads. `known`: labels of the note before it was edited. Those stay, also if the data changed since.
  */
 async function insertRefs(
   trx: Transaction<AnnotationsDB>,
-  commentId: number,
+  noteId: number,
   subjectId: string,
   refs: PlacedRef[],
   known = new Map<string, string>(),
@@ -187,10 +187,10 @@ async function insertRefs(
     labels.set(refId(added[i].key), info.label);
   });
   await trx
-    .insertInto("comment_refs")
+    .insertInto("note_refs")
     .values(
       refs.map(({ key, position }) => ({
-        comment_id: commentId,
+        note_id: noteId,
         position,
         inline: position > 0,
         label: labels.get(refId(key))!,
@@ -201,21 +201,21 @@ async function insertRefs(
 }
 
 /** Hides it. The row stays. A flag that it was the note of stays too, and can get another one. */
-export async function deleteComment(commentId: number): Promise<ActionResult> {
-  return write(commentIdInput, { commentId }, async (trx, v, author) => {
-    await changeOwnComment(trx, v.commentId, author, { deleted_at: sql<Date>`now()` });
-    await trx.updateTable("flags").set({ comment_id: null }).where("comment_id", "=", v.commentId).execute();
+export async function deleteNote(noteId: number): Promise<ActionResult> {
+  return write(noteIdInput, { noteId }, async (trx, v, author) => {
+    await changeOwnNote(trx, v.noteId, author, { deleted_at: sql<Date>`now()` });
+    await trx.updateTable("flags").set({ note_id: null }).where("note_id", "=", v.noteId).execute();
   });
 }
 
-async function changeOwnComment(
+async function changeOwnNote(
   trx: Transaction<AnnotationsDB>,
   id: number,
   author: Author,
-  changes: UpdateObject<AnnotationsDB, "comments">,
+  changes: UpdateObject<AnnotationsDB, "notes">,
 ) {
   const changed = await trx
-    .updateTable("comments")
+    .updateTable("notes")
     .set(changes)
     .where("id", "=", id)
     .where("author_id", "=", author.id)

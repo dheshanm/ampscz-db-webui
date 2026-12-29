@@ -194,7 +194,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   const [hovered, setHovered] = useState<string | null>(null);
   const [noMedsInTable, setNoMedsInTable] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  /** Drug that the URL points to, from a comment, or one entry of it. */
+  /** Drug that the URL points to, from a note, or one entry of it. */
   const search = useSearchParams();
   const linkedMed = pickMed(search);
   const linkedKey = pickMedEntry(search);
@@ -251,7 +251,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   // Not for a hidden class, as nothing would be left undimmed.
   const highlight: Highlight =
     hovered && (!hiding || selection.families.includes(hovered)) ? { ...selection, families: [hovered] } : selection;
-  // The same for a medication pointed at in the comment panel, unless it is hidden or gone.
+  // The same for a medication pointed at in the note panel, unless it is hidden or gone.
   const pointedKey = usePointedMed();
   const pointedRows = pointedKey ? data.rows.filter((r) => isAboutRow(pointedKey, r) && isShown(r)) : [];
   const isPointed = (r: TimelineRow) => pointedRows.includes(r);
@@ -1091,7 +1091,7 @@ function Lane({
   /** Table of the antipsychotics that the name links to. */
   table: DoseTable;
   isDimmed: (r: TimelineRow) => boolean;
-  /** Entry pointed at in the comment panel, or that the URL points to: the bars next to it can look the same. */
+  /** Entry pointed at in the note panel, or that the URL points to: the bars next to it can look the same. */
   isMarked: (r: TimelineRow) => boolean;
   /** The URL points to it. */
   linked: boolean;
@@ -1238,7 +1238,7 @@ const entryValues = (r: TimelineRow) => [
 
 const CLICK_MENTIONS = "Click to mention this entry in the note";
 
-/** For the link of an entry: while the `@` list of a comment is open, a click mentions the entry. */
+/** For the link of an entry: while the `@` list of a note is open, a click mentions the entry. */
 function usePickable(row: TimelineRow | null) {
   const picker = usePicker();
   if (!picker || !row) return null;
@@ -1275,7 +1275,7 @@ function OutsideNote({
   short: boolean;
   hrefs: Record<string, string>;
   dimmed: boolean;
-  /** An entry pointed at in the comment panel is among them. */
+  /** An entry pointed at in the note panel is among them. */
   marked: boolean;
 }) {
   const before = side === "before";

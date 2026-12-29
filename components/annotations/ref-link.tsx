@@ -12,14 +12,14 @@ import { cn } from "@/lib/utils";
 import { ClassSquare } from "../medications/class-square";
 import { setPointedMed } from "./pointed";
 
-/** Look of a mention, in the text box and in a comment. */
+/** Look of a mention, in the text box and in a note. */
 export const MENTION = "rounded bg-muted px-1 py-px font-medium box-decoration-clone";
 
 const KINDS = { drug: "Medication", entry: "Medication entry", variable: "Variable" };
 
 /**
- * Link to what a comment refers to: a medication on the timeline, or a variable in its form. Pointing
- * at it shows what the data has now. `writtenOn`: the page of the comment.
+ * Link to what a note refers to: a medication on the timeline, or a variable in its form. Pointing
+ * at it shows what the data has now. `writtenOn`: the page of the note.
  */
 export function RefLink({ to, writtenOn }: { to: ThreadRef; writtenOn: string }) {
   const family = familyByKey(to.family);
@@ -29,7 +29,7 @@ export function RefLink({ to, writtenOn }: { to: ThreadRef; writtenOn: string })
   // On the timeline, it stays as it is. From elsewhere, it opens as the author saw it.
   const path = to.key.kind === "variable" ? to.path : keepMedicationView(to.path, here, writtenOn);
   const [owner] = useState(() => ({}));
-  // Without this, a comment that disappears under the pointer would leave the timeline dimmed.
+  // Without this, a note that disappears under the pointer would leave the timeline dimmed.
   useEffect(() => () => setPointedMed(owner, null), [owner]);
   return (
     <HoverCard

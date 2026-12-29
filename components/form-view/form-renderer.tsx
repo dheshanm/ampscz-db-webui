@@ -3,7 +3,7 @@
 import { AlertTriangle, ChevronDown, GitBranch, Info, Link2 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { VariableComments } from "@/components/annotations/variable-comments";
+import { VariableNotes } from "@/components/annotations/variable-notes";
 import Link from "@/components/nav/app-link";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -254,7 +254,7 @@ function sectionsOf(rendered: Block[], refs: ResolvedRefs): Section[] {
   return texts.filter((t, i) => t.text !== texts[i - 1]?.text);
 }
 
-/** The variable name, as a link to its row, and the comments on it. */
+/** The variable name, as a link to its row, and the notes on it. */
 function FieldName({ name }: { name: string }) {
   const { linkTo, event, form } = useFormContext();
   const [copied, setCopied] = useState(false);
@@ -291,7 +291,7 @@ function FieldName({ name }: { name: string }) {
         <Link2 className="size-3" />
         {copied && <span role="status">Copied</span>}
       </button>
-      <VariableComments event={event} form={form} field={name} className="ml-1" />
+      <VariableNotes event={event} form={form} field={name} className="ml-1" />
     </span>
   );
 }

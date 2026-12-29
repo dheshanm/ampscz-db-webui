@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
-import { commentLine, commentToDoc, docToComment, MENTION_CHAR as M, splitMentions } from "../annotations/comment-text";
+import { noteLine, noteToDoc, docToNote, MENTION_CHAR as M, splitMentions } from "../annotations/note-text";
 import { type MedRow, toTimelineRows } from "../medications";
 import { MIGRATIONS } from "../annotations/migrations";
 import { pageLabel } from "../annotations/page-label";
@@ -16,8 +16,8 @@ import {
   suggestionFor,
 } from "../annotations/refs";
 import { annotationSchema } from "../annotations/schema-name";
-import { type FlagRecord, initials, type ThreadComment, toThread } from "../annotations/thread";
-import { COMMENT_MAX, commentInput, editInput, flagInput, isPageOf } from "../annotations/validate";
+import { type FlagRecord, initials, type ThreadNote, toThread } from "../annotations/thread";
+import { NOTE_MAX, noteInput, editInput, flagInput, isPageOf } from "../annotations/validate";
 import type { SubjectSummary } from "../queries/subjects";
 import {
   keepMedicationView,
@@ -83,43 +83,43 @@ describe("flagInput", () => {
     expect(ok({})).toBe(true);
     expect(flagInput.parse({ ...input, note: { body: "  Dose changes ", refs: [] } }).note?.body).toBe("Dose changes");
     expect(ok({ note: { body: "  ", refs: [] } })).toBe(false);
-    expect(ok({ note: { body: "x".repeat(COMMENT_MAX + 1), refs: [] } })).toBe(false);
+    expect(ok({ note: { body: "x".repeat(NOTE_MAX + 1), refs: [] } })).toBe(false);
     expect(ok({ note: { body: `see ${M}`, refs: [] } })).toBe(false);
     expect(ok({ note: { body: `see ${M}`, refs: [{ kind: "drug", medId: 1 }] } })).toBe(true);
     expect(ok({ path: "/subjects/AB2" })).toBe(false);
   });
 });
 
-describe("commentLine", () => {
+describe("noteLine", () => {
   it("is one line, with the names of the mentions", () => {
-    expect(commentLine(`Why\n\n${M} and  ${M}?`, ["lithium", "x · y"])).toBe("Why @lithium and @x · y?");
-    expect(commentLine(`lost ${M}`, [])).toBe("lost");
+    expect(noteLine(`Why\n\n${M} and  ${M}?`, ["lithium", "x · y"])).toBe("Why @lithium and @x · y?");
+    expect(noteLine(`lost ${M}`, [])).toBe("lost");
   });
 });
 
 describe("toThread", () => {
-  const comment = (id: number, at: string, authorId = "a") => ({ kind: "comment", id, at, authorId }) as ThreadComment;
+  const note = (id: number, at: string, authorId = "a") => ({ kind: "note", id, at, authorId }) as ThreadNote;
   const flag = (over: Partial<FlagRecord>): FlagRecord => ({
-    ...{ id: 1, by: "Ada", byId: "a", at: "2026-01-01", clearedBy: null, clearedAt: null, commentId: null },
+    ...{ id: 1, by: "Ada", byId: "a", at: "2026-01-01", clearedBy: null, clearedAt: null, noteId: null },
     ...over,
   });
-  const short = (comments: ThreadComment[], flags: FlagRecord[]) =>
-    toThread(comments, flags).map((t) => (t.kind === "flag" ? t.id : `${t.id}:${t.flagNote}`));
+  const short = (notes: ThreadNote[], flags: FlagRecord[]) =>
+    toThread(notes, flags).map((t) => (t.kind === "flag" ? t.id : `${t.id}:${t.flagNote}`));
 
   it("shows a flag and the note written with it as one entry", () => {
-    expect(short([comment(5, "2026-01-01")], [flag({ commentId: 5 })])).toEqual(["5:set"]);
+    expect(short([note(5, "2026-01-01")], [flag({ noteId: 5 })])).toEqual(["5:set"]);
     expect(short([], [flag({})])).toEqual(["flag-1"]);
   });
 
   it("keeps both if the note was added later, or by someone else", () => {
-    expect(short([comment(5, "2026-01-02")], [flag({ commentId: 5 })])).toEqual(["flag-1", "5:added"]);
-    expect(short([comment(5, "2026-01-01", "b")], [flag({ commentId: 5 })]).sort()).toEqual(["5:added", "flag-1"]);
+    expect(short([note(5, "2026-01-02")], [flag({ noteId: 5 })])).toEqual(["flag-1", "5:added"]);
+    expect(short([note(5, "2026-01-01", "b")], [flag({ noteId: 5 })]).sort()).toEqual(["5:added", "flag-1"]);
   });
 
-  it("keeps what happened to cleared flags, among the other comments", () => {
-    const cleared = flag({ commentId: 5, clearedAt: "2026-01-03", clearedBy: "Bob" });
+  it("keeps what happened to cleared flags, among the other notes", () => {
+    const cleared = flag({ noteId: 5, clearedAt: "2026-01-03", clearedBy: "Bob" });
     const again = flag({ id: 2, at: "2026-01-04" });
-    expect(short([comment(5, "2026-01-01"), comment(6, "2026-01-02")], [cleared, again])).toEqual([
+    expect(short([note(5, "2026-01-01"), note(6, "2026-01-02")], [cleared, again])).toEqual([
       "5:set",
       "6:null",
       "clear-1",
@@ -154,7 +154,7 @@ describe("mark in the URL", () => {
 describe("marked subjects", () => {
   const all = ["A1", "A2", "A3", "B1", "B2"].map((id) => ({ id, siteId: id[0] }) as SubjectSummary);
   const flag = { by: "Alice", at: "2026-12-28T00:00:00.000Z", note: null };
-  const marks = { flags: { A1: flag, A3: flag, B2: flag }, comments: {} };
+  const marks = { flags: { A1: flag, A3: flag, B2: flag }, notes: {} };
   const ids = (list: { id: string }[]) => list.map((s) => s.id);
 
   it("combine with the other filters", () => {
@@ -180,9 +180,9 @@ describe("marked subjects", () => {
   });
 });
 
-describe("comments", () => {
+describe("notes", () => {
   const input = { subjectId: "AB1", body: "x", refs: [], about: null, path: "/subjects/AB1" };
-  const body = (raw: string) => commentInput.parse({ ...input, body: raw }).body;
+  const body = (raw: string) => noteInput.parse({ ...input, body: raw }).body;
 
   it("keep their lines, without what can't be stored or seen", () => {
     expect(body("  a\r\n\r\n\r\n\r\nb\u0000\tc \n")).toBe("a\n\nb\tc");
@@ -190,13 +190,12 @@ describe("comments", () => {
   });
 
   it("need text, but not too much", () => {
-    for (const bad of ["", " \n ", "\u0000", "x".repeat(COMMENT_MAX + 1)]) {
-      expect(commentInput.safeParse({ ...input, body: bad }).success, bad.slice(0, 5)).toBe(false);
+    for (const bad of ["", " \n ", "\u0000", "x".repeat(NOTE_MAX + 1)]) {
+      expect(noteInput.safeParse({ ...input, body: bad }).success, bad.slice(0, 5)).toBe(false);
     }
-    expect(body("x".repeat(COMMENT_MAX))).toHaveLength(COMMENT_MAX);
-    expect(commentInput.safeParse({ ...input, path: "/subjects/AB2" }).success).toBe(false);
-    for (const commentId of [0, 1.5, "1", null])
-      expect(editInput.safeParse({ commentId, body: "x", refs: [] }).success).toBe(false);
+    expect(body("x".repeat(NOTE_MAX))).toHaveLength(NOTE_MAX);
+    expect(noteInput.safeParse({ ...input, path: "/subjects/AB2" }).success).toBe(false);
+    for (const noteId of [0, 1.5, "1", null]) expect(editInput.safeParse({ noteId, body: "x", refs: [] }).success).toBe(false);
   });
 
   it("are the same after editing", () => {
@@ -210,25 +209,25 @@ describe("comments", () => {
       [`${M} then\n${M}${M}, end`, [drug, entry, drug]],
     ];
     for (const [body, refs] of cases) {
-      const doc = commentToDoc(
+      const doc = noteToDoc(
         body,
         refs.map((key) => ({ key, label: "x" })),
       );
-      expect(docToComment(doc)).toEqual({ body, refs });
+      expect(docToNote(doc)).toEqual({ body, refs });
     }
   });
 
   it("only have the mentions that were picked", () => {
     const text = (t: string) => ({ type: "text", text: t });
     const doc = (...content: object[]) => ({ type: "doc", content: [{ type: "paragraph", content }] }) as JSONContent;
-    expect(docToComment(doc(text("a"), { type: "hardBreak" }, text(`b${M}@c`)))).toEqual({ body: "a\nb@c", refs: [] });
-    expect(docToComment(doc({ type: "mention", attrs: { ref: null, label: "x" } }))).toEqual({ body: "@x", refs: [] });
+    expect(docToNote(doc(text("a"), { type: "hardBreak" }, text(`b${M}@c`)))).toEqual({ body: "a\nb@c", refs: [] });
+    expect(docToNote(doc({ type: "mention", attrs: { ref: null, label: "x" } }))).toEqual({ body: "@x", refs: [] });
     expect(splitMentions(`${M}a${M}${M}`, [1, 2])).toEqual([1, "a", 2]);
   });
 
   it("have one reference per mention", () => {
     const refs = [{ kind: "drug", medId: 12 }];
-    const ok = (v: object) => commentInput.safeParse({ ...input, ...v }).success;
+    const ok = (v: object) => noteInput.safeParse({ ...input, ...v }).success;
     expect(ok({ body: M, refs })).toBe(true);
     expect(ok({ body: "x", refs })).toBe(false);
     expect(ok({ body: `${M}${M}`, refs })).toBe(false);

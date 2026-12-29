@@ -13,9 +13,9 @@ import { type CSSProperties, useEffect, useRef, useState, useTransition } from "
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
-import { type CommentText, docToComment } from "@/lib/annotations/comment-text";
+import { type NoteText, docToNote } from "@/lib/annotations/note-text";
 import type { Suggestion } from "@/lib/annotations/refs";
-import { COMMENT_MAX, refKey } from "@/lib/annotations/validate";
+import { NOTE_MAX, refKey } from "@/lib/annotations/validate";
 import { familyByKey } from "@/lib/medications";
 import { recordPathMatch, routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -54,9 +54,9 @@ const RefMention = Mention.extend<MentionOptions<Suggestion, MentionAttrs>>({
 });
 
 /** Shown once the text gets close to the limit. */
-const COUNT_FROM = COMMENT_MAX - 500;
+const COUNT_FROM = NOTE_MAX - 500;
 
-/** Text box for a comment. Plain text and mentions (`@`) only: pasted formatting is dropped. Loaded on demand (./comments-panel). */
+/** Text box for a note. Plain text and mentions (`@`) only: pasted formatting is dropped. Loaded on demand (./notes-panel). */
 export default function Composer({
   initial,
   label,
@@ -76,7 +76,7 @@ export default function Composer({
   /** Submits an empty text too. */
   allowEmpty?: boolean;
   /** True if it was saved: the box is then emptied. */
-  onSubmit: (comment: CommentText) => Promise<boolean>;
+  onSubmit: (note: NoteText) => Promise<boolean>;
   onChange?: (doc: JSONContent) => void;
   onCancel?: () => void;
   /** Default: `onCancel`. Needed because the editor marks the key as handled. */
@@ -85,7 +85,7 @@ export default function Composer({
   /** A new value moves the focus here. */
   focusRequest?: number;
 }) {
-  const [comment, setComment] = useState<CommentText>(() => (initial ? docToComment(initial) : { body: "", refs: [] }));
+  const [note, setNote] = useState<NoteText>(() => (initial ? docToNote(initial) : { body: "", refs: [] }));
   const [menu] = useState(() => new MentionMenu());
   const [pending, startTransition] = useTransition();
   const editor = useEditor({
@@ -123,7 +123,7 @@ export default function Composer({
     },
     onUpdate: ({ editor }) => {
       const doc = editor.getJSON();
-      setComment(docToComment(doc));
+      setNote(docToNote(doc));
       onChange?.(doc);
     },
     onBlur: menu.close,
@@ -149,13 +149,13 @@ export default function Composer({
     editor.commands.focus("end");
   }, [editor, focusRequest]);
 
-  const text = comment.body;
-  const left = COMMENT_MAX - text.trim().length;
+  const text = note.body;
+  const left = NOTE_MAX - text.trim().length;
   const canSubmit = !pending && (allowEmpty || text.trim() !== "") && left >= 0;
   const submit = () => {
     if (!canSubmit) return;
     startTransition(async () => {
-      if (await onSubmit(comment)) editor?.commands.clearContent(true);
+      if (await onSubmit(note)) editor?.commands.clearContent(true);
     });
   };
 

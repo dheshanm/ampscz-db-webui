@@ -19,10 +19,10 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { deleteComment, editComment } from "@/lib/annotations/actions";
-import { commentToDoc, splitMentions } from "@/lib/annotations/comment-text";
+import { deleteNote, editNote } from "@/lib/annotations/actions";
+import { noteToDoc, splitMentions } from "@/lib/annotations/note-text";
 import { pageLabel } from "@/lib/annotations/page-label";
-import { initials, type ThreadComment } from "@/lib/annotations/thread";
+import { initials, type ThreadNote } from "@/lib/annotations/thread";
 import { fmtLocalTime } from "@/lib/format";
 import { pickScope, withNote, withScope } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -33,73 +33,63 @@ const Composer = dynamic(() => import("./composer"), { ssr: false });
 
 /**
  * `own`: written by the viewer, who can then edit and delete it. `linked`: the URL points to it.
- * `marked`: about the variable that is being commented on.
+ * `marked`: about the variable that is being noteed on.
  */
-export function Comment({
-  comment,
-  own,
-  linked,
-  marked,
-}: {
-  comment: ThreadComment;
-  own: boolean;
-  linked: boolean;
-  marked: boolean;
-}) {
+export function Note({ note, own, linked, marked }: { note: ThreadNote; own: boolean; linked: boolean; marked: boolean }) {
   const [editing, setEditing] = useState(false);
-  const mentions = comment.refs.filter((r) => r.inline);
-  const about = comment.refs.find((r) => !r.inline);
+  const mentions = note.refs.filter((r) => r.inline);
+  const about = note.refs.find((r) => !r.inline);
   const scope = pickScope(Object.fromEntries(useSearchParams()));
   return (
     <article
-      data-comment={comment.id}
+      data-note={note.id}
       data-marked={marked || undefined}
       className={cn(
-        "group/comment flex gap-2.5 rounded-lg p-2",
+        "group/note flex gap-2.5 rounded-lg p-2",
         marked && "bg-muted/60",
         linked && "bg-primary/5 ring-2 ring-primary/60 ring-inset",
       )}
     >
       <Avatar size="sm" className="mt-0.5">
-        <AvatarFallback aria-hidden>{initials(comment.author)}</AvatarFallback>
+        <AvatarFallback aria-hidden>{initials(note.author)}</AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1 text-sm">
         <div className="flex min-h-6 items-center gap-2">
-          <span className="truncate font-medium">{comment.author}</span>
+          <span className="truncate font-medium">{note.author}</span>
           <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-            {fmtLocalTime(comment.at)}
-            {comment.editedAt && <span title={`Edited ${fmtLocalTime(comment.editedAt)}`}> · edited</span>}
+            {fmtLocalTime(note.at)}
+            {note.editedAt && <span title={`Edited ${fmtLocalTime(note.editedAt)}`}> · edited</span>}
           </span>
           {!editing && (
-            <CommentMenu
-              comment={comment}
+            <NoteMenu
+              note={note}
               // A variable is found by its own link, unless the form no longer has it.
-              path={about && !about.problem ? about.path : comment.path}
+              path={about && !about.problem ? about.path : note.path}
               own={own}
               onEdit={() => setEditing(true)}
             />
           )}
         </div>
-        {comment.flagNote && (
+        {note.flagNote && (
           <p className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
             <Flag className="size-3 shrink-0 fill-current" aria-hidden />
-            {comment.flagNote === "set" ? "Flagged the subject" : "Why it was flagged"}
+            {note.flagNote === "set" ? "Flagged the subject" : "Why it was flagged"}
           </p>
         )}
         {about && (
           <p className="mb-1 text-xs text-muted-foreground">
-            On <RefLink to={about} writtenOn={comment.path} />
+            On <RefLink to={about} writtenOn={note.path} />
           </p>
         )}
         {editing ? (
           <Composer
             autoFocus
-            initial={commentToDoc(comment.body, mentions)}
+            initial={noteToDoc(note.body, mentions)}
             label="Edit note"
             submitLabel="Save"
             onCancel={() => setEditing(false)}
             onSubmit={async (text) => {
-              const saved = await save(editComment(comment.id, text));
+              const saved = await save(editNote(note.id, text));
               if (saved) setEditing(false);
               return saved;
             }}
@@ -107,18 +97,18 @@ export function Comment({
         ) : (
           <>
             <p className="wrap-anywhere whitespace-pre-wrap">
-              {splitMentions(comment.body, mentions).map((part, i) =>
-                typeof part === "string" ? part : <RefLink key={i} to={part} writtenOn={comment.path} />,
+              {splitMentions(note.body, mentions).map((part, i) =>
+                typeof part === "string" ? part : <RefLink key={i} to={part} writtenOn={note.path} />,
               )}
             </p>
             {/* The variable is on that page. */}
             {!about && (
               <Link
-                href={withScope(comment.path, scope)}
+                href={withScope(note.path, scope)}
                 title="The page this was written on"
                 className="mt-0.5 inline-block text-xs text-muted-foreground hover:underline"
               >
-                {pageLabel(comment.path)}
+                {pageLabel(note.path)}
               </Link>
             )}
           </>
@@ -128,14 +118,14 @@ export function Comment({
   );
 }
 
-function CommentMenu({
-  comment,
+function NoteMenu({
+  note,
   path,
   own,
   onEdit,
 }: {
-  comment: ThreadComment;
-  /** The page that a link to the comment opens. */
+  note: ThreadNote;
+  /** The page that a link to the note opens. */
   path: string;
   own: boolean;
   onEdit: () => void;
@@ -145,7 +135,7 @@ function CommentMenu({
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.origin + withNote(path, comment.id));
+      await navigator.clipboard.writeText(window.location.origin + withNote(path, note.id));
       toast("Link copied");
     } catch {
       toast.error("The browser doesn't allow copying here.");
@@ -159,7 +149,7 @@ function CommentMenu({
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={`More for the note by ${comment.author}`}
+            aria-label={`More for the note by ${note.author}`}
             className="ml-auto text-muted-foreground"
           >
             <MoreHorizontal />
@@ -191,7 +181,7 @@ function CommentMenu({
             <AlertDialogTitle>Delete this note?</AlertDialogTitle>
             <AlertDialogDescription>
               It disappears for everyone. You can&apos;t bring it back from here.
-              {comment.flagNote && " This doesn't change the flag."}
+              {note.flagNote && " This doesn't change the flag."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -199,7 +189,7 @@ function CommentMenu({
             <AlertDialogAction
               variant="destructive"
               disabled={pending}
-              onClick={() => startTransition(async () => void (await save(deleteComment(comment.id))))}
+              onClick={() => startTransition(async () => void (await save(deleteNote(note.id))))}
             >
               Delete
             </AlertDialogAction>

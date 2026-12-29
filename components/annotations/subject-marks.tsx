@@ -8,26 +8,26 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fmtLocalTime } from "@/lib/format";
 import { cn, SELECTED } from "@/lib/utils";
-import { CLEAR_FLAG_ID, COMMENTS_PANEL_ID, type Thread, useComments } from "./comments-provider";
+import { CLEAR_FLAG_ID, NOTES_PANEL_ID, type Thread, useNotes } from "./notes-provider";
 
 /**
- * What people wrote about a subject, in the app header: its flag and comments. One group, as both open the panel.
+ * What people wrote about a subject, in the app header: its flag and notes. One group, as both open the panel.
  * `viewerId` is null if they have to sign in again before they can write.
  */
 export function SubjectMarks({ subjectId, flag, thread, viewerId }: Thread) {
-  const { show } = useComments();
+  const { show } = useNotes();
   // The panel is part of the layout, which doesn't know the subject.
   useLayoutEffect(() => show({ subjectId, flag, thread, viewerId }), [show, subjectId, flag, thread, viewerId]);
   return (
     <ButtonGroup aria-label="Flag and notes">
       <FlagButton subjectId={subjectId} flag={flag} />
-      <CommentsButton n={thread.filter((t) => t.kind === "comment").length} />
+      <NotesButton n={thread.filter((t) => t.kind === "note").length} />
     </ButtonGroup>
   );
 }
 
-function CommentsButton({ n }: { n: number }) {
-  const { open, setOpen } = useComments();
+function NotesButton({ n }: { n: number }) {
+  const { open, setOpen } = useNotes();
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -35,7 +35,7 @@ function CommentsButton({ n }: { n: number }) {
           variant="outline"
           size="sm"
           aria-expanded={open}
-          aria-controls={COMMENTS_PANEL_ID}
+          aria-controls={NOTES_PANEL_ID}
           aria-label={n > 0 ? `Notes (${n})` : "Notes"}
           className={cn(
             "tabular-nums",
@@ -56,11 +56,11 @@ function CommentsButton({ n }: { n: number }) {
 
 /** Saves nothing itself: the flag is set and cleared in the panel, where the reason for it is. */
 function FlagButton({ subjectId, flag }: Pick<Thread, "subjectId" | "flag">) {
-  const { write, openToRead } = useComments();
+  const { write, openToRead } = useNotes();
 
   const showFlag = () => {
     flushSync(openToRead);
-    document.querySelector(`#${COMMENTS_PANEL_ID} [data-comment="${flag?.note?.id}"]`)?.scrollIntoView({ block: "center" });
+    document.querySelector(`#${NOTES_PANEL_ID} [data-note="${flag?.note?.id}"]`)?.scrollIntoView({ block: "center" });
     document.getElementById(CLEAR_FLAG_ID)?.focus();
   };
 

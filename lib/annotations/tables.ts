@@ -20,15 +20,15 @@ export interface FlagsTable {
   flagged_at: CreatedAt;
   cleared_by: string | null;
   cleared_at: Date | null;
-  /** Why it was set: a comment, by whoever wrote one first. */
-  comment_id: number | null;
+  /** Why it was set: a note, by whoever wrote one first. */
+  note_id: number | null;
 }
 
-export interface CommentsTable {
+export interface NotesTable {
   id: Generated<number>;
   subject_id: string;
   author_id: string;
-  /** U+FFFC stands for a mention, see ./comment-text.ts. */
+  /** U+FFFC stands for a mention, see ./note-text.ts. */
   body: string;
   /** The page it was written on. */
   path: string;
@@ -38,29 +38,27 @@ export interface CommentsTable {
   deleted_at: Date | null;
 }
 
-/** What a comment refers to. Which of the nullable columns are filled in depends on `kind`. */
-export interface CommentRefsTable {
-  comment_id: number;
-  /** 0: what the comment is about. From 1: mentions, in the order of the text. */
+/** What a note refers to. Which of the nullable columns are filled in depends on `kind`. */
+export interface NoteRefsTable {
+  note_id: number;
+  /** 0: what the note is about. From 1: mentions, in the order of the text. */
   position: number;
   inline: boolean;
-  /** As it was called when the comment was written. */
+  /** As it was called when the note was written. */
   label: string;
-  kind: "drug" | "entry" | "variable" | "person";
+  kind: "drug" | "entry" | "variable";
   med_id: number | null;
   source_form: string | null;
   med_idx: number | null;
   event: string | null;
   form: string | null;
   field: string | null;
-  user_id: string | null;
-  read_at: Date | null;
 }
 
-/** Tables of the app's own schema, created by ./migrations. (`featured` is there too, but no longer used: see 0004.) */
+/** Tables of the app's own schema, created by ./migrations. */
 export interface AnnotationsDB {
   users: UsersTable;
   flags: FlagsTable;
-  comments: CommentsTable;
-  comment_refs: CommentRefsTable;
+  notes: NotesTable;
+  note_refs: NoteRefsTable;
 }

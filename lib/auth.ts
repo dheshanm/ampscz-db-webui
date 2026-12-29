@@ -26,7 +26,7 @@ function createAuth(config: AuthConfig) {
     secret: config.secret,
     telemetry: { enabled: false },
     // Name and ID come from the provider alone. This would let people change their own, and so sign
-    // comments as someone else.
+    // notes as someone else.
     disabledPaths: ["/update-user"],
     user: {
       // Has to stay an input: better-auth silently drops the provider's value otherwise.

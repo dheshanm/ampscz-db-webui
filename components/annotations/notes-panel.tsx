@@ -9,15 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { addComment, addFlagNote, clearFlag, flagSubject, restoreFlag } from "@/lib/annotations/actions";
+import { addNote, addFlagNote, clearFlag, flagSubject, restoreFlag } from "@/lib/annotations/actions";
 import type { FlagMark } from "@/lib/annotations/marks";
-import type { CommentText } from "@/lib/annotations/comment-text";
+import type { NoteText } from "@/lib/annotations/note-text";
 import { type VariableKey, variableLabel } from "@/lib/annotations/refs";
 import { isAbout, type ThreadFlag, type ThreadItem } from "@/lib/annotations/thread";
 import { fmtLocalTime } from "@/lib/format";
 import { withoutScope } from "@/lib/routes";
-import { Comment } from "./comment";
-import { CLEAR_FLAG_ID, COMMENTS_PANEL_ID, type Thread, useComments, useVariableComments } from "./comments-provider";
+import { Note } from "./note";
+import { CLEAR_FLAG_ID, NOTES_PANEL_ID, type Thread, useNotes, useVariableNotes } from "./notes-provider";
 import { save } from "./save";
 
 /** The editor is large, so it is only loaded once someone opens the panel. */
@@ -27,12 +27,12 @@ const Composer = dynamic(() => import("./composer"), {
 });
 
 /**
- * Comments on the subject of the page. Beside the page where there is room for both, so that the data
+ * Notes on the subject of the page. Beside the page where there is room for both, so that the data
  * can be read and used meanwhile; over its right side otherwise. Not a dialog: j / k keep working.
  */
-export function CommentsPanel() {
+export function NotesPanel() {
   const { subjectId } = useParams<{ subjectId?: string }>();
-  const { open, setOpen } = useComments();
+  const { open, setOpen } = useNotes();
   const router = useRouter();
   const linked = Number(useSearchParams().get("note")) || null;
 
@@ -49,7 +49,7 @@ export function CommentsPanel() {
 }
 
 function OpenPanel({ subjectId, linked }: { subjectId: string; linked: number | null }) {
-  const { setOpen, shown, toWrite } = useComments();
+  const { setOpen, shown, toWrite } = useNotes();
   // Opening the panel puts the cursor in the text box, unless it is to read. Going to another subject must not: the next
   // j or k would be typed into it.
   const [focusFor, setFocusFor] = useState(toWrite ? subjectId : null);
@@ -57,7 +57,7 @@ function OpenPanel({ subjectId, linked }: { subjectId: string; linked: number | 
 
   return (
     <aside
-      id={COMMENTS_PANEL_ID}
+      id={NOTES_PANEL_ID}
       aria-label={`Notes on ${subjectId}`}
       className="fixed inset-y-0 right-0 z-40 flex h-svh w-full shrink-0 flex-col border-l bg-background shadow-lg sm:w-96 xl:sticky xl:top-0 xl:shadow-none"
       onKeyDown={(e) => {
@@ -84,8 +84,8 @@ function OpenPanel({ subjectId, linked }: { subjectId: string; linked: number | 
 }
 
 function ThreadView({ subjectId, flag, thread, viewerId, linked, focus }: Thread & { linked: number | null; focus: boolean }) {
-  const { setOpen, drafts, about, setAbout, focusRequest } = useComments();
-  const { countOn } = useVariableComments();
+  const { setOpen, drafts, about, setAbout, focusRequest } = useNotes();
+  const { countOn } = useVariableNotes();
   const target = about[subjectId];
   const variable = target?.kind === "variable" ? target : undefined;
   // Someone else may have flagged it or written why since the button was clicked.
@@ -100,10 +100,10 @@ function ThreadView({ subjectId, flag, thread, viewerId, linked, focus }: Thread
       ? ["Why is it flagged?", "Add note"]
       : ["Write a note. @ mentions a medication or variable", "Add note"];
 
-  const send = (text: CommentText) => {
+  const send = (text: NoteText) => {
     if (flagging) return flagSubject(subjectId, text.body.trim() === "" ? null : text, here);
     if (addingWhy) return addFlagNote(subjectId, text, here);
-    return addComment(subjectId, text, variable ?? null, here);
+    return addNote(subjectId, text, variable ?? null, here);
   };
 
   return (
@@ -172,9 +172,9 @@ function ThreadView({ subjectId, flag, thread, viewerId, linked, focus }: Thread
   );
 }
 
-/** That the subject is flagged, above everything else. The note is in the thread, with the other comments. */
+/** That the subject is flagged, above everything else. The note is in the thread, with the other notes. */
 function FlagStatus({ subjectId, flag, canWrite }: { subjectId: string; flag: FlagMark; canWrite: boolean }) {
-  const { write } = useComments();
+  const { write } = useNotes();
   const [pending, startTransition] = useTransition();
 
   const clear = () =>
@@ -223,22 +223,22 @@ function Items({
   variable: VariableKey | undefined;
 }) {
   const list = useRef<HTMLDivElement>(null);
-  /** The linked comment that was scrolled to already. */
+  /** The linked note that was scrolled to already. */
   const scrolledTo = useRef<number | null>(null);
   const newest = thread.at(-1)?.id;
 
-  // To the linked comment once, else to the newest, which is just above the text box.
+  // To the linked note once, else to the newest, which is just above the text box.
   useEffect(() => {
     const el = list.current;
     if (!el) return;
-    const target = linked !== scrolledTo.current && el.querySelector(`[data-comment="${linked}"]`);
+    const target = linked !== scrolledTo.current && el.querySelector(`[data-note="${linked}"]`);
     if (target) {
       scrolledTo.current = linked;
       target.scrollIntoView({ block: "center" });
     } else el.scrollTop = el.scrollHeight;
   }, [linked, newest]);
 
-  // To the latest comment on the variable
+  // To the latest note on the variable
   useEffect(() => {
     if (variable) [...(list.current?.querySelectorAll("[data-marked]") ?? [])].at(-1)?.scrollIntoView({ block: "center" });
   }, [variable]);
@@ -261,8 +261,8 @@ function Items({
             {item.kind === "flag" ? (
               <FlagChange flag={item} />
             ) : (
-              <Comment
-                comment={item}
+              <Note
+                note={item}
                 own={item.authorId === viewerId}
                 linked={item.id === linked}
                 marked={variable !== undefined && isAbout(item, variable)}

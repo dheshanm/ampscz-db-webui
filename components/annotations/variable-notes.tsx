@@ -5,13 +5,13 @@ import { useParams } from "next/navigation";
 import { flushSync } from "react-dom";
 import type { VariableKey } from "@/lib/annotations/refs";
 import { cn } from "@/lib/utils";
-import { useVariableComments } from "./comments-provider";
+import { useVariableNotes } from "./notes-provider";
 
 /**
- * Number of comments on a variable at one visit. Opens the panel to read them or to add one.
+ * Number of notes on a variable at one visit. Opens the panel to read them or to add one.
  * Without any it shows up on hover (`group/row`), or not at all if `onlyCount`.
  */
-export function VariableComments({
+export function VariableNotes({
   event,
   form,
   field,
@@ -19,7 +19,7 @@ export function VariableComments({
   className,
 }: Omit<VariableKey, "kind"> & { onlyCount?: boolean; className?: string }) {
   const { subjectId } = useParams<{ subjectId?: string }>();
-  const { shown, countOn, commentOn } = useVariableComments();
+  const { shown, countOn, noteOn } = useVariableNotes();
   if (!subjectId || shown?.subjectId !== subjectId) return null;
   const n = countOn({ event, field });
   if (n === 0 && (onlyCount || shown.viewerId === null)) return null;
@@ -30,7 +30,7 @@ export function VariableComments({
       onClick={(e) => {
         const button = e.currentTarget;
         const top = button.getBoundingClientRect().top;
-        flushSync(() => commentOn(subjectId, { kind: "variable", event, form, field }));
+        flushSync(() => noteOn(subjectId, { kind: "variable", event, form, field }));
         // The panel makes the page narrower, and so the text above longer: the row stays where it was.
         window.scrollBy({ top: button.getBoundingClientRect().top - top, behavior: "instant" });
       }}

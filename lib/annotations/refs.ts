@@ -1,4 +1,4 @@
-/** What a comment can refer to: a drug, one of its entries, or a variable at one visit (pure). */
+/** What a note can refer to: a drug, one of its entries, or a variable at one visit (pure). */
 import { eventLabel } from "../events";
 import { doseKey, isOneDrug, type Lane, toLanes } from "../medication-lanes";
 import { doseText, rowName } from "../medication-text";
@@ -46,7 +46,7 @@ export interface RefInfo {
   problem: string | null;
 }
 
-/** As part of a comment. `label` is from when it was written. */
+/** As part of a note. `label` is from when it was written. */
 export interface ThreadRef extends RefInfo {
   key: RefKey;
   inline: boolean;

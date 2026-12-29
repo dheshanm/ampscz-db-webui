@@ -1,5 +1,5 @@
 /**
- * A comment is stored as plain text, not in the editor's format, so that the editor can be replaced.
+ * A note is stored as plain text, not in the editor's format, so that the editor can be replaced.
  * Each paragraph and line break of the editor is a line. A mention is one U+FFFC, matched to the list
  * of references by its order: nothing that someone types can be mistaken for one.
  */
@@ -8,13 +8,13 @@ import type { RefKey } from "./refs";
 
 export const MENTION_CHAR = "\ufffc";
 
-export interface CommentText {
+export interface NoteText {
   body: string;
   /** One per MENTION_CHAR in `body`. */
   refs: RefKey[];
 }
 
-export function docToComment(doc: JSONContent): CommentText {
+export function docToNote(doc: JSONContent): NoteText {
   const refs: RefKey[] = [];
   const inline = (node: JSONContent): string => {
     if (node.type === "hardBreak") return "\n";
@@ -39,7 +39,7 @@ export function splitMentions<T>(text: string, refs: T[]): (string | T)[] {
 }
 
 /** On one line without links, for lists. `labels`: of the mentions, in order. */
-export function commentLine(body: string, labels: string[]): string {
+export function noteLine(body: string, labels: string[]): string {
   const parts = splitMentions(
     body,
     labels.map((label) => ({ label })),
@@ -52,7 +52,7 @@ export function commentLine(body: string, labels: string[]): string {
     .trim();
 }
 
-export function commentToDoc(body: string, refs: { key: RefKey; label: string; family?: string | null }[]): JSONContent {
+export function noteToDoc(body: string, refs: { key: RefKey; label: string; family?: string | null }[]): JSONContent {
   let used = 0;
   const line = (text: string): JSONContent => {
     const own = refs.slice(used, (used += text.split(MENTION_CHAR).length - 1));

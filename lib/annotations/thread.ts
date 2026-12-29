@@ -1,17 +1,14 @@
-/**
- * What the panel shows for a subject, oldest first. Times are ISO strings.
- * The interface calls comments "notes". Code and tables keep the older name.
- */
+/** What the panel shows for a subject, oldest first. Times are ISO strings. */
 import type { ThreadRef, VariableKey } from "./refs";
 
-export interface ThreadComment {
-  kind: "comment";
+export interface ThreadNote {
+  kind: "note";
   id: number;
   authorId: string;
   author: string;
-  /** U+FFFC stands for a mention, see ./comment-text.ts. */
+  /** U+FFFC stands for a mention, see ./note-text.ts. */
   body: string;
-  /** The mentions in `body`, in order, and what the comment is about (not `inline`). */
+  /** The mentions in `body`, in order, and what the note is about (not `inline`). */
   refs: ThreadRef[];
   /** The page it was written on. */
   path: string;
@@ -30,7 +27,7 @@ export interface ThreadFlag {
   at: string;
 }
 
-export type ThreadItem = ThreadComment | ThreadFlag;
+export type ThreadItem = ThreadNote | ThreadFlag;
 
 export interface FlagRecord {
   id: number;
@@ -39,17 +36,17 @@ export interface FlagRecord {
   at: string;
   clearedBy: string | null;
   clearedAt: string | null;
-  commentId: number | null;
+  noteId: number | null;
 }
 
 /**
- * Comments and flags in one list. Setting a flag with a note is one entry, not two: both were saved
+ * Notes and flags in one list. Setting a flag with a note is one entry, not two: both were saved
  * in one transaction, and so have the same time.
  */
-export function toThread(comments: Omit<ThreadComment, "flagNote">[], flags: FlagRecord[]): ThreadItem[] {
-  const flagOf = new Map(flags.flatMap((f) => (f.commentId === null ? [] : [[f.commentId, f]])));
+export function toThread(notes: Omit<ThreadNote, "flagNote">[], flags: FlagRecord[]): ThreadItem[] {
+  const flagOf = new Map(flags.flatMap((f) => (f.noteId === null ? [] : [[f.noteId, f]])));
   const setWith = new Set<number>();
-  const items: ThreadItem[] = comments.map((c) => {
+  const items: ThreadItem[] = notes.map((c) => {
     const flag = flagOf.get(c.id);
     if (!flag) return { ...c, flagNote: null };
     if (flag.at !== c.at || flag.byId !== c.authorId) return { ...c, flagNote: "added" };
@@ -66,7 +63,7 @@ export function toThread(comments: Omit<ThreadComment, "flagNote">[], flags: Fla
 type VisitVariable = Pick<VariableKey, "event" | "field">;
 
 /** Written beside this variable, or mentions it. */
-export const isAbout = (c: ThreadComment, { event, field }: VisitVariable) =>
+export const isAbout = (c: ThreadNote, { event, field }: VisitVariable) =>
   c.refs.some(({ key }) => key.kind === "variable" && key.field === field && key.event === event);
 
 /** "Ada Lovelace" -> "AL", "ada" -> "A" */

@@ -2,13 +2,13 @@ import { type NextRequest, NextResponse } from "next/server";
 import { medicationSuggestions, type Suggestion, variableLabel } from "@/lib/annotations/refs";
 import { readViewer } from "@/lib/auth";
 import { getFormFields } from "@/lib/dictionary";
-import { getMedicationRows } from "@/lib/queries/comment-refs";
+import { getMedicationRows } from "@/lib/queries/note-refs";
 import { getFormRecord } from "@/lib/queries/forms";
 
 /** Labels are only there to find the variable. */
 const MAX_LABEL = 120;
 
-/** What a comment on `subject` can mention: its medications and, on a form page, the variables of that form. */
+/** What a note on `subject` can mention: its medications and, on a form page, the variables of that form. */
 export async function GET(request: NextRequest) {
   const { signInRequired, user } = await readViewer(request.headers);
   if (signInRequired && !user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });

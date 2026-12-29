@@ -66,6 +66,21 @@ CREATE SCHEMA IF NOT EXISTS webui AUTHORIZATION webui_rw;
 cd /opt/ampscz-db-webui && git pull && deploy/build.sh && systemctl restart ampscz-db-webui
 ```
 
+## Start over with empty flags and notes
+
+Deletes everything users wrote, for good. **Needed once for the version that replaced the first migrations with `0001_users_flags_notes`**: on the older tables, it shows no flags or notes.
+
+```bash
+cd /opt/ampscz-db-webui && git pull && deploy/build.sh
+systemctl stop ampscz-db-webui
+deploy/drop-schema.sh                                    # shows what is in it, and asks first
+systemctl start ampscz-db-webui                          # makes the new tables
+```
+
+- Keep this order. An older version that starts after the drop makes its old tables again.
+- To keep a copy, run the `pg_dump` above first.
+- The script refuses if the account may not create schemas, as the app couldn't make a new one. With a role like `webui_rw`, drop and create the schema as a Postgres administrator instead.
+
 ## Roll back
 
 ```bash
@@ -74,7 +89,7 @@ podman tag localhost/ampscz-db-webui:<hash> localhost/ampscz-db-webui:current
 systemctl restart ampscz-db-webui
 ```
 
-The tables of the `webui` schema stay as they are: migrations only add, so older versions can use them. The log then names the migrations it doesn't know.
+The tables of the `webui` schema stay as they are: migrations only add, so older versions can use them. The log then names the migrations it doesn't know. Versions from before `0001_users_flags_notes` are the exception: they show the forms, but no flags or notes.
 
 ## Troubleshooting
 

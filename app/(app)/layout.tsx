@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import { CommentsPanel } from "@/components/annotations/comments-panel";
-import { CommentsProvider } from "@/components/annotations/comments-provider";
+import { NotesPanel } from "@/components/annotations/notes-panel";
+import { NotesProvider } from "@/components/annotations/notes-provider";
 import { AppSidebar } from "@/components/nav/app-sidebar";
 import { CommandMenu } from "@/components/nav/command-menu";
 import { UserCard } from "@/components/nav/user-card";
@@ -18,7 +18,7 @@ export default function AppLayout({ children, header }: LayoutProps<"/">) {
           </Suspense>
         }
       />
-      <CommentsProvider>
+      <NotesProvider>
         <SidebarInset className="min-w-0">
           <header className="@container/header sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur">
             <SidebarTrigger />
@@ -30,9 +30,9 @@ export default function AppLayout({ children, header }: LayoutProps<"/">) {
         </SidebarInset>
         {/* Reads the URL, which isn't known while the shell is prerendered. */}
         <Suspense fallback={null}>
-          <CommentsPanel />
+          <NotesPanel />
         </Suspense>
-      </CommentsProvider>
+      </NotesProvider>
       <Toaster />
     </SidebarProvider>
   );

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { DrugKey, EntryKey } from "@/lib/annotations/refs";
 
 /**
- * Links the comment panel to the medications on the page. Outside React: it changes with every item
+ * Links the note panel to the medications on the page. Outside React: it changes with every item
  * that is pointed at, and only the timeline has to follow.
  */
 function createSlot<T>() {
@@ -43,7 +43,7 @@ const picker = createSlot<Picker>();
 export const setPointedMed = pointed.set;
 export const setPicker = picker.set;
 
-/** Medication that is pointed at in the comment panel. */
+/** Medication that is pointed at in the note panel. */
 export const usePointedMed = () => useSyncExternalStore(pointed.subscribe, pointed.get, none);
 /** Null while no `@` list is open. */
 export const usePicker = () => useSyncExternalStore(picker.subscribe, picker.get, none);
