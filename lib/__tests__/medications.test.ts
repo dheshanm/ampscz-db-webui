@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EXPOSURE_CLASSES } from "../medication-exposure";
 import { rowExtent } from "../medication-lanes";
+import { timelineLinks } from "../medication-links";
 import {
   addDays,
   affectsDoseMeasures,
@@ -12,6 +13,7 @@ import {
   fieldStates,
   formatDays,
   groupVisitsByDate,
+  isMedicationForm,
   lastUpdates,
   matchesHighlight,
   medNameVariable,
@@ -86,6 +88,35 @@ describe("medNameVariable", () => {
       "chrpharm_med26_name",
     );
     expect(medNameVariable(med({ medIdx: 2, sourceForm: "past_pharmaceutical_treatment" }))).toBe("chrpharm_med2_name_past");
+  });
+});
+
+describe("links from a medication form to the timeline", () => {
+  const PAST = "past_pharmaceutical_treatment";
+  const CURRENT = "current_pharmaceutical_treatment_floating_med_125";
+  const meds = [
+    med({ medIdx: 4, medId: 20 }),
+    med({ medIdx: 5, medId: 999, medClass: "NO_MEDS" }),
+    med({ medIdx: 2, medId: 31, sourceForm: PAST }),
+  ];
+
+  it("knows the forms with medications", () => {
+    expect(isMedicationForm(PAST)).toBe(true);
+    expect(isMedicationForm(CURRENT)).toBe(true);
+    expect(isMedicationForm("current_pharmaceutical_treatment_floating_med_2650")).toBe(true);
+    expect(isMedicationForm("psychosocial_treatment_form")).toBe(false);
+  });
+
+  it("has one per medication of the form, at the variable with its name", () => {
+    expect(timelineLinks(meds, CURRENT, "AB1", {})).toEqual({
+      chrpharm_med4_name: `/subjects/AB1/medications?med=20&entry=${CURRENT}:4`,
+    });
+  });
+
+  it("keeps the subject list", () => {
+    expect(timelineLinks(meds, PAST, "AB1", { cohort: "CHR" })).toEqual({
+      chrpharm_med2_name_past: `/subjects/AB1/medications?med=31&entry=${PAST}:2&cohort=CHR`,
+    });
   });
 });
 

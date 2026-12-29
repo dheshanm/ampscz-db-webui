@@ -1,5 +1,6 @@
 import { Grid3x3 } from "lucide-react";
 import { VariableNotes } from "@/components/annotations/variable-notes";
+import { TimelineBanner } from "@/components/medications/timeline-banner";
 import Link from "@/components/nav/app-link";
 import { KeyboardNav } from "@/components/nav/keyboard-nav";
 import { Reveal } from "@/components/reveal";
@@ -10,7 +11,9 @@ import { getFormFields } from "@/lib/dictionary";
 import { displayValue, fieldHasValue, type FieldDef } from "@/lib/display";
 import { eventShortLabel, parseEvent } from "@/lib/events";
 import { humanize } from "@/lib/format";
+import { isMedicationForm } from "@/lib/medications";
 import { getFormAcrossEvents } from "@/lib/queries/forms";
+import { getSubjectMedications } from "@/lib/queries/medications";
 import { pickScope, routes } from "@/lib/routes";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -30,7 +33,11 @@ async function LongitudinalContent({ params, searchParams }: Pick<Props, "params
   const { subjectId, form } = await params;
   const scope = pickScope(await searchParams);
 
-  const [records, fields] = await Promise.all([getFormAcrossEvents(subjectId, form), getFormFields(form)]);
+  const [records, fields, meds] = await Promise.all([
+    getFormAcrossEvents(subjectId, form),
+    getFormFields(form),
+    isMedicationForm(form) ? getSubjectMedications(subjectId) : [],
+  ]);
 
   // Dictionary fields that have data at any event; fall back to raw keys for undocumented forms.
   const dataFields: FieldDef[] = fields.length
@@ -71,6 +78,12 @@ async function LongitudinalContent({ params, searchParams }: Pick<Props, "params
           </Link>
         </Button>
       </div>
+
+      {meds.length > 0 && (
+        <div className="mb-3">
+          <TimelineBanner subjectId={subjectId} scope={scope} />
+        </div>
+      )}
 
       {records.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">

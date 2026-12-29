@@ -5,7 +5,7 @@ import { cacheLife } from "next/cache";
 import { db } from "../db";
 import { sortEvents } from "../events";
 import type { AgeReference } from "../medication-exposure";
-import { cleanMedDate, type FormUpdate, type MedRow } from "../medications";
+import { cleanMedDate, type FormUpdate, MEDICATION_FORMS, type MedRow } from "../medications";
 
 /**
  * Today (UTC, "YYYY-MM-DD"). Cached, because a page that reads the clock at
@@ -94,11 +94,7 @@ export async function getMedicationFormUpdates(subjectId: string): Promise<FormU
       end, 10)`.as("date"),
     ])
     .where("subject_id", "=", subjectId)
-    .where("form_name", "in", [
-      "past_pharmaceutical_treatment",
-      "current_pharmaceutical_treatment_floating_med_125",
-      "current_pharmaceutical_treatment_floating_med_2650",
-    ])
+    .where("form_name", "in", MEDICATION_FORMS)
     .execute();
 }
 

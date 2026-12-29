@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { FormRenderer } from "@/components/form-view/form-renderer";
 import { type FormItem, FormSidebar } from "@/components/form-view/form-sidebar";
 import { type TimepointItem, TimepointBar } from "@/components/form-view/timepoint-bar";
+import { TimelineBanner } from "@/components/medications/timeline-banner";
 import Link from "@/components/nav/app-link";
 import { KeyboardNav } from "@/components/nav/keyboard-nav";
 import { Reveal } from "@/components/reveal";
@@ -15,8 +16,11 @@ import { type BranchResult, evaluateBranching } from "@/lib/branching";
 import { findField, getDictionaryFormOrder, getFormFields, getLinkedField, getReferencedFields } from "@/lib/dictionary";
 import { eventLabel, parseEvent } from "@/lib/events";
 import { humanize } from "@/lib/format";
+import { timelineLinks } from "@/lib/medication-links";
+import { isMedicationForm } from "@/lib/medications";
 import { refKey, refsIn, resolveRefs } from "@/lib/piping";
 import { getFormRecord, getSubjectValues } from "@/lib/queries/forms";
+import { getSubjectMedications } from "@/lib/queries/medications";
 import { getSubjectRecords } from "@/lib/queries/subjects";
 import { pickField, pickScope, routes } from "@/lib/routes";
 import { requireUser } from "@/lib/session";
@@ -46,12 +50,13 @@ async function FormContent({ params, searchParams }: Pick<Props, "params" | "sea
     if (target) redirect(routes.form(subjectId, event, target.form, scope, target.name));
   }
 
-  const [records, record, referenced, formOrder, values] = await Promise.all([
+  const [records, record, referenced, formOrder, values, meds] = await Promise.all([
     getSubjectRecords(subjectId),
     getFormRecord(subjectId, event, form),
     getReferencedFields(form),
     getDictionaryFormOrder(),
     getSubjectValues(subjectId),
+    isMedicationForm(form) ? getSubjectMedications(subjectId) : [],
   ]);
 
   // Records also hold variables that aren't in the dictionary ("Other variables").
@@ -155,6 +160,8 @@ async function FormContent({ params, searchParams }: Pick<Props, "params" | "sea
             </div>
           </div>
 
+          {meds.length > 0 && <TimelineBanner subjectId={subjectId} scope={scope} />}
+
           {wanted && !linked && (
             <Notice>
               {wantedField ? (
@@ -185,6 +192,7 @@ async function FormContent({ params, searchParams }: Pick<Props, "params" | "sea
               refs={refs}
               linked={linked}
               scope={scope}
+              timeline={timelineLinks(meds, form, subjectId, scope)}
             />
           ) : (
             <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">

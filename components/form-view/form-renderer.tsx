@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ChevronDown, GitBranch, Info, Link2 } from "lucide-react";
+import { AlertTriangle, ChartGantt, ChevronDown, GitBranch, Info, Link2 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { VariableNotes } from "@/components/annotations/variable-notes";
@@ -33,6 +33,9 @@ type Data = Record<string, unknown>;
 /** Forms with fewer fields fit on about a screen: nothing to find. */
 const FIND_MIN_FIELDS = 12;
 
+/** Not in the parameters: a new object for every render would change the context. */
+const NO_LINKS: Record<string, string> = {};
+
 /** Why a row isn't shown. */
 type Hidden = "branching" | "text" | "empty";
 
@@ -51,6 +54,7 @@ export function FormRenderer({
   refs = {},
   linked = null,
   scope = {},
+  timeline = NO_LINKS,
 }: {
   form: string;
   event: string;
@@ -63,6 +67,8 @@ export function FormRenderer({
   /** Variable that the URL points to. Its row is always shown. */
   linked?: string | null;
   scope?: Scope;
+  /** Links of the variables that name a medication to its entry on the timeline. */
+  timeline?: Record<string, string>;
 }) {
   const [hideEmpty, setHideEmpty] = useState(false);
   const [showText, setShowText] = useState(true);
@@ -72,8 +78,8 @@ export function FormRenderer({
 
   const pathname = usePathname();
   const context = useMemo<FormContextValue>(
-    () => ({ form, event, refs, linked, linkTo: (field) => `${pathname}${scopeQuery(scope, field)}` }),
-    [form, event, refs, linked, pathname, scope],
+    () => ({ form, event, refs, linked, timeline, linkTo: (field) => `${pathname}${scopeQuery(scope, field)}` }),
+    [form, event, refs, linked, timeline, pathname, scope],
   );
 
   // Once per visit. Next hides a page instead of unmounting it, and shows it
@@ -381,7 +387,7 @@ function TextRow({ field, branch, hidden, searching }: RowProps) {
 }
 
 function FieldRow({ field, data, branch, hidden }: RowProps) {
-  const { linked } = useFormContext();
+  const { linked, timeline } = useFormContext();
   const has = fieldHasValue(field, data);
   const hiddenWithData = branch?.show === false && has;
   return (
@@ -412,7 +418,18 @@ function FieldRow({ field, data, branch, hidden }: RowProps) {
           {field.label ? <PipedText text={field.label} /> : <span className="italic">(no label)</span>}
         </div>
         {field.note && <div className="mt-0.5 text-xs text-muted-foreground italic">{field.note}</div>}
-        <FieldMeta field={field} branch={branch} />
+        <FieldMeta field={field} branch={branch}>
+          {timeline[field.name] && (
+            <Link
+              href={timeline[field.name]}
+              // Up to 25 in a form.
+              prefetch={false}
+              className="inline-flex items-center gap-1 rounded-sm text-xs font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChartGantt className="size-3.5" aria-hidden /> Show on timeline
+            </Link>
+          )}
+        </FieldMeta>
       </div>
       <div className="min-w-0">
         <FieldValue field={field} data={data} />

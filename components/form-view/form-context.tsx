@@ -12,6 +12,8 @@ export interface FormContextValue {
   linked: string | null;
   /** URL of this page, pointing to a variable. */
   linkTo: (field: string) => string;
+  /** Variable -> its entry on the medication timeline. Only in medication forms. */
+  timeline: Record<string, string>;
 }
 
 export const FormContext = createContext<FormContextValue | null>(null);

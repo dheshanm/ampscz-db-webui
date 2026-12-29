@@ -27,6 +27,14 @@ export interface MedRow {
   startSource: string | null;
 }
 
+/** The forms that the medication data is built from. */
+export const MEDICATION_FORMS = [
+  "past_pharmaceutical_treatment",
+  "current_pharmaceutical_treatment_floating_med_125",
+  "current_pharmaceutical_treatment_floating_med_2650",
+] as const;
+export const isMedicationForm = (form: string) => MEDICATION_FORMS.some((f) => f === form);
+
 const isPast = (med: Pick<MedRow, "sourceForm">) => med.sourceForm.startsWith("past");
 
 /** Identifies an entry within a subject. */
@@ -445,7 +453,7 @@ export function compareByStart(a: TimelineRow, b: TimelineRow): number {
 
 /* ------------------------------------------------------------------ no meds */
 
-export const isNoMeds = (r: TimelineRow) => r.med.medClass === "NO_MEDS";
+export const isNoMeds = (r: { med: Pick<MedRow, "medClass"> }) => r.med.medClass === "NO_MEDS";
 
 /** A "no meds" answer: several forms, or several entries of one, can give the same. */
 export interface NoMedsPeriod {
