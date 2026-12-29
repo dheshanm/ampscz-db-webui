@@ -6,6 +6,7 @@ import {
   choiceLabel,
   extraCheckboxOptions,
   isChoiceType,
+  isUnchecked,
   keysForField,
   selectedCodes,
 } from "./choices";
@@ -70,7 +71,7 @@ export function fieldHasValue(f: FieldDef, data: Data): boolean {
   if (f.type === "descriptive") return false;
   if (f.type === "checkbox") {
     const prefix = checkboxPrefix(f.name);
-    return Object.keys(data).some((k) => k.startsWith(prefix));
+    return Object.keys(data).some((k) => k.startsWith(prefix) && !isUnchecked(data[k]));
   }
   const v = data[f.name];
   return v !== undefined && v !== null && v !== "";

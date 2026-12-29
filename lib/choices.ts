@@ -58,19 +58,28 @@ export function checkboxPrefix(field: string): string {
   return `${field}___`;
 }
 
+/** Stored as 1 and 0; in some PRESCIENT forms (current_health_status …) as "True" and "False". */
 export function isChecked(value: unknown): boolean {
-  return value === 1 || value === "1" || value === true;
+  return value === 1 || value === "1" || value === true || value === "True";
+}
+
+/** Left empty, which isn't an answer. A missing-data code (-3, -9) is neither checked nor unchecked. */
+export function isUnchecked(value: unknown): boolean {
+  return [0, "0", false, "False", "", null, undefined].includes(value as string);
+}
+
+/**
+ * The boxes of some checkbox fields, out of the values of a whole visit. ProNET's are not in the record of their form
+ * but in the visit's `uncategorized` record.
+ */
+export function pickCheckboxes(data: Record<string, unknown>, fields: ReadonlySet<string>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(data).filter(([k]) => k.includes("___") && fields.has(checkboxFieldName(k))));
 }
 
 type FormData = Record<string, unknown>;
 
 /** Codes selected for a choice field in a record (checkbox can have many). */
-export function selectedCodes(
-  data: FormData,
-  field: string,
-  fieldType: string,
-  choices: Choice[],
-): string[] {
+export function selectedCodes(data: FormData, field: string, fieldType: string, choices: Choice[]): string[] {
   if (fieldType === "checkbox") {
     return choices.filter((c) => isChecked(data[checkboxKey(field, c.code)])).map((c) => c.code);
   }
@@ -120,11 +129,7 @@ export interface ExtraCheckboxOption {
  * Checkbox keys present in the record but not produced by the dictionary's choices:
  * missing-data codes and options removed from the dictionary over time.
  */
-export function extraCheckboxOptions(
-  data: FormData,
-  field: string,
-  choices: Choice[],
-): ExtraCheckboxOption[] {
+export function extraCheckboxOptions(data: FormData, field: string, choices: Choice[]): ExtraCheckboxOption[] {
   const prefix = checkboxPrefix(field);
   const known = new Set(choices.map((c) => checkboxKey(field, c.code)));
   return Object.keys(data)

@@ -20,10 +20,7 @@ import {
   scidVar,
 } from "./catalog";
 
-/**
- * All values of one visit. Not the form's record alone: ProNET's checkboxes are stored apart from it, in the
- * "uncategorized" row of the event (getSubjectValues merges them).
- */
+/** All values of one visit, with ProNET's checkboxes, which are stored apart from the form's record (see pickCheckboxes). */
 export type ScidData = Record<string, unknown>;
 
 export type Rating = "absent" | "subthreshold" | "threshold" | "unclear";

@@ -2,7 +2,9 @@ import "server-only";
 
 import { sql } from "kysely";
 import { cacheLife } from "next/cache";
+import { checkboxFieldName } from "../choices";
 import { db } from "../db";
+import { getField } from "../dictionary";
 import { type Cohort, sortEvents } from "../events";
 import type { Scope } from "../routes";
 import { neighborsOf, scopeSubjects } from "../subject-scope";
@@ -96,6 +98,10 @@ export async function getSubjectRecords(subjectId: string): Promise<SubjectRecor
       sql<Record<string, unknown> | null>`case when form_name = 'uncategorized' then (
         select jsonb_object_agg(key, value) from jsonb_each(form_data) where key like '%\\_complete'
       ) end`.as("statuses"),
+      // ProNET's checkboxes, of all forms
+      sql<string[] | null>`case when form_name = 'uncategorized' then (
+        select jsonb_agg(key) from jsonb_each_text(form_data) where key like '%\\_\\_\\_%' and value = '1'
+      ) end`.as("ticked"),
     ])
     .where("subject_id", "=", subjectId)
     .execute();
@@ -119,6 +125,18 @@ export async function getSubjectRecords(subjectId: string): Promise<SubjectRecor
       nWithData: r.variables_with_data,
       total: r.total_variables,
     });
+  }
+
+  // Ticked boxes of a form that has no record of its own at the visit
+  const known = new Set(cells.map((c) => `${c.form}|${c.event}`));
+  for (const r of rows) {
+    const fields = new Set((r.ticked ?? []).map(checkboxFieldName));
+    const byForm = new Map<string, number>();
+    for (const name of fields) {
+      const form = (await getField(name))?.form;
+      if (form && !known.has(`${form}|${r.event_name}`)) byForm.set(form, (byForm.get(form) ?? 0) + 1);
+    }
+    for (const [form, nWithData] of byForm) cells.push({ form, event: r.event_name, percent: null, nWithData, total: null });
   }
 
   // Events with only a status row (no form data yet) are still real visits.

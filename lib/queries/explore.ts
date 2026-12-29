@@ -2,7 +2,7 @@ import "server-only";
 
 import { sql } from "kysely";
 import { cacheLife } from "next/cache";
-import { checkboxPrefix, isChoiceType } from "../choices";
+import { checkboxPrefix, isChoiceType, isUnchecked } from "../choices";
 import type { DateAxis } from "../date-bins";
 import { db } from "../db";
 import { type Field, getField } from "../dictionary";
@@ -48,6 +48,21 @@ export interface ExploreFilter extends Scope {
  * parameters.
  */
 async function fetchValues(field: Field): Promise<ValueRow[]> {
+  const own = await fetchFrom(field.form, field);
+  if (field.type !== "checkbox") return own;
+
+  // ProNET's boxes are in the visit's `uncategorized` record, those of all forms and also of visits without this form.
+  const key = (r: ValueRow) => `${r.subject}|${r.event}`;
+  const elsewhere = new Map((await fetchFrom("uncategorized", field)).filter(hasValue).map((r) => [key(r), r]));
+  const known = new Set(own.map(key));
+  return [
+    ...own.map((r) => (hasValue(r) ? r : (elsewhere.get(key(r)) ?? r))),
+    ...[...elsewhere.values()].filter((r) => !known.has(key(r)) && Object.values(r.value as object).some((v) => !isUnchecked(v))),
+  ];
+}
+
+/** The variable's values in the records of `form`. */
+async function fetchFrom(form: string, field: Field): Promise<ValueRow[]> {
   const prefix = checkboxPrefix(field.name);
   const valueExpr =
     field.type === "checkbox"
@@ -66,7 +81,7 @@ async function fetchValues(field: Field): Promise<ValueRow[]> {
       "si.network_id as network",
       valueExpr.as("value"),
     ])
-    .where("f.form_name", "=", field.form)
+    .where("f.form_name", "=", form)
     .execute();
 
   return rows.map((r) => ({
@@ -224,9 +239,7 @@ export async function getExploreRecords(
     })
     .sort(
       (a, b) =>
-        (isDate ? a.value.localeCompare(b.value) : 0) ||
-        a.subject.localeCompare(b.subject) ||
-        compareEvents(a.event, b.event),
+        (isDate ? a.value.localeCompare(b.value) : 0) || a.subject.localeCompare(b.subject) || compareEvents(a.event, b.event),
     );
   return { total: picked.length, records: picked.slice(0, MAX_RECORDS), distribution };
 }
@@ -290,9 +303,7 @@ export async function getTrajectory(
   const highlight = filter.highlight && bySubject.has(filter.highlight) ? filter.highlight : null;
   if (highlight && !sample.includes(highlight)) sample.push(highlight);
 
-  const groupNames = filter.byCohort
-    ? [...new Set([...bySubject.values()].map((s) => s.cohort))].sort()
-    : ["All"];
+  const groupNames = filter.byCohort ? [...new Set([...bySubject.values()].map((s) => s.cohort))].sort() : ["All"];
   const medians = groupNames.map((group) => {
     const subjects = [...bySubject.values()].filter((s) => group === "All" || s.cohort === group);
     const perTp = tps.map((tp) => subjects.map((s) => s.byTp.get(tp)).filter(isNumeric));

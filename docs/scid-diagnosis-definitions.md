@@ -102,8 +102,8 @@ Same rules, for one visit (`lib/scid/visit.ts`).
 
 ## Where checkboxes are stored
 
-ProNET's checkboxes (`c1___1`, `d1___1` …) are not in the form's record but in the `uncategorized` record of the same visit. The tab
-reads both. The form view only reads the form's own record, so there these boxes look empty for ProNET.
+ProNET's checkboxes (`c1___1`, `d1___1` …) are not in the form's record but in the `uncategorized` record of the same visit. The app
+reads both, in the tab, the form views and Explore. Some PRESCIENT forms store `True` / `False` instead of 1 / 0; both count.
 
 ## Open points for the PIs
 

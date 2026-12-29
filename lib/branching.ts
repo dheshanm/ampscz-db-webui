@@ -17,7 +17,7 @@
  * `[x]<>''`) are a parse error, so damaged logic is reported, never guessed.
  */
 
-import { checkboxKey } from "./choices";
+import { checkboxKey, isChecked, isUnchecked } from "./choices";
 import { formatValue } from "./format";
 import { refKey } from "./piping";
 
@@ -312,7 +312,11 @@ function parseDate(v: Val, clock: Clock): number | null {
 }
 
 function callFn(name: string, args: Val[], now: Clock): Val {
-  const nums = () => args.filter((a) => !blank(a)).map(toNum).filter((n): n is number => n !== null);
+  const nums = () =>
+    args
+      .filter((a) => !blank(a))
+      .map(toNum)
+      .filter((n): n is number => n !== null);
   switch (name) {
     case "datediff": {
       if (args.length < 3) throw new BranchingError("datediff needs ≥3 arguments");
@@ -357,7 +361,7 @@ function evalNode(n: Node, ctx: BranchingContext, now: Clock, reads: Set<string>
       const ev = ctx.values[n.event ?? ctx.event] ?? {};
       if (n.code !== undefined) {
         const v = ev[checkboxKey(n.name, n.code)];
-        return v === undefined || v === null || v === "" ? 0 : normalize(v);
+        return isChecked(v) ? 1 : isUnchecked(v) ? 0 : normalize(v);
       }
       return normalize(ev[n.name]);
     }
@@ -395,11 +399,7 @@ export interface BranchResult {
 }
 
 /** Evaluate a branching-logic expression. Never throws. */
-export function evaluateBranching(
-  expr: string,
-  ctx: BranchingContext,
-  now: Clock = () => new Date(),
-): BranchResult {
+export function evaluateBranching(expr: string, ctx: BranchingContext, now: Clock = () => new Date()): BranchResult {
   const reads = new Set<string>();
   try {
     const show = truthy(evalNode(parseCached(expr), ctx, now, reads));
