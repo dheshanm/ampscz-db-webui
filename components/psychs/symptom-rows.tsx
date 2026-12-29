@@ -4,12 +4,12 @@ import Link from "@/components/nav/app-link";
 import { CELL, fieldHref, FIRST, MissingCell, RowName } from "@/components/subject/visit-table";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventLabel } from "@/lib/events";
-import { CRITERIA, FREQUENCIES, psychsVar, type Symptom } from "@/lib/psychs/catalog";
+import { CRITERIA, FREQUENCIES, psychsVar, type Symptom, symptomCode, symptomName } from "@/lib/psychs/catalog";
 import { type Criterion, peakOf, type SymptomRating } from "@/lib/psychs/evaluate";
 import { cn } from "@/lib/utils";
 import { isRated, type PsychsColumn, type RatedColumn, symptomHref } from "./column";
 import { CriterionCell } from "./criterion";
-import { RatingCard, severityText } from "./rating-card";
+import { RatingCard, severityText, SymptomHint } from "./rating-card";
 
 const textOf = (key: string) => CRITERIA.find((c) => c.key === key)!.text;
 
@@ -54,7 +54,14 @@ export function SymptomRows({
   return (
     <>
       <tr>
-        <RowName label={s.label} open={open} onToggle={onToggle} compact hint={s.text} />
+        <RowName
+          code={symptomCode(s.n)}
+          label={s.label}
+          open={open}
+          onToggle={onToggle}
+          compact
+          hint={<SymptomHint symptom={s} />}
+        />
         {cells(String(s.n), (v, c) => (
           <SeverityCell symptom={s} visit={v} cell={c} />
         ))}
@@ -84,7 +91,7 @@ export function SymptomRows({
               </th>
               {cells(`${s.n}-${r.key}`, (v, c) => (
                 <CriterionCell
-                  title={`${s.label}: ${r.label}`}
+                  title={`${symptomName(s.n)}: ${r.label}`}
                   text={r.text}
                   criterion={r.of(v.result.ratings[s.n - 1])}
                   isPsychosis={r.key === "psychosis"}
@@ -117,7 +124,7 @@ function SeverityCell({ symptom: s, visit, cell }: { symptom: Symptom; visit: Ra
             {...cell}
             href={fieldHref(symptomHref(visit, s.n), field)}
             prefetch={false}
-            aria-label={`${s.label}, ${eventLabel(visit.event)}: ${severity === null ? "not rated" : severityText(severity)}${peak === null ? "" : `, ${peak} since the previous visit`}`}
+            aria-label={`${symptomName(s.n)}, ${eventLabel(visit.event)}: ${severity === null ? "not rated" : severityText(severity)}${peak === null ? "" : `, ${peak} since the previous visit`}`}
             className={cn(LINK, "h-7")}
           >
             {severity === null ? <NotRated /> : <SeverityMark value={severity} peak={peak} className="h-full" />}
@@ -141,7 +148,7 @@ function FrequencyCell({ symptom: s, visit, cell }: { symptom: Symptom; visit: R
             {...cell}
             href={fieldHref(symptomHref(visit, s.n), field)}
             prefetch={false}
-            aria-label={`Frequency of ${s.label}, ${eventLabel(visit.event)}: ${text}`}
+            aria-label={`Frequency of ${symptomName(s.n)}, ${eventLabel(visit.event)}: ${text}`}
             className={cn(LINK, "h-7")}
           >
             {/* Without a shade: the shades stand for severity. */}
@@ -185,7 +192,7 @@ function LongerCell({ symptom: s, visit, cell }: { symptom: Symptom; visit: Rate
                   {...(i === 0 ? cell : { tabIndex: -1 })}
                   href={fieldHref(symptomHref(visit, s.n), field)}
                   prefetch={false}
-                  aria-label={`${s.label}, ${eventLabel(visit.event)}, ${name ?? "since the previous visit"}: ${value === null ? "not rated" : severityText(value)}`}
+                  aria-label={`${symptomName(s.n)}, ${eventLabel(visit.event)}, ${name ?? "since the previous visit"}: ${value === null ? "not rated" : severityText(value)}`}
                   className={cn(LINK, "min-w-0 flex-1", name ? "pb-0.5" : "h-7")}
                 >
                   {value === null ? <NotRated /> : <SeverityMark value={value} className={name ? "h-5" : "h-full"} />}

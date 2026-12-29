@@ -140,6 +140,9 @@
   --viz-text: #191919;
   --viz-text-2: #666666;
   --viz-grid: #e5e5e5;
+  /* Change of a symptom. Never without the direction of the triangle (components/charts/change-mark.tsx). */
+  --viz-worse: var(--viz-8);
+  --viz-better: var(--viz-6);
   --viz-before: #d0d0d0; /* an earlier value, behind the current one */
   --viz-context: #c4c4c4; /* recessive per-subject lines */
   --viz-other: #8c8c8c; /* folded "other" category (neutral) */

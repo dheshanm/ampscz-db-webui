@@ -1,10 +1,20 @@
 import { Fragment } from "react";
 import { TooltipCard } from "@/components/tooltip-card";
 import { eventLabel } from "@/lib/events";
-import { FREQUENCIES, SEVERITIES, severityRange, type Symptom } from "@/lib/psychs/catalog";
+import { FREQUENCIES, SEVERITIES, severityRange, type Symptom, symptomCode, symptomName } from "@/lib/psychs/catalog";
 import type { SymptomRating } from "@/lib/psychs/evaluate";
 
 export const severityText = (v: number) => `${v} – ${SEVERITIES[v]}`;
+
+/** What a symptom means, and which part of the form it is. */
+export const SymptomHint = ({ symptom: s }: { symptom: Symptom }) => (
+  <>
+    <div>{s.text}.</div>
+    <div>
+      In the form: {symptomCode(s.n)} – {s.formTitle}
+    </div>
+  </>
+);
 
 /** Tooltip: all ratings of a symptom at a visit, whichever of them is pointed at. */
 export function RatingCard({
@@ -32,9 +42,13 @@ export function RatingCard({
   return (
     <TooltipCard className="max-w-80 space-y-1.5">
       <div className="font-medium">
-        {s.label} · {eventLabel(event)}
+        {symptomName(s.n)} · {eventLabel(event)}
       </div>
-      {explain && <div className="text-muted-foreground">{s.text}.</div>}
+      {explain && (
+        <div className="text-muted-foreground">
+          <SymptomHint symptom={s} />
+        </div>
+      )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
         <dt className="text-muted-foreground">Past month</dt>
         <dd>

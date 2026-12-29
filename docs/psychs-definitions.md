@@ -21,10 +21,32 @@ Variables of a symptom are `<symptom 1–15><part><item>`, such as `1d1`:
 | C    | Since the previous visit | Follow-ups  | `c1`                          |
 | D    | **Past month**           | Every visit | `d1`, and its frequency: `d2` |
 
+## Symptoms P1 to P15
+
+The SIPS has its own P1 to P5, which are not those of the PSYCHS. Which symptom counts towards which item is the open point 1 below.
+
+| PSYCHS | Shown as                   | Title in the form                                                 | SIPS item                     | CAARMS item                 |
+| ------ | -------------------------- | ----------------------------------------------------------------- | ----------------------------- | --------------------------- |
+| P1     | Unusual thoughts           | Unusual Thoughts and Experiences                                  | P1 Unusual thought content    | UTC Unusual thought content |
+| P2     | Suspiciousness             | Suspiciousness/Paranoia, Including Persecutory Ideas of Reference | P2 Suspiciousness             | NBI Non-bizarre ideas       |
+| P3     | Somatic ideas              | Unusual Somatic Ideas                                             | P1 Unusual thought content    | NBI Non-bizarre ideas       |
+| P4     | Ideas of guilt             | Ideas of Guilt                                                    | P1 Unusual thought content    | NBI Non-bizarre ideas       |
+| P5     | Jealous ideas              | Jealous Ideas                                                     | P1 Unusual thought content    | NBI Non-bizarre ideas       |
+| P6     | Religious ideas            | Unusual Religious Ideas                                           | P1 Unusual thought content    | NBI Non-bizarre ideas       |
+| P7     | Erotomanic ideas           | Erotomanic Ideas                                                  | P3 Grandiose ideas            | NBI Non-bizarre ideas       |
+| P8     | Grandiosity                | Grandiosity                                                       | P3 Grandiose ideas            | NBI Non-bizarre ideas       |
+| P9     | Auditory                   | Auditory Perceptual Abnormalities                                 | P4 Perceptual abnormalities   | PA Perceptual abnormalities |
+| P10    | Visual                     | Visual Perceptual Abnormalities                                   | P4 Perceptual abnormalities   | PA Perceptual abnormalities |
+| P11    | Olfactory                  | Olfactory Perceptual Abnormalities                                | P4 Perceptual abnormalities   | PA Perceptual abnormalities |
+| P12    | Gustatory                  | Gustatory Perceptual Abnormalities                                | P4 Perceptual abnormalities   | PA Perceptual abnormalities |
+| P13    | Tactile                    | Tactile Perceptual Abnormalities                                  | P4 Perceptual abnormalities   | PA Perceptual abnormalities |
+| P14    | Somatic                    | Somatic Perceptual Abnormalities                                  | P4 Perceptual abnormalities   | PA Perceptual abnormalities |
+| P15    | Disorganized communication | Disorganized Communication Expression                             | P5 Disorganized communication | DS Disorganized speech      |
+
 ## Principles
 
 1. **The past month is what is compared across visits**, because it is the only time frame asked at all of them. If a symptom was higher
-   since the previous visit, the cell says so (▴5). That is the case in about 11% of the follow-up visits.
+   since the previous visit, the cell says so (max 5). That is the case in about 11% of the follow-up visits.
 2. **The status is the one the form worked out.** It is never worked out again.
 3. **"Not rated" is not 0.** Blank, −3, −9, −99 and `NaN` mean that nothing is recorded.
 4. **No total without all of its ratings.** The tab says "12 of 15 rated" instead.
@@ -107,7 +129,8 @@ remission, full remission.
 - **"Compared with"** is the last earlier visit with ratings, in the order above. It can be a conversion visit, or more than one planned
   visit back.
 - The grey bar behind a symptom is its severity at that earlier visit. "Was 4" is only written if it changed.
-- The tick beyond a bar (▴5) is the highest severity since the previous visit; at screening, the highest ever.
+- A red triangle up means worse than at that visit, a green one down better.
+- The tick beyond a bar (max 5) is the highest severity since the previous visit; at screening, the highest ever.
 
 ## Open points for the PIs
 

@@ -4,7 +4,7 @@ import { CELL, CELL_LINK, fieldHref } from "@/components/subject/visit-table";
 import { TooltipCard } from "@/components/tooltip-card";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventLabel } from "@/lib/events";
-import { PHASE_TEXTS, STATUS_LABELS, SYMPTOMS } from "@/lib/psychs/catalog";
+import { PHASE_TEXTS, STATUS_LABELS, symptomName } from "@/lib/psychs/catalog";
 import type { Criterion, CriterionState } from "@/lib/psychs/evaluate";
 import { cn } from "@/lib/utils";
 import { StatusMark } from "./marks";
@@ -72,7 +72,7 @@ export function CriterionCell({
       />
     );
   const met = c.state === "met";
-  const names = (symptoms ?? []).map((n) => SYMPTOMS[n - 1].label);
+  const names = (symptoms ?? []).map(symptomName);
   const label = `${title}, ${eventLabel(event)}: ${criterionText(c, symptoms === undefined)}${names.length > 0 ? `, ${names.join(", ")}` : ""}`;
   return (
     <td className={CELL}>
@@ -134,7 +134,7 @@ export function CriterionCard({
   event: string;
 }) {
   if (c.state === "notAsked") return null;
-  const names = (symptoms ?? []).map((n) => SYMPTOMS[n - 1].label);
+  const names = (symptoms ?? []).map(symptomName);
   return (
     <TooltipCard className="max-w-80 space-y-1">
       <div className="font-medium">

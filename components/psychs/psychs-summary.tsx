@@ -2,6 +2,7 @@
 
 import { Table2 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { ChangeMark } from "@/components/charts/change-mark";
 import { RatingBar } from "@/components/charts/rating-bar";
 import { FieldLink } from "@/components/form-view/field-link";
 import { FormSummary, SummaryPart } from "@/components/form-view/form-summary";
@@ -27,13 +28,16 @@ import {
   STATUS_LABELS,
   STATUS_TEXTS,
   type Symptom,
+  symptomCode,
+  symptomCodes,
   SYMPTOM_GROUPS,
   SYMPTOM_GROUP_TEXTS,
   type SymptomGroup,
+  symptomName,
   SYMPTOMS,
   TERMS,
 } from "@/lib/psychs/catalog";
-import type { PsychsResult, VisitCriterion } from "@/lib/psychs/evaluate";
+import { partsOf, type PsychsResult, type VisitCriterion } from "@/lib/psychs/evaluate";
 import { longerPeak, type PsychsVisitSummary } from "@/lib/psychs/visit";
 import { cn } from "@/lib/utils";
 import { CriterionCard, CriterionMark, criterionText } from "./criterion";
@@ -154,7 +158,23 @@ export function PsychsSummary({
                 return (
                   <section key={group}>
                     <h4 className="px-1.5 py-1 text-[11px] text-muted-foreground">
-                      <Hint card={<p>{SYMPTOM_GROUP_TEXTS[group]}</p>}>{SYMPTOM_GROUPS[group]}</Hint>
+                      <Hint
+                        card={
+                          <>
+                            <p>{SYMPTOM_GROUP_TEXTS[group]}. In the form:</p>
+                            <ul>
+                              {symptoms.map((s) => (
+                                <li key={s.n} className="grid grid-cols-[1.75rem_1fr]">
+                                  <span className="text-muted-foreground">{symptomCode(s.n)}</span>
+                                  {s.formTitle}
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        }
+                      >
+                        {SYMPTOM_GROUPS[group]}
+                      </Hint>
                       {elsewhere(formOfSymptom(r.version, symptoms[0].n)) && " · in the other form"}
                     </h4>
                     <ul>
@@ -267,7 +287,8 @@ const Key = ({ className, children }: { className: string; children: ReactNode }
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 
 function Total({ score, result, previous }: { score: ScoreKey; result: PsychsResult; previous: Previous }) {
-  const { label, max, text } = SCORES[score];
+  const { label, max, text, groups, parts } = SCORES[score];
+  const values = partsOf(result.ratings, score);
   const value = result.scores[score];
   const before = previous?.result.scores[score] ?? null;
   return (
@@ -278,6 +299,29 @@ function Total({ score, result, previous }: { score: ScoreKey; result: PsychsRes
             <>
               <p className="font-medium">{label}</p>
               <p>{text}.</p>
+              {parts && (
+                <table className="w-full">
+                  <thead className="text-left text-muted-foreground">
+                    <tr>
+                      <th className="pr-3 font-normal" colSpan={2}>
+                        {score === "sips" ? "Item of the SIPS" : "Item of the CAARMS"}
+                      </th>
+                      <th className="pr-3 font-normal">In the PSYCHS</th>
+                      <th className="text-right font-normal">Here</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {parts.map((p, i) => (
+                      <tr key={p.code}>
+                        <td className="pr-2 text-muted-foreground">{p.code}</td>
+                        <td className="pr-3">{p.label}</td>
+                        <td className="pr-3">{symptomCodes(groups[i])}</td>
+                        <td className="text-right tabular-nums">{values[i] ?? "·"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
               <p>
                 From 0 to {max}, over the past month. Higher means more or more severe{score === "caarms" && " or more frequent"}{" "}
                 symptoms. It isn’t a diagnosis, and has no variable in the form: it is worked out here from the ratings.
@@ -297,6 +341,7 @@ function Total({ score, result, previous }: { score: ScoreKey; result: PsychsRes
             <span className="text-muted-foreground"> of {max}</span>
             {before !== null && (
               <span className="block text-muted-foreground tabular-nums">
+                <ChangeMark value={value} before={before} className="mr-1" />
                 {before === value ? "No change" : `${signed(value - before)}, was ${before}`}
               </span>
             )}
@@ -336,24 +381,32 @@ function SymptomBar({
           inForm={formOfSymptom(r.version, s.n)}
           field={field}
           aria-label={[
-            `${s.label}: ${severity === null ? "not rated" : severityText(severity)}`,
+            `${symptomName(s.n)}: ${severity === null ? "not rated" : severityText(severity)}`,
             ...(peak === null ? [] : [`${peak} ${longer}`]),
             ...(changed ? [`was ${before} at ${eventLabel(previous!.event)}`] : []),
           ].join(", ")}
           className={cn(
             LINK,
-            "grid grid-cols-[10.25rem_minmax(3rem,1fr)_2.25rem_2.5rem] items-center gap-x-2 px-1.5 py-0.5 text-xs",
+            "grid grid-cols-[1.5rem_10.5rem_minmax(3rem,1fr)_3rem_3.25rem] items-center gap-x-2 px-1.5 py-0.5 text-xs",
           )}
         >
+          <span className="text-muted-foreground tabular-nums">{symptomCode(s.n)}</span>
           <span className={cn("truncate", !severity && "text-muted-foreground")}>{s.label}</span>
           <RatingBar value={severity} reach={peak} previous={before} />
           <span
             className={cn("tabular-nums", !severity && "text-muted-foreground", (severity ?? 0) >= ATTENUATED && "font-semibold")}
           >
             {severity ?? "·"}
-            {peak !== null && <span className="text-[10px] font-medium"> ▴{peak}</span>}
+            {peak !== null && <span className="text-[10px] font-medium"> max {peak}</span>}
           </span>
-          <span className="text-[11px] text-muted-foreground tabular-nums">{changed && `was ${before}`}</span>
+          <span className="flex items-center gap-1 text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
+            {changed && (
+              <>
+                <ChangeMark value={severity} before={before} />
+                was {before}
+              </>
+            )}
+          </span>
         </VariableLink>
       </TooltipTrigger>
       <RatingCard
@@ -394,7 +447,7 @@ function CriterionLink({
         : before.state === "met" && before.phase !== c.phase
           ? `${eventLabel(previous.event)}: ${criterionText(before, false)}`
           : null;
-  const names = c.symptoms.map((n) => SYMPTOMS[n - 1].label);
+  const names = c.symptoms.map(symptomName);
   return (
     <Tooltip>
       <TooltipTrigger asChild>

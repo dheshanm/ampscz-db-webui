@@ -20,7 +20,7 @@ export function Hint({ card, className, children }: { card: ReactNode; className
           {children}
         </span>
       </TooltipTrigger>
-      <TooltipCard className="max-w-80 space-y-1.5">{card}</TooltipCard>
+      <TooltipCard className="max-w-96 space-y-1.5">{card}</TooltipCard>
     </Tooltip>
   );
 }

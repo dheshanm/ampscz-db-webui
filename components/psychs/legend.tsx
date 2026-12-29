@@ -1,5 +1,6 @@
 import { Info } from "lucide-react";
 import type { ReactNode } from "react";
+import { ChangeMark } from "@/components/charts/change-mark";
 import { RatingBar } from "@/components/charts/rating-bar";
 import { SeverityMark } from "@/components/charts/severity";
 import { MISSING_FILL } from "@/components/subject/visit-table";
@@ -56,7 +57,7 @@ export function SeverityLegend({ peaks }: { peaks: boolean }) {
           {text}
         </Item>
       ))}
-      {peaks && <Item mark="3 ▴5">It was higher since the previous visit, before the past month</Item>}
+      {peaks && <Item mark="3 max 5">It was higher since the previous visit, before the past month</Item>}
       <Item mark="·">Not rated</Item>
     </Part>
   );
@@ -81,11 +82,21 @@ export function BarsLegend({ longer, previous }: { longer: string; previous: str
     <Part title={SYMPTOMS_TITLE}>
       <Item mark={<RatingBar value={2} className="w-14" />}>0 (absent) to 6. The lines mark 3 and 6</Item>
       <Item mark={<RatingBar value={4} className="w-14" />}>From 3: attenuated range. At 6: psychotic and very severe</Item>
-      <Item mark={<RatingBar value={2} reach={5} className="w-14" />}>It was higher {longer}, here 5 (▴5)</Item>
+      <Item mark={<RatingBar value={2} reach={5} className="w-14" />}>It was higher {longer}, here 5 (max 5)</Item>
       {previous && (
         <>
           <Item mark={<RatingBar value={2} previous={4} className="w-14" />}>Grey: at {previous}. It went down, from 4 to 2</Item>
           <Item mark={<RatingBar value={4} previous={2} className="w-14" />}>It went up, from 2 to 4</Item>
+          <Item
+            mark={
+              <span className="flex items-center gap-2">
+                <ChangeMark value={4} before={2} />
+                <ChangeMark value={2} before={4} />
+              </span>
+            }
+          >
+            Up is worse (red), down is better (green)
+          </Item>
         </>
       )}
       <Item mark="·">Not rated</Item>

@@ -132,19 +132,22 @@ export function NoneRow({ visits, children }: { visits: VisitColumn[]; children:
 
 /** The name of a row, such as a diagnosis: a button if there is something to open. */
 export function RowName({
+  code,
   label,
   open,
   onToggle,
   compact,
   hint,
 }: {
+  /** Its number in the form, "P1", in a column of its own. */
+  code?: string;
   label: string;
   open: boolean;
   onToggle?: () => void;
   /** For tables with many low rows. */
   compact?: boolean;
   /** What it means, as a tooltip. */
-  hint?: string;
+  hint?: ReactNode;
 }) {
   const size = compact ? "py-1.5 text-xs" : "py-2 text-sm font-medium";
   const name = onToggle ? (
@@ -161,6 +164,7 @@ export function RowName({
         aria-hidden
         className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
       />
+      {code && <span className="w-6 shrink-0 text-muted-foreground tabular-nums">{code}</span>}
       {label}
     </button>
   ) : (
@@ -181,8 +185,8 @@ export function RowName({
         <Tooltip disableHoverableContent>
           <TooltipTrigger asChild>{name}</TooltipTrigger>
           <TooltipCard className="max-w-80 space-y-1">
-            <div className="font-medium">{label}</div>
-            <div className="font-normal">{hint}.</div>
+            <div className="font-medium">{[code, label].filter(Boolean).join(" ")}</div>
+            <div className="font-normal">{hint}</div>
           </TooltipCard>
         </Tooltip>
       ) : (

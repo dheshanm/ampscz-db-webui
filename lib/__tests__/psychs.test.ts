@@ -7,6 +7,8 @@ import {
   psychsVar,
   SCORES,
   SEVERITIES,
+  symptomCodes,
+  symptomName,
   SYMPTOMS,
   type Version,
   VERSIONS,
@@ -31,6 +33,16 @@ describe("catalog", () => {
       expect(s.max).toBe(s.groups.length * (s.timesFrequency ? 36 : 6));
     }
     expect([SEVERITIES.length, FREQUENCIES.length]).toEqual([7, 7]);
+    for (const s of Object.values(SCORES)) if (s.parts) expect(s.parts.length).toBe(s.groups.length);
+  });
+
+  it("names symptoms by their number in the form", () => {
+    expect([symptomName(2), symptomName(9), symptomName(15)]).toEqual([
+      "P2 Suspiciousness",
+      "P9 Auditory",
+      "P15 Disorganized communication",
+    ]);
+    expect(SCORES.sips.groups.map(symptomCodes)).toEqual(["P1, P3–P6", "P2", "P7, P8", "P9–P14", "P15"]);
   });
 });
 

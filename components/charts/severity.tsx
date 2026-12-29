@@ -29,7 +29,7 @@ export function SeverityMark({ value, peak, className }: { value: number; peak?:
       style={severityStyle(value)}
     >
       {value}
-      {peak != null && <span className="text-[10px] font-medium">▴{peak}</span>}
+      {peak != null && <span className="text-[10px] font-medium">max {peak}</span>}
     </span>
   );
 }

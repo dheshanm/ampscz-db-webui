@@ -103,6 +103,24 @@ describe.skipIf(!process.env.PSYCHS_DB)("PSYCHS rules and the database", () => {
     expect(count("undetermined") / results.length).toBeLessThan(0.05);
   });
 
+  it("has the P-numbers and titles of the form", async () => {
+    const { rows } = await client.query<{ form: string; header: string }>(
+      `select form_name as form, section_header as header from forms.data_dictionary
+       where form_name = any($1) and section_header ~ 'P[0-9]+ - '`,
+      [forms],
+    );
+    const plain = (html: string) =>
+      html
+        .replace(/<[^>]+>|&nbsp;/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    for (const version of versions)
+      for (const { n, formTitle } of SYMPTOMS) {
+        const headers = rows.filter((r) => r.form === formOfSymptom(version, n)).map((r) => plain(r.header));
+        expect(headers, `${version} P${n}`).toContain(`P${n} - ${formTitle}`);
+      }
+  });
+
   it("finds the same criteria as SQL, and symptoms for them", async () => {
     const { rows } = await client.query<{ key: string; n: number }>(
       `select e.key, count(*)::int as n

@@ -60,50 +60,95 @@ export const SYMPTOM_GROUPS: Record<SymptomGroup, string> = {
 
 /** In plain words, for readers without a clinical background. */
 export const SYMPTOM_GROUP_TEXTS: Record<SymptomGroup, string> = {
-  ideas: "Unusual beliefs and thoughts, such as feeling watched or having special powers. Symptoms P1 to P8 of the form.",
-  perception:
-    "Hearing, seeing, smelling, tasting or feeling things in an unusual way, or that others don’t notice. P9 to P14 of the form.",
-  communication: "How well the person gets a point across when speaking. P15 of the form.",
+  ideas: "Unusual beliefs and thoughts, such as feeling watched or having special powers",
+  perception: "Hearing, seeing, smelling, tasting or feeling things in an unusual way, or that others don’t notice",
+  communication: "How well the person gets a point across when speaking",
 };
 
 export interface Symptom {
   /** 1–15, as in the names of its variables. */
   n: number;
   label: string;
+  /** Title of its section in the form, after "P1 - " (checked by psychs.db.test.ts). */
+  formTitle: string;
   /** In plain words, after the questions that the form asks. */
   text: string;
   group: SymptomGroup;
 }
 
-const symptoms = (group: SymptomGroup, from: number, labels: [label: string, text: string][]): Symptom[] =>
-  labels.map(([label, text], i) => ({ n: from + i, label, text, group }));
+const symptoms = (group: SymptomGroup, from: number, rows: [label: string, formTitle: string, text: string][]): Symptom[] =>
+  rows.map(([label, formTitle, text], i) => ({ n: from + i, label, formTitle, text, group }));
 
 export const SYMPTOMS: Symptom[] = [
   ...symptoms("ideas", 1, [
     [
       "Unusual thoughts",
+      "Unusual Thoughts and Experiences",
       "Feeling that something odd is going on, that the world has changed, or that others can hear one’s thoughts",
     ],
-    ["Suspiciousness", "Mistrusting others, or feeling watched, singled out or talked about (paranoia)"],
-    ["Somatic ideas", "Unusual worries or beliefs about one’s own body or health"],
-    ["Ideas of guilt", "Blaming oneself, or believing that one deserves to be punished"],
-    ["Jealous ideas", "Unusual suspicion that a partner is unfaithful, or jealousy of others"],
-    ["Religious ideas", "Unusual religious or philosophical beliefs, such as being chosen by God or able to save others"],
-    ["Erotomanic ideas", "Believing that someone is in love with oneself"],
-    ["Grandiosity", "Feeling especially important, gifted or powerful, or having unrealistic plans"],
+    [
+      "Suspiciousness",
+      "Suspiciousness/Paranoia, Including Persecutory Ideas of Reference",
+      "Mistrusting others, or feeling watched, singled out or talked about (paranoia)",
+    ],
+    ["Somatic ideas", "Unusual Somatic Ideas", "Unusual worries or beliefs about one’s own body or health"],
+    ["Ideas of guilt", "Ideas of Guilt", "Blaming oneself, or believing that one deserves to be punished"],
+    ["Jealous ideas", "Jealous Ideas", "Unusual suspicion that a partner is unfaithful, or jealousy of others"],
+    [
+      "Religious ideas",
+      "Unusual Religious Ideas",
+      "Unusual religious or philosophical beliefs, such as being chosen by God or able to save others",
+    ],
+    ["Erotomanic ideas", "Erotomanic Ideas", "Believing that someone is in love with oneself"],
+    ["Grandiosity", "Grandiosity", "Feeling especially important, gifted or powerful, or having unrealistic plans"],
   ]),
   ...symptoms("perception", 9, [
-    ["Auditory", "Sounds seem different, or the person hears sounds or voices that others don’t"],
-    ["Visual", "Things look different, or the person sees shadows, figures or people that others don’t"],
-    ["Olfactory", "Smells seem different, or the person smells things that others don’t"],
-    ["Gustatory", "Tastes seem different, or there are odd tastes in the mouth"],
-    ["Tactile", "Strange feelings on or just beneath the skin, such as tingling, pressure or burning"],
-    ["Somatic", "Strange feelings inside the body, or a sense that parts of it have changed"],
+    [
+      "Auditory",
+      "Auditory Perceptual Abnormalities",
+      "Sounds seem different, or the person hears sounds or voices that others don’t",
+    ],
+    [
+      "Visual",
+      "Visual Perceptual Abnormalities",
+      "Things look different, or the person sees shadows, figures or people that others don’t",
+    ],
+    ["Olfactory", "Olfactory Perceptual Abnormalities", "Smells seem different, or the person smells things that others don’t"],
+    ["Gustatory", "Gustatory Perceptual Abnormalities", "Tastes seem different, or there are odd tastes in the mouth"],
+    [
+      "Tactile",
+      "Tactile Perceptual Abnormalities",
+      "Strange feelings on or just beneath the skin, such as tingling, pressure or burning",
+    ],
+    ["Somatic", "Somatic Perceptual Abnormalities", "Strange feelings inside the body, or a sense that parts of it have changed"],
   ]),
   ...symptoms("communication", 15, [
-    ["Disorganized communication", "Speech that is hard to follow: losing the thread, rambling or not finding the right words"],
+    [
+      "Disorganized communication",
+      "Disorganized Communication Expression",
+      "Speech that is hard to follow: losing the thread, rambling or not finding the right words",
+    ],
   ]),
 ];
+
+/** As the form numbers them: 3 → "P3". Not to be mixed up with the P1–P5 of the SIPS (SCORES.sips.parts). */
+export const symptomCode = (n: number) => `P${n}`;
+export const symptomName = (n: number) => `${symptomCode(n)} ${SYMPTOMS[n - 1].label}`;
+
+/** Several at once: [1, 3, 4, 5, 6] → "P1, P3–P6". */
+export function symptomCodes(ns: number[]): string {
+  const runs: [number, number][] = [];
+  for (const n of ns) {
+    const last = runs.at(-1);
+    if (last && n === last[1] + 1) last[1] = n;
+    else runs.push([n, n]);
+  }
+  return runs
+    .map(([from, to]) =>
+      from === to ? symptomCode(from) : `${symptomCode(from)}${to > from + 1 ? "–" : ", "}${symptomCode(to)}`,
+    )
+    .join(", ");
+}
 
 /** The form in which a symptom is rated. */
 export const formOfSymptom = (version: Version, n: number) => VERSIONS[version].forms[n <= 8 ? 0 : 1];
@@ -160,6 +205,8 @@ export interface Score {
   text: string;
   /** The highest value of each group of symptoms is added up. */
   groups: number[][];
+  /** What the interview calls each group. Its own numbers, not those of the PSYCHS. */
+  parts?: { code: string; label: string }[];
   /** Severity × frequency instead of severity. */
   timesFrequency?: boolean;
 }
@@ -177,12 +224,25 @@ export const SCORES: Record<ScoreKey, Score> = {
     max: 30,
     text: "As the SIPS interview counts it: the 15 symptoms form 5 items, each as severe as its worst symptom, added up",
     groups: [[1, 3, 4, 5, 6], [2], [7, 8], [9, 10, 11, 12, 13, 14], [15]],
+    parts: [
+      { code: "P1", label: "Unusual thought content" },
+      { code: "P2", label: "Suspiciousness" },
+      { code: "P3", label: "Grandiose ideas" },
+      { code: "P4", label: "Perceptual abnormalities" },
+      { code: "P5", label: "Disorganized communication" },
+    ],
   },
   caarms: {
     label: "CAARMS total",
     max: 144,
     text: "As the CAARMS interview counts it: severity × frequency, the highest of each of 4 groups of symptoms, added up",
     groups: [[1], [2, 3, 4, 5, 6, 7, 8], [9, 10, 11, 12, 13, 14], [15]],
+    parts: [
+      { code: "UTC", label: "Unusual thought content" },
+      { code: "NBI", label: "Non-bizarre ideas" },
+      { code: "PA", label: "Perceptual abnormalities" },
+      { code: "DS", label: "Disorganized speech" },
+    ],
     timesFrequency: true,
   },
 };

@@ -39,7 +39,7 @@ export function CriteriaTable({ visits, all, onAll }: { visits: PsychsColumn[]; 
                 <GroupRow label={CRITERION_GROUPS[group]} visits={visits} />
                 {inGroup.map(({ info, i }) => (
                   <tr key={info.key}>
-                    <RowName label={info.label} open={false} compact hint={info.text} />
+                    <RowName label={info.label} open={false} compact hint={`${info.text}.`} />
                     {visits.map((v, column) => {
                       const cell = cellProps(
                         rows.findIndex((r) => r.i === i),
