@@ -8,6 +8,7 @@ import { FieldLink } from "@/components/form-view/field-link";
 import { FormSummary, SummaryPart } from "@/components/form-view/form-summary";
 import { Hint } from "@/components/hint";
 import Link from "@/components/nav/app-link";
+import { PressButton } from "@/components/press-button";
 import { fieldHref } from "@/components/subject/visit-table";
 import { TooltipCard } from "@/components/tooltip-card";
 import { Button } from "@/components/ui/button";
@@ -38,20 +39,19 @@ import {
   TERMS,
 } from "@/lib/psychs/catalog";
 import { partsOf, type PsychsResult, type VisitCriterion } from "@/lib/psychs/evaluate";
-import { longerPeak, type PsychsVisitSummary } from "@/lib/psychs/visit";
+import { type EarlierVisit, longerPeak, type PsychsVisitSummary } from "@/lib/psychs/visit";
 import { cn } from "@/lib/utils";
 import { CriterionCard, CriterionMark, criterionText } from "./criterion";
 import { BarsLegend, PsychsLegend } from "./legend";
 import { StatusMark } from "./marks";
 import { RatingCard, severityText } from "./rating-card";
 import { noTotalText, PSYCHOSIS_SHORT, PSYCHOSIS_TEXTS } from "./texts";
+import { useCompareFirst } from "./use-compare-first";
 
 const LINK = "rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Side by side they are equally long, and each is one of the two forms. */
 const COLUMNS: SymptomGroup[][] = [["ideas"], ["perception", "communication"]];
-
-type Previous = PsychsVisitSummary["previous"];
 
 interface Place {
   /** The form of the page. */
@@ -77,10 +77,13 @@ function VariableLink({
 /** The whole interview at a glance, above each of its two forms. */
 export function PsychsSummary({
   event,
-  summary: { result: r, previous },
+  summary: { result: r, earlier },
   acrossHref,
   ...place
 }: Place & { event: string; summary: PsychsVisitSummary; acrossHref: string }) {
+  const [compareFirst, setCompareFirst] = useCompareFirst();
+  /** Everything below compares with this one visit. */
+  const previous = (compareFirst ? earlier.at(-1) : earlier[0]) ?? null;
   const met = r.criteria.flatMap((c, i) => (c.state === "met" ? [{ info: CRITERIA[i], criterion: c }] : []));
   const count = (state: VisitCriterion["state"], text: string) => {
     const n = r.criteria.filter((c) => c.state === state).length;
@@ -102,6 +105,21 @@ export function PsychsSummary({
       inShort={`${STATUS_LABELS[r.status]}, PSYCHS total ${total ?? `missing (${noTotalText(r)})`}`}
       actions={
         <>
+          {earlier.length > 1 && (
+            <div role="group" aria-label="Compare with" className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-muted-foreground">Compare with</span>
+              {earlier.map((v, i) => (
+                <PressButton
+                  key={v.event}
+                  pressed={v === previous}
+                  title={i === 0 ? "The previous visit with ratings" : "The first visit with ratings"}
+                  onClick={() => setCompareFirst(i > 0)}
+                >
+                  {eventLabel(v.event)}
+                </PressButton>
+              ))}
+            </div>
+          )}
           <PsychsLegend statuses={statuses}>
             <BarsLegend longer={r.version === "screening" ? "earlier in life" : "since the previous visit"} previous={since} />
           </PsychsLegend>
@@ -120,6 +138,10 @@ export function PsychsSummary({
             <p>What the interview concludes at this visit: a status, and three totals of the past month.</p>
             <p>{TERMS.chr}</p>
             <p>{TERMS.interviews}</p>
+            <p>
+              The totals can move in different directions: the PSYCHS total adds up all 15 symptoms, the SIPS total only counts
+              the most severe one of each item, and the CAARMS total also counts how often they occur.
+            </p>
           </>
         }
         text={since ? `Compared with ${since}` : "The first PSYCHS of this subject"}
@@ -150,45 +172,48 @@ export function PsychsSummary({
             <Key className="h-3.5 bg-(--viz-before)">{since}</Key>
           </p>
         )}
-        <div className="grid gap-x-8 gap-y-2 lg:grid-cols-2">
-          {COLUMNS.map((groups) => (
-            <div key={groups[0]}>
-              {groups.map((group) => {
-                const symptoms = SYMPTOMS.filter((s) => s.group === group);
-                return (
-                  <section key={group}>
-                    <h4 className="px-1.5 py-1 text-[11px] text-muted-foreground">
-                      <Hint
-                        card={
-                          <>
-                            <p>{SYMPTOM_GROUP_TEXTS[group]}. In the form:</p>
-                            <ul>
-                              {symptoms.map((s) => (
-                                <li key={s.n} className="grid grid-cols-[1.75rem_1fr]">
-                                  <span className="text-muted-foreground">{symptomCode(s.n)}</span>
-                                  {s.formTitle}
-                                </li>
-                              ))}
-                            </ul>
-                          </>
-                        }
-                      >
-                        {SYMPTOM_GROUPS[group]}
-                      </Hint>
-                      {elsewhere(formOfSymptom(r.version, symptoms[0].n)) && " · in the other form"}
-                    </h4>
-                    <ul>
-                      {symptoms.map((s) => (
-                        <li key={s.n}>
-                          <SymptomBar symptom={s} result={r} previous={previous} event={event} place={place} />
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
-            </div>
-          ))}
+        {/* By its own width: the sidebar and the list of forms take a lot of the window. A bar needs 26rem. */}
+        <div className="@container/symptoms">
+          <div className="grid gap-x-8 gap-y-2 @min-[54rem]/symptoms:grid-cols-2">
+            {COLUMNS.map((groups) => (
+              <div key={groups[0]}>
+                {groups.map((group) => {
+                  const symptoms = SYMPTOMS.filter((s) => s.group === group);
+                  return (
+                    <section key={group}>
+                      <h4 className="px-1.5 py-1 text-[11px] text-muted-foreground">
+                        <Hint
+                          card={
+                            <>
+                              <p>{SYMPTOM_GROUP_TEXTS[group]}. In the form:</p>
+                              <ul>
+                                {symptoms.map((s) => (
+                                  <li key={s.n} className="grid grid-cols-[1.75rem_1fr]">
+                                    <span className="text-muted-foreground">{symptomCode(s.n)}</span>
+                                    {s.formTitle}
+                                  </li>
+                                ))}
+                              </ul>
+                            </>
+                          }
+                        >
+                          {SYMPTOM_GROUPS[group]}
+                        </Hint>
+                        {elsewhere(formOfSymptom(r.version, symptoms[0].n)) && " · in the other form"}
+                      </h4>
+                      <ul>
+                        {symptoms.map((s) => (
+                          <li key={s.n}>
+                            <SymptomBar symptom={s} result={r} previous={previous} event={event} place={place} />
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </div>
       </SummaryPart>
 
@@ -229,7 +254,7 @@ function StatusCard({
   place,
 }: {
   result: PsychsResult;
-  previous: Previous;
+  previous: EarlierVisit | null;
   event: string;
   place: Place;
 }) {
@@ -294,7 +319,7 @@ const Change = ({ value, before, className }: { value: number | null; before: nu
   </span>
 );
 
-function Total({ score, result, previous }: { score: ScoreKey; result: PsychsResult; previous: Previous }) {
+function Total({ score, result, previous }: { score: ScoreKey; result: PsychsResult; previous: EarlierVisit | null }) {
   const { label, max, text, groups, parts } = SCORES[score];
   const values = partsOf(result.ratings, score);
   const value = result.scores[score];
@@ -364,7 +389,7 @@ function SymptomBar({
 }: {
   symptom: Symptom;
   result: PsychsResult;
-  previous: Previous;
+  previous: EarlierVisit | null;
   event: string;
   place: Place;
 }) {
@@ -390,7 +415,8 @@ function SymptomBar({
           ].join(", ")}
           className={cn(
             LINK,
-            "grid grid-cols-[1.5rem_10.5rem_minmax(3rem,1fr)_3rem_4.75rem] items-center gap-x-2 px-1.5 py-0.5 text-xs",
+            "grid grid-cols-[1.5rem_minmax(0,1fr)_3rem_3rem_4.75rem] items-center gap-x-2 px-1.5 py-0.5 text-xs",
+            "@min-[26rem]/symptoms:grid-cols-[1.5rem_10.5rem_minmax(3rem,1fr)_3rem_4.75rem]",
           )}
         >
           <span className="text-muted-foreground tabular-nums">{symptomCode(s.n)}</span>
@@ -428,7 +454,7 @@ function CriterionLink({
   info: CriterionInfo;
   criterion: VisitCriterion;
   result: PsychsResult;
-  previous: Previous;
+  previous: EarlierVisit | null;
   event: string;
   place: Place;
 }) {

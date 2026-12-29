@@ -1,4 +1,4 @@
-/** The PSYCHS of one visit next to the one before it, for the summary above its forms (pure). */
+/** The PSYCHS of one visit next to an earlier one, for the summary above its forms (pure). */
 
 import type { RecordData } from "../record-values";
 import { type PsychsForm, VERSIONS } from "./catalog";
@@ -9,8 +9,13 @@ export interface PsychsVisitSummary {
   result: PsychsResult;
   /** The other form of the interview. */
   otherForm: PsychsForm;
-  /** The last visit before it with ratings. */
-  previous: { event: string; result: PsychsResult } | null;
+  /** What it can be compared with: the last visit before it with ratings, then the first one if that is another. */
+  earlier: EarlierVisit[];
+}
+
+export interface EarlierVisit {
+  event: string;
+  result: PsychsResult;
 }
 
 /**
@@ -24,7 +29,12 @@ export function summarizePsychs(values: Record<string, RecordData>, event: strin
   const { result } = rated[at];
   const { forms } = VERSIONS[result.version];
   if (!(forms as readonly string[]).includes(form)) return null;
-  return { result, otherForm: forms[0] === form ? forms[1] : forms[0], previous: rated[at - 1] ?? null };
+  const earlier = at === 0 ? [] : at === 1 ? [rated[0]] : [rated[at - 1], rated[0]];
+  return {
+    result,
+    otherForm: forms[0] === form ? forms[1] : forms[0],
+    earlier,
+  };
 }
 
 /** Highest severity over the longer time frame of the visit (ever, or since the previous one), if it is higher. */

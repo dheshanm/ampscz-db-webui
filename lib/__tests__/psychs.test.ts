@@ -222,16 +222,23 @@ describe("summary above the forms", () => {
   it("covers both forms, and compares with the last visit that has ratings", () => {
     const s = summarizePsychs(values, "month_3_arm_1", "psychs_p9ac32_fu")!;
     expect(s.otherForm).toBe("psychs_p1p8_fu");
-    expect(s.previous?.event).toBe("month_1_arm_1");
+    expect(s.earlier[0].event).toBe("month_1_arm_1");
     expect(s.result.scores.psychs).toBe(15);
     expect(summarizePsychs(values, "month_3_arm_1", "psychs_p1p8_fu")!.otherForm).toBe("psychs_p9ac32_fu");
-    expect(summarizePsychs(values, "screening_arm_1", "psychs_p1p8")!.previous).toBeNull();
   });
 
   it("has none without ratings, or for a form that wasn't used at the visit", () => {
     expect(summarizePsychs(values, "month_2_arm_1", "psychs_p1p8_fu")).toBeNull();
     expect(summarizePsychs(values, "month_6_arm_1", "psychs_p1p8_fu")).toBeNull();
     expect(summarizePsychs(values, "month_3_arm_1", "psychs_p1p8_fu_hc")).toBeNull();
+  });
+
+  it("can be compared with the previous visit, and with the first one if that is another", () => {
+    const events = (event: string, form: string, more: Record<string, RecordData> = {}) =>
+      summarizePsychs({ ...values, ...more }, event, form)!.earlier.map((v) => v.event);
+    expect(events("screening_arm_1", "psychs_p1p8")).toEqual([]);
+    expect(events("month_1_arm_1", "psychs_p1p8_fu")).toEqual(["screening_arm_1"]);
+    expect(events("month_3_arm_1", "psychs_p1p8_fu")).toEqual(["month_1_arm_1", "screening_arm_1"]);
   });
 
   it("points out a longer time frame only if it was higher", () => {

@@ -126,8 +126,9 @@ remission, full remission.
 
 - Both forms of a visit have the same summary, of the whole interview. Links to the form that isn't open go there.
 - There is none if nothing is rated at the visit.
-- **"Compared with"** is the last earlier visit with ratings, in the order above. It can be a conversion visit, or more than one planned
-  visit back.
+- **"Compare with"** starts on the last earlier visit with ratings, in the order above. It can be a conversion visit, or more than one
+  planned visit back. The other choice is the first visit with ratings, normally the screening. Status, totals, bars and criteria all
+  follow it. It holds until the page is reloaded.
 - The grey bar behind a symptom is its severity at that earlier visit. "Was 4" is only written if it changed.
 - A red triangle up means worse than at that visit, a green one down better.
 - The tick beyond a bar (max 5) is the highest severity since the previous visit; at screening, the highest ever.
