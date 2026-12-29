@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CURRENT_MANIC, DIAGNOSES } from "../scid/catalog";
 import { evaluateScid, hasRatings, missingReason, ratingOf, type ScidData, sectionCount } from "../scid/evaluate";
-import { orderVisits, scidHistory } from "../scid/history";
+import { scidHistory } from "../scid/history";
+import { orderVisits } from "../visits";
 
 /** Values without the prefix of the variables: { d28: 3 } */
 const scid = (values: Record<string, unknown>): ScidData =>

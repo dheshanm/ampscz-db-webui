@@ -6,7 +6,8 @@
  * from the items, because one of the form's own totals is wrong (see sectionCount).
  */
 
-import { checkboxKey, isChecked, isMissingCode } from "../choices";
+import { checkboxKey, isChecked } from "../choices";
+import { missingReasonAt, numberAt, type RecordData, valueAt } from "../record-values";
 import {
   type CriteriaSection,
   type Detail,
@@ -21,7 +22,7 @@ import {
 } from "./catalog";
 
 /** All values of one visit, with ProNET's checkboxes, which are stored apart from the form's record (see pickCheckboxes). */
-export type ScidData = Record<string, unknown>;
+export type ScidData = RecordData;
 
 export type Rating = "absent" | "subthreshold" | "threshold" | "unclear";
 
@@ -45,21 +46,10 @@ export interface Outcome {
   partial: boolean;
 }
 
-/** A recorded value. null for blanks and codes such as −3, −9, −99 and "NaN" (a formula without its inputs). */
-export function valueAt(data: ScidData, field: string): string | null {
-  const v = data[field];
-  if (v === undefined || v === null || isMissingCode(v)) return null;
-  const text = String(v).trim();
-  return text === "" || text === "NaN" || text === "-99" ? null : text;
-}
-
-/** The same for a variable of the main SCID, without its prefix. */
+/** A recorded value of the main SCID; `name` is the variable without its prefix. */
 export const valueOf = (data: ScidData, name: string) => valueAt(data, scidVar(name));
 
-const numberOf = (data: ScidData, name: string): number | null => {
-  const v = valueOf(data, name);
-  return v === null || !Number.isFinite(Number(v)) ? null : Number(v);
-};
+const numberOf = (data: ScidData, name: string) => numberAt(data, scidVar(name));
 
 const isTicked = (data: ScidData, name: string, option: string) => isChecked(data[checkboxKey(scidVar(name), option)]);
 
@@ -205,16 +195,6 @@ const RATED: Item[] = [
 /** Whether anything was rated. Many records only say that the form is missing. */
 export const hasRatings = (data: ScidData): boolean => RATED.some((i) => ratingOf(data, i.field) !== null);
 
-const MISSING_REASONS: Record<string, string> = {
-  M1: "Refused",
-  M2: "No show",
-  M3: "Not done by staff",
-  M4: "Circumstances",
-  M5: "Dropped out",
-};
-
 /** Why a visit has no SCID, in a few words. */
-export function missingReason(data: ScidData): string | null {
-  if (valueOf(data, "missing") !== "1") return null;
-  return MISSING_REASONS[valueOf(data, "missing_spec") ?? ""] ?? "No reason given";
-}
+export const missingReason = (data: ScidData): string | null =>
+  missingReasonAt(data, { missing: scidVar("missing"), spec: scidVar("missing_spec") });

@@ -1,8 +1,10 @@
 /** A subject's SCIDs side by side (pure). */
 
-import { cleanMedDate } from "../medications";
-import { compareEvents, parseEvent } from "../events";
-import { evaluateScid, hasRatings, missingReason, type Outcome, type ScidData, valueOf } from "./evaluate";
+import { parseEvent } from "../events";
+import { dateAt } from "../record-values";
+import { orderVisits } from "../visits";
+import { scidVar } from "./catalog";
+import { evaluateScid, hasRatings, missingReason, type Outcome, type ScidData } from "./evaluate";
 
 export interface ScidVisit {
   event: string;
@@ -25,27 +27,12 @@ export interface VisitOutcome extends Outcome {
 const PLANNED = new Set(["baseline", "month_12", "month_24"]);
 const isPlanned = (event: string) => PLANNED.has(parseEvent(event).timepoint);
 
-/**
- * In the order of the schedule, with a conversion visit where its date puts it: most have a planned SCID after
- * them. Without a date it stays at the end.
- */
-export function orderVisits<T extends { event: string; date: string | null }>(visits: T[]): T[] {
-  const sorted = [...visits].sort((a, b) => compareEvents(a.event, b.event));
-  const isConversion = (v: T) => parseEvent(v.event).timepoint === "conversion";
-  const ordered = sorted.filter((v) => !isConversion(v));
-  for (const visit of sorted.filter(isConversion)) {
-    const next = visit.date === null ? -1 : ordered.findIndex((v) => v.date !== null && v.date > visit.date!);
-    ordered.splice(next === -1 ? ordered.length : next, 0, visit);
-  }
-  return ordered;
-}
-
 export function scidHistory(records: { event: string; data: ScidData }[]): ScidVisit[] {
   const visits = orderVisits(
     records.map(({ event, data }) => ({
       event,
       data,
-      date: cleanMedDate(valueOf(data, "interview_date")).date,
+      date: dateAt(data, scidVar("interview_date")),
       rated: hasRatings(data),
     })),
   ).filter((v) => v.rated || isPlanned(v.event));

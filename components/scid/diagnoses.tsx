@@ -1,9 +1,10 @@
 "use client";
 
-import { Fragment, type ReactNode } from "react";
+import { Fragment } from "react";
 import Link from "@/components/nav/app-link";
 import { Toggle } from "@/components/form-view/form-toolbar";
 import { TooltipCard } from "@/components/tooltip-card";
+import { TabHeading } from "@/components/subject/tab-heading";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { eventLabel } from "@/lib/events";
 import { type DiagnosisGroup, GROUP_LABELS } from "@/lib/scid/catalog";
@@ -28,7 +29,7 @@ import {
   SECTION_NAME,
   type VisitColumn,
   VisitTable,
-} from "./visit-table";
+} from "@/components/subject/visit-table";
 
 const GROUPS = Object.keys(GROUP_LABELS) as DiagnosisGroup[];
 
@@ -77,7 +78,7 @@ export function Diagnoses({
   return (
     <div className="space-y-6">
       <section className="space-y-2">
-        <Heading
+        <TabHeading
           title="Diagnoses"
           text="SCID-5 results as the interviewers coded them. A row opens its criteria, a cell the form."
           legend={<ScidLegend marks={marks} ratings={ratings} missing={visits.some((v) => v.missing)} />}
@@ -89,8 +90,8 @@ export function Diagnoses({
               onChange={setAllDiagnoses}
             />
           )}
-        </Heading>
-        <VisitTable visits={visits} label="Diagnosis">
+        </TabHeading>
+        <VisitTable visits={visits} label="Diagnosis" what="SCID">
           {shown.length === 0 && (
             <NoneRow visits={visits}>
               {visits.length > 0 ? "No diagnosis is met at any SCID of this subject." : "No SCID is recorded for this subject."}
@@ -125,7 +126,7 @@ export function Diagnoses({
 
       {visits.length > 0 && (
         <section className="space-y-2">
-          <Heading
+          <TabHeading
             title="Psychotic symptoms"
             text="Asked as “have you ever”, whether or not they lead to a diagnosis (module B)."
           >
@@ -136,8 +137,8 @@ export function Diagnoses({
                 onChange={setAllSymptoms}
               />
             )}
-          </Heading>
-          <VisitTable visits={visits} label="Symptom">
+          </TabHeading>
+          <VisitTable visits={visits} label="Symptom" what="SCID">
             {symptomGroups.length === 0 && <NoneRow visits={visits}>No symptom is coded subthreshold or threshold.</NoneRow>}
             {symptomGroups.map((g) => (
               <Fragment key={g.key}>
@@ -150,17 +151,6 @@ export function Diagnoses({
           </VisitTable>
         </section>
       )}
-    </div>
-  );
-}
-
-function Heading({ title, text, legend, children }: { title: string; text: string; legend?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-      <h2 className="text-base font-semibold">{title}</h2>
-      <p className="text-xs text-muted-foreground">{text}</p>
-      {legend}
-      <div className="ml-auto text-xs">{children}</div>
     </div>
   );
 }
@@ -184,7 +174,11 @@ function DiagnosisRows({
         <RowName label={row.label} open={open} onToggle={row.sections.length > 0 ? onToggle : undefined} />
         {visits.map((v, i) => {
           const outcome = row.outcomes[i];
-          return outcome ? <OutcomeCell key={v.event} row={row} outcome={outcome} visit={v} /> : <MissingCell key={v.event} />;
+          return outcome ? (
+            <OutcomeCell key={v.event} row={row} outcome={outcome} visit={v} />
+          ) : (
+            <MissingCell key={v.event} what="SCID" />
+          );
         })}
       </tr>
       {open && row.sections.map((s) => <SectionBlock key={s.title} section={s} visits={visits} />)}
@@ -232,7 +226,7 @@ function SectionBlock({ section, visits }: { section: SectionRows; visits: Visit
         </th>
         {visits.map((v, i) =>
           v.missing ? (
-            <MissingCell key={v.event} />
+            <MissingCell key={v.event} what="SCID" />
           ) : (
             <td key={v.event} className={cn(CELL, "px-2.5 py-1.5 tabular-nums")}>
               {section.counts[i] && <Count count={section.counts[i]} noun={section.noun} />}
@@ -290,7 +284,7 @@ function RatingCells({
       </th>
       {visits.map((v, i) =>
         v.missing ? (
-          <MissingCell key={v.event} />
+          <MissingCell key={v.event} what="SCID" />
         ) : (
           <RatingCell key={v.event} rating={row.ratings[i]} field={row.field} visit={v} />
         ),

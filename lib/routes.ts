@@ -61,6 +61,7 @@ export const routes = {
     `/subjects/${id}/${event}/${form}${scopeQuery(scope, field)}`,
   medications: (id: string, scope: Scope = {}) => `/subjects/${id}/medications${scopeQuery(scope)}`,
   diagnoses: (id: string, scope: Scope = {}) => `/subjects/${id}/diagnoses${scopeQuery(scope)}`,
+  psychs: (id: string, scope: Scope = {}) => `/subjects/${id}/psychs${scopeQuery(scope)}`,
   /** The timeline scrolls to this drug, or to one entry of it (`entry` is its medKey). */
   medication: (id: string, medId: number, entry?: string) =>
     `/subjects/${id}/medications?med=${medId}${entry ? `&entry=${entry}` : ""}`,

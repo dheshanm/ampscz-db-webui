@@ -8,7 +8,7 @@ import type { State } from "@/lib/scid/evaluate";
 import type { findSchizotypal, NotedItem } from "@/lib/scid/schizotypal";
 import { cn } from "@/lib/utils";
 import { DiagnosisMark, type DiagnosisMarkKind, RATING_LABELS, RatingMark } from "./marks";
-import { CELL, CELL_LINK, FIRST, RowName, SECTION_NAME, spanOf, type VisitColumn } from "./visit-table";
+import { CELL, CELL_LINK, FIRST, RowName, SECTION_NAME, spanOf, type VisitColumn } from "@/components/subject/visit-table";
 
 export interface PersonalityRow {
   result: NonNullable<ReturnType<typeof findSchizotypal>>;

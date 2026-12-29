@@ -1,18 +1,24 @@
 import { ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import Link from "@/components/nav/app-link";
 import { eventLabel } from "@/lib/events";
 import { formatStudyDay } from "@/lib/medications";
 import { cn } from "@/lib/utils";
-import { MISSING_FILL } from "./marks";
 
-/** The frame of the tables in the Diagnoses tab: a column per visit. */
+/** The frame of the tables with a column per visit, in the tabs of the instruments (Diagnoses, PSYCHS). */
+
+/** Fill of a visit without the interview. */
+export const MISSING_FILL: CSSProperties = {
+  background:
+    "repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in oklab, var(--foreground) 7%, transparent) 5px 6px)",
+};
 
 export interface VisitColumn {
   event: string;
   date: string | null;
   /** Study day of the interview. */
   day: number | null;
+  /** Why there is no interview; null = there is one. */
   missing: string | null;
   /** The form at this visit. */
   href: string;
@@ -24,19 +30,41 @@ export const CELL_LINK =
   "block h-full px-2.5 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
 /** A link to one variable of a visit's form. */
-export const fieldHref = (visit: VisitColumn, field: string) =>
-  `${visit.href}${visit.href.includes("?") ? "&" : "?"}${new URLSearchParams({ field })}`;
+export const fieldHref = ({ href }: { href: string }, field: string) =>
+  `${href}${href.includes("?") ? "&" : "?"}${new URLSearchParams({ field })}`;
 
-/** Columns next to the names: at least one, for a subject without any SCID. */
+/** Columns next to the names: at least one, for a subject without any interview. */
 export const spanOf = (visits: VisitColumn[]) => Math.max(1, visits.length);
 
-export function VisitTable({ visits, label, children }: { visits: VisitColumn[]; label: string; children: ReactNode }) {
+export function VisitTable({
+  visits,
+  label,
+  what,
+  minColumn = 10,
+  maxColumn,
+  children,
+  ...table
+}: Omit<ComponentProps<"table">, "className" | "style"> & {
+  visits: VisitColumn[];
+  /** Of the column with the names. */
+  label: string;
+  /** What a visit can lack: "SCID". */
+  what: string;
+  /** Narrowest width of a visit, in rem. */
+  minColumn?: number;
+  /** Widest, for tables of numbers: a few visits would otherwise be stretched over the page. */
+  maxColumn?: number;
+}) {
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div
+      className="overflow-x-auto rounded-lg border"
+      style={maxColumn ? { maxWidth: `${16 + Math.max(2, visits.length) * maxColumn}rem` } : undefined}
+    >
       {/* h-px: lets the links fill their cells */}
       <table
+        {...table}
         className="h-px w-full table-fixed border-separate border-spacing-0 text-xs [&_tbody_tr:last-child>*]:border-b-0"
-        style={{ minWidth: `${14 + visits.length * 10}rem` }}
+        style={{ minWidth: `${14 + visits.length * minColumn}rem` }}
       >
         {/* Fixed widths: the visits line up in both tables */}
         <colgroup>
@@ -59,7 +87,11 @@ export function VisitTable({ visits, label, children }: { visits: VisitColumn[];
                   {v.date ?? "No date"}
                   {v.day !== null && ` · ${formatStudyDay(v.day)}`}
                 </div>
-                {v.missing && <div className="mt-0.5 font-medium">No SCID: {v.missing}</div>}
+                {v.missing && (
+                  <div className="mt-0.5 font-medium">
+                    No {what}: {v.missing}
+                  </div>
+                )}
               </th>
             ))}
             {visits.length === 0 && <td className={CELL} />}
@@ -122,4 +154,12 @@ export function RowName({ label, open, onToggle }: { label: string; open: boolea
 
 export const SECTION_NAME = cn(FIRST, "bg-[color-mix(in_oklab,var(--muted)_25%,var(--background))] py-1.5 pl-6 font-medium");
 
-export const MissingCell = () => <td className={CELL} style={MISSING_FILL} aria-label="No SCID" />;
+/** `cell`: in a table with arrow keys, what makes it one of their stops (useGridKeys). */
+export const MissingCell = ({ what, ...cell }: { what: string } & ComponentProps<"td">) => (
+  <td
+    {...cell}
+    className={cn(CELL, "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset")}
+    style={MISSING_FILL}
+    aria-label={`No ${what}`}
+  />
+);

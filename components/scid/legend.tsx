@@ -1,9 +1,10 @@
 import { Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { MISSING_FILL } from "@/components/subject/visit-table";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Rating } from "@/lib/scid/evaluate";
-import { type DiagnosisMarkKind, DiagnosisMark, MISSING_FILL, RatingMark } from "./marks";
+import { type DiagnosisMarkKind, DiagnosisMark, RatingMark } from "./marks";
 
 const SQUARES: [DiagnosisMarkKind, string][] = [
   ["current", "Met and current. What counts as current is in the tooltip."],

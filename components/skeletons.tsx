@@ -268,6 +268,19 @@ export function DiagnosesSkeleton() {
   );
 }
 
+export function PsychsSkeleton() {
+  return (
+    <Loading>
+      <SubjectTabsSkeleton activeView="psychs" />
+      <div className="mb-2 flex items-center gap-4">
+        <Skeleton className="h-6 w-20" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+      </div>
+      <Rows columns={["Past month", ...range(7).map(() => null)]} rows={14} />
+    </Loading>
+  );
+}
+
 export function LongitudinalSkeleton() {
   return (
     <Loading>

@@ -4,8 +4,8 @@
  * Its codes differ from those of the main SCID: 0 absent, 1 subthreshold, 2 threshold, 3 "?".
  */
 
-import { cleanMedDate } from "../medications";
-import { type Rating, type ScidData, type State, valueAt } from "./evaluate";
+import { dateAt, valueAt } from "../record-values";
+import type { Rating, ScidData, State } from "./evaluate";
 
 export const SCHIZOTYPAL_FORM = "scid5_schizotypal_personality_sciddpq";
 
@@ -105,7 +105,7 @@ export function evaluateSchizotypal(data: ScidData): Schizotypal | null {
 export function findSchizotypal(values: Record<string, ScidData>): (Schizotypal & { event: string; date: string | null }) | null {
   for (const [event, data] of Object.entries(values)) {
     const result = evaluateSchizotypal(data);
-    if (result) return { ...result, event, date: cleanMedDate(valueAt(data, full("interview_date"))).date };
+    if (result) return { ...result, event, date: dateAt(data, full("interview_date")) };
   }
   return null;
 }

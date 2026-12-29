@@ -65,9 +65,3 @@ export const TINTS: Partial<Record<DiagnosisMarkKind, string>> = {
   current: `color-mix(in oklab, ${COLOR} 14%, transparent)`,
   past: `color-mix(in oklab, ${COLOR} 5%, transparent)`,
 };
-
-/** Fill of a visit without a SCID. */
-export const MISSING_FILL: CSSProperties = {
-  background:
-    "repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in oklab, var(--foreground) 7%, transparent) 5px 6px)",
-};

@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import type { RecordData } from "../record-values";
+import { FREQUENCIES, psychsVar, SCORES, SEVERITIES, SYMPTOMS, type Version } from "../psychs/catalog";
+import { evaluatePsychs, missingReason, partsOf, peakOf } from "../psychs/evaluate";
+import { psychsHistory } from "../psychs/history";
+
+/** A visit with the same rating for all symptoms, and what differs: { "2d1": 5 }. */
+function visit(version: Version, severity: number | null, more: Record<string, unknown> = {}): RecordData {
+  const values: Record<string, unknown> = {};
+  if (severity !== null) for (const { n } of SYMPTOMS) Object.assign(values, { [`${n}d1`]: severity, [`${n}d2`]: severity });
+  return Object.fromEntries(Object.entries({ ...values, ...more }).map(([k, v]) => [psychsVar(version, k), v]));
+}
+const NONE = { ac1: 0, ac27: 0, ac28: 0, ac29: 0, ac30: 0 };
+
+describe("catalog", () => {
+  it("has 15 symptoms, each once in every score, and scales from 0 to 6", () => {
+    expect(SYMPTOMS.map((s) => s.n)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+    for (const s of Object.values(SCORES)) {
+      expect(s.groups.flat().sort((a, b) => a - b)).toEqual(SYMPTOMS.map((x) => x.n));
+      expect(s.max).toBe(s.groups.length * (s.timesFrequency ? 36 : 6));
+    }
+    expect([SEVERITIES.length, FREQUENCIES.length]).toEqual([7, 7]);
+  });
+});
+
+describe("scores", () => {
+  it("adds up the past month", () => {
+    const r = evaluatePsychs(visit("followUp", 0, { "1d1": 4, "1d2": 3, "3d1": 5, "3d2": 2, "9d1": 3, "9d2": 6 }))!;
+    // SIPS: P1 is the higher of symptoms 1 and 3. CAARMS: 4×3 + 5×2 + 3×6.
+    expect(r.scores).toEqual({ psychs: 12, sips: 8, caarms: 40 });
+    expect(partsOf(r.ratings, "sips")).toEqual([5, 0, 0, 3, 0]);
+  });
+
+  it("has no total without all ratings, instead of counting them as 0", () => {
+    const r = evaluatePsychs(visit("followUp", 2, { "4d1": null }))!;
+    expect(r).toMatchObject({ nRated: 14, scores: { psychs: null, sips: null, caarms: null } });
+    expect(r.ratings[3].severity).toBeNull();
+  });
+
+  it("needs a frequency only for symptoms that are there", () => {
+    expect(evaluatePsychs(visit("followUp", 0, { "4d2": -9 }))!.scores.caarms).toBe(0);
+    expect(evaluatePsychs(visit("followUp", 2, { "4d2": -9 }))!.scores).toMatchObject({ psychs: 30, caarms: null });
+  });
+});
+
+describe("ratings", () => {
+  it.each([-3, -9, -99, "-9", "NaN", "", null, undefined])("takes %j for not rated", (v) => {
+    expect(evaluatePsychs(visit("screening", null, { "1d1": v }))).toBeNull();
+  });
+
+  it("points out a peak that the past month doesn't show", () => {
+    const { ratings } = evaluatePsychs(visit("followUp", 3, { "1c1": 5, "2c1": 3 }))!;
+    expect(ratings.slice(0, 3).map(peakOf)).toEqual([5, null, null]);
+  });
+
+  it("reads each version by its own prefix", () => {
+    for (const v of ["screening", "followUp", "followUpHc"] as const) expect(evaluatePsychs(visit(v, 1))!.version).toBe(v);
+    expect(evaluatePsychs(visit("screening", 1, { "1a1": 6, "1b0": 4 }))!.ratings[0]).toMatchObject({
+      lifetime: 6,
+      pastYear: 4,
+      sinceLast: null,
+    });
+  });
+});
+
+describe("status", () => {
+  const status = (more: Record<string, unknown>) => evaluatePsychs(visit("followUp", 1, more))!.status;
+
+  it("tells never met from not complete: the form leaves both blank", () => {
+    expect(status({ ...NONE, ac31: 3, ac28: 1 })).toBe("persistence");
+    expect(status(NONE)).toBe("never");
+    expect(status({ ...NONE, ac31: "" })).toBe("never");
+    expect(status({ ...NONE, ac30: null })).toBe("undetermined");
+    expect(status({})).toBe("undetermined");
+  });
+
+  it("says when a psychosis was present", () => {
+    const time = (more: Record<string, unknown>) => evaluatePsychs(visit("followUp", 1, { ac31: 1, ...more }))!.psychosis;
+    expect(time({ ac1_conv: 1, ac1_curr: 1 })).toBe("first");
+    expect(time({ ac1_conv: 0, ac1_curr: 1 })).toBe("sinceLast");
+    expect(time({ ac1_conv: 0, ac1_curr: 0 })).toBe("earlier");
+    expect(evaluatePsychs(visit("screening", 1, { ac31: 1 }))!.psychosis).toBeNull();
+  });
+});
+
+describe("history", () => {
+  const events = (values: Record<string, RecordData>) => psychsHistory(values).map((v) => v.event.replace("_arm_1", ""));
+
+  it("shows planned visits without ratings as gaps, but none after the last rating", () => {
+    const visits = psychsHistory({
+      month_2_arm_1: visit("followUp", 1, { interview_date: "2024-03-01T00:00:00" }),
+      screening_arm_1: visit("screening", 2),
+      month_1_arm_1: { chrpsychs_fu_missing_fu: 1, chrpsychs_fu_missing_spec_fu: "M2" },
+      month_3_arm_1: { chrpsychs_fu_missing_fu: 1 },
+    });
+    expect(visits.map((v) => [v.event, v.missing])).toEqual([
+      ["screening_arm_1", null],
+      ["baseline_arm_1", "No ratings recorded"],
+      ["month_1_arm_1", "No show"],
+      ["month_2_arm_1", null],
+    ]);
+    expect(visits[3].date).toBe("2024-03-01");
+  });
+
+  it("starts with the first rated visit", () => {
+    expect(events({ month_2_arm_1: visit("followUp", 1), month_3_arm_1: visit("followUp", 1) })).toEqual(["month_2", "month_3"]);
+  });
+
+  it("puts a conversion visit where its date is, after a visit of the same day", () => {
+    expect(
+      events({
+        month_1_arm_1: visit("followUp", 1, { interview_date: "2024-01-10" }),
+        month_2_arm_1: visit("followUp", 1, { interview_date: "2024-02-10" }),
+        month_3_arm_1: visit("followUp", 1, { interview_date: "2024-03-10" }),
+        conversion_arm_1: visit("followUp", 6, { interview_date: "2024-02-10" }),
+      }),
+    ).toEqual(["month_1", "month_2", "conversion", "month_3"]);
+  });
+
+  it("follows the shorter schedule of healthy controls", () => {
+    const visits = psychsHistory({ screening_arm_2: visit("screening", 0), month_12_arm_2: visit("followUpHc", 0) });
+    expect(visits.map((v) => v.event)).toEqual(["screening_arm_2", "baseline_arm_2", "month_2_arm_2", "month_12_arm_2"]);
+  });
+
+  it("is empty without ratings", () => {
+    expect(psychsHistory({ screening_arm_1: { chrpsychs_scr_missing: 1 } })).toEqual([]);
+    expect(missingReason({ chrpsychs_fu_missing_fu: 1, chrpsychs_fu_missing_spec_fu: "M6" })).toBe(
+      "Not needed after a recent screening",
+    );
+  });
+});

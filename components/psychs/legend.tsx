@@ -1,0 +1,77 @@
+import { Info } from "lucide-react";
+import type { ReactNode } from "react";
+import { SeverityMark } from "@/components/charts/severity";
+import { MISSING_FILL } from "@/components/subject/visit-table";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { type Status, STATUS_TEXTS, STATUSES } from "@/lib/psychs/catalog";
+import { StatusMark } from "./marks";
+
+const SEVERITY_ROWS: [values: number[], text: string][] = [
+  [[0], "Absent"],
+  [[1, 2], "Questionable, mild"],
+  [[3, 4, 5], "Attenuated range: moderate, marked, severe but not psychotic"],
+  [[6], "Psychotic and very severe"],
+];
+
+/** Explains the marks; of the statuses, only the ones in use. */
+export function PsychsLegend({ statuses, peaks, missing }: { statuses: Set<Status>; peaks: boolean; missing: boolean }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button size="xs" variant="ghost">
+          <Info aria-hidden /> Legend
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto max-w-[min(30rem,calc(100vw-1rem))] text-xs" aria-label="Legend">
+        <div className="space-y-3">
+          <Part title="Status, as the form works it out">
+            {STATUSES.filter((s) => statuses.has(s)).map((s) => (
+              <Item key={s} mark={<StatusMark status={s} />}>
+                {STATUS_TEXTS[s]}
+              </Item>
+            ))}
+          </Part>
+          <Part title="Symptoms, highest severity in the past month">
+            {SEVERITY_ROWS.map(([values, text]) => (
+              <Item
+                key={text}
+                mark={values.map((v) => (
+                  <SeverityMark key={v} value={v} className="h-5 w-5" />
+                ))}
+              >
+                {text}
+              </Item>
+            ))}
+            {peaks && <Item mark="3 ▴5">It was higher since the previous visit, before the past month</Item>}
+            <Item mark="·">Not rated</Item>
+          </Part>
+          <Part title="Visits">
+            <Item mark={<span className="h-px w-5 bg-(--viz-1)" />}>
+              One column per visit, whatever the time between them: the slope of the line is not a speed
+            </Item>
+            {missing && (
+              <Item mark={<span className="h-3.5 w-5 rounded-sm border" style={MISSING_FILL} />}>No PSYCHS at this visit</Item>
+            )}
+          </Part>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <div className="mb-1.5 font-medium">{title}</div>
+      <ul className="space-y-1.5">{children}</ul>
+    </div>
+  );
+}
+
+const Item = ({ mark, children }: { mark: ReactNode; children: ReactNode }) => (
+  <li className="flex items-center gap-2.5">
+    <span className="flex w-16 shrink-0 justify-center gap-0.5 tabular-nums">{mark}</span>
+    <span>{children}</span>
+  </li>
+);
