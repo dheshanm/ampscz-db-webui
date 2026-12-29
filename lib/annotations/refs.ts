@@ -188,6 +188,14 @@ export function matchSuggestions(all: Suggestion[], query: string, maxVariables:
   return [...sorted.filter((s) => !isVariable(s)), ...sorted.filter(isVariable).slice(0, maxVariables)];
 }
 
+/** What the list offers for an entry: a drug with a single entry is only listed as a drug. */
+export const suggestionFor = (all: Suggestion[], entry: EntryKey): Suggestion | undefined =>
+  all.find((s) => refId(s.key) === refId(entry)) ?? all.find((s) => s.key.kind === "drug" && s.key.medId === entry.medId);
+
+/** False for an entry whose slot has another drug now. */
+export const isAboutRow = (key: DrugKey | EntryKey, r: TimelineRow) =>
+  key.medId === r.med.medId && (key.kind === "drug" || refId(key) === refId(entryKey(r)));
+
 /** Of a code for several drugs: the one that the query found, unless its short name has the words already. */
 export function matchedMember({ name, members }: Suggestion, words: string[]): string | null {
   const word = words.find((w) => !isDoseWord(w) && !name.toLowerCase().includes(w));

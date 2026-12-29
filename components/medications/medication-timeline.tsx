@@ -2,7 +2,17 @@
 
 import { AlertTriangle, ChevronRight, RotateCcw, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { type CSSProperties, Fragment, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  Fragment,
+  type MouseEvent,
+  type PointerEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import Link from "@/components/nav/app-link";
 import { PressButton } from "@/components/press-button";
@@ -37,6 +47,7 @@ import {
   toLanes,
   toSections,
 } from "@/lib/medication-lanes";
+import { entryKey, isAboutRow } from "@/lib/annotations/refs";
 import { complianceText, doseText, medUseLabel, rowName } from "@/lib/medication-text";
 import {
   affectsDoseMeasures,
@@ -79,6 +90,7 @@ import type { VisitDate } from "@/lib/queries/medications";
 import { pickMed, routes } from "@/lib/routes";
 import { revealFirst, visitKey } from "@/lib/scroll-to";
 import { cn, HIT_AREA } from "@/lib/utils";
+import { usePicker, usePointedMed } from "../annotations/pointed";
 import { LINKED_ROW } from "../equivalents/row-id";
 import { DailyDose } from "./daily-dose";
 import { DateSlider } from "./date-slider";
@@ -232,7 +244,13 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
   // Not for a hidden class, as nothing would be left undimmed.
   const highlight: Highlight =
     hovered && (!hiding || selection.families.includes(hovered)) ? { ...selection, families: [hovered] } : selection;
-  const isDimmed = (r: TimelineRow) => !matchesHighlight(r, highlight);
+  // The same for a medication pointed at in the comment panel, unless it is hidden or gone.
+  const pointedKey = usePointedMed();
+  const pointedRows = pointedKey ? data.rows.filter((r) => isAboutRow(pointedKey, r) && isShown(r)) : [];
+  const isPointed = (r: TimelineRow) => pointedRows.includes(r);
+  const pointing = pointedRows.length > 0;
+  const isDimmed = (r: TimelineRow) => (pointing ? !isPointed(r) : !matchesHighlight(r, highlight));
+  const brightFamilies = pointing ? pointedRows.map((r) => r.family.key) : highlight.families;
 
   // Derived measures on the selected date (consent, study day 1, until one is picked).
   // Clamped to the whole history, not to the window: what is shown must not change a measure.
@@ -332,6 +350,8 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
             hrefs={hrefs}
             table={table}
             isDimmed={isDimmed}
+            // For a drug, that the others are dimmed is enough.
+            isMarked={(r) => pointedKey?.kind === "entry" && isPointed(r)}
             linked={l.rows.some(isLinked)}
           />
         )}
@@ -502,7 +522,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                     trackPx={trackPx}
                     consent={consent}
                     hrefs={hrefs}
-                    dimmed={highlight.gap !== null || highlight.families.length > 0}
+                    dimmed={pointing || highlight.gap !== null || highlight.families.length > 0}
                   />
                 </>
               )}
@@ -541,7 +561,7 @@ export function MedicationTimeline({ data, updates, today, consent, visits, age,
                         key={s.key}
                         className={cn(
                           "transition-opacity",
-                          highlight.families.length > 0 && !highlight.families.includes(key) && "opacity-30",
+                          brightFamilies.length > 0 && !brightFamilies.includes(key) && "opacity-30",
                         )}
                       >
                         <DailyDose
@@ -1051,6 +1071,7 @@ function Lane({
   hrefs,
   table,
   isDimmed,
+  isMarked,
   linked,
 }: {
   lane: LaneData;
@@ -1063,6 +1084,8 @@ function Lane({
   /** Table of the antipsychotics that the name links to. */
   table: DoseTable;
   isDimmed: (r: TimelineRow) => boolean;
+  /** Entry pointed at in the comment panel: the bars next to it can look the same. */
+  isMarked: (r: TimelineRow) => boolean;
   /** The URL points to it. */
   linked: boolean;
 }) {
@@ -1180,6 +1203,7 @@ function Lane({
             useLabels={useLabels}
             href={hrefs[row.key]}
             dimmed={isDimmed(row)}
+            marked={isMarked(row)}
           />
         ))}
         {notes.map((n, k) => (
@@ -1191,6 +1215,7 @@ function Lane({
             short={boxes.some((b, i) => i !== segments.length + k && lines[i] === lines[segments.length + k])}
             hrefs={hrefs}
             dimmed={n.rows.every(isDimmed)}
+            marked={n.rows.some(isMarked)}
           />
         ))}
       </div>
@@ -1204,6 +1229,29 @@ const entryValues = (r: TimelineRow) => [
   ...(fieldStates(r.med).compliance === "notAsked" ? [] : [complianceText(r) || "?%"]),
 ];
 
+const CLICK_MENTIONS = "Click to mention this entry in the comment";
+
+/** For the link of an entry: while the `@` list of a comment is open, a click mentions the entry. */
+function usePickable(row: TimelineRow | null) {
+  const picker = usePicker();
+  if (!picker || !row) return null;
+  const entry = entryKey(row);
+  return {
+    onPointerEnter: () => picker.hover(entry),
+    // The list can open while the pointer is there already.
+    onPointerMove: () => picker.hover(entry),
+    onPointerLeave: () => picker.hover(null),
+    // Would take the focus from the text box, which closes the list.
+    onMouseDown: (e: MouseEvent) => e.preventDefault(),
+    onClick: (e: MouseEvent) => {
+      // Those open the form in a new tab or window.
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      picker.pick(entry);
+    },
+  };
+}
+
 /** Stands for the entries of one dose before or after the window. `short`: it shares its line. */
 function OutsideNote({
   side,
@@ -1212,6 +1260,7 @@ function OutsideNote({
   short,
   hrefs,
   dimmed,
+  marked,
 }: {
   side: "before" | "after";
   rows: TimelineRow[];
@@ -1219,14 +1268,21 @@ function OutsideNote({
   short: boolean;
   hrefs: Record<string, string>;
   dimmed: boolean;
+  /** An entry pointed at in the comment panel is among them. */
+  marked: boolean;
 }) {
   const before = side === "before";
+  const pickable = usePickable(rows.length === 1 ? rows[0] : null);
   const text = short ? `${rows.length} ${before ? "earlier" : "later"}` : `${allDatesText(rows)} (outside window)`;
   return (
     <Link
       href={hrefs[rows[rows.length - 1].key]}
       prefetch={false}
-      title={`Outside the window:\n${rows.map((r) => [datesText(r), ...entryValues(r)].join(", ")).join("\n")}`}
+      {...pickable}
+      title={
+        `Outside the window:\n${rows.map((r) => [datesText(r), ...entryValues(r)].join(", ")).join("\n")}` +
+        (pickable ? `\n${CLICK_MENTIONS}` : "")
+      }
       className={cn(
         "absolute transition-opacity hover:underline",
         HIT_AREA,
@@ -1235,6 +1291,7 @@ function OutsideNote({
         TRACK_LABEL_TEXT,
         before ? "left-0" : "right-0",
         dimmed && "opacity-30",
+        marked && "underline",
       )}
       style={{ top: `${0.9375 + line * LINE_REM}rem` }}
     >
@@ -1255,6 +1312,7 @@ function Segment({
   useLabels,
   href,
   dimmed,
+  marked,
 }: {
   row: TimelineRow;
   extent: Extent;
@@ -1269,7 +1327,9 @@ function Segment({
   useLabels: Record<string, string>;
   href: string;
   dimmed: boolean;
+  marked: boolean;
 }) {
+  const pickable = usePickable(r);
   const color = r.family.color;
   // The fade is a mask, so it works on solid and hatched bars alike.
   const maskImage = r.startUnknown
@@ -1296,9 +1356,11 @@ function Segment({
             href={href}
             // Each entry has its own URL, and a form page is large.
             prefetch={false}
+            {...pickable}
             aria-label={`${name}: ${info.map((d) => `${d.label} ${d.value}`).join("; ")}`}
             className={cn(
               "pointer-events-auto absolute top-3.5 flex h-3.5 items-center rounded-[4px] ring-offset-1 hover:ring-2 hover:ring-foreground/40",
+              marked && "ring-2 ring-foreground/70",
               clippedLeft && "rounded-l-none",
               clippedRight && "rounded-r-none",
               r.flags.length > 0 && "outline-2 outline-offset-1 outline-amber-500 outline-dashed",
@@ -1322,7 +1384,7 @@ function Segment({
           <div className="min-w-0">
             <div className="mb-1 font-medium">{name}</div>
             <EntryDetails row={r} info={info} warn={TOOLTIP_WARN} />
-            <div className="mt-1 opacity-70">Click to go to this entry in the source form</div>
+            <div className="mt-1 opacity-70">{pickable ? CLICK_MENTIONS : "Click to go to this entry in the source form"}</div>
           </div>
         </TooltipContent>
       </Tooltip>

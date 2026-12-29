@@ -12,13 +12,16 @@ import {
   matchedMember,
   matchSuggestions,
   queryWords,
+  type EntryKey,
   type RefKey,
   refId,
   type Suggestion,
+  suggestionFor,
 } from "@/lib/annotations/refs";
 import { familyByKey } from "@/lib/medications";
 import { cn } from "@/lib/utils";
 import { ClassSquare } from "../medications/class-square";
+import { type Picker, setPicker, setPointedMed } from "./pointed";
 
 /** What the editor keeps of a mention (see RefMention in ./composer). */
 export interface MentionAttrs {
@@ -34,15 +37,25 @@ interface MenuState {
   index: number;
   /** Scroll to the marked item. Not when the mouse marked it: it would move away. */
   follow: boolean;
+  /** The user has chosen the marked item, rather than just opened the list. */
+  active: boolean;
+  /** Entry whose bar on the timeline the pointer is on. The search can have left it out of `items`. */
+  bar: EntryKey | null;
   /** Shown instead of a list. */
   message: string | null;
   pick: ((item: Suggestion) => void) | null;
 }
 
-const CLOSED: MenuState = { items: [], query: "", follow: true, index: 0, message: null, pick: null };
+const CLOSED: MenuState = { items: [], query: "", follow: true, active: false, bar: null, index: 0, message: null, pick: null };
 
 /** A form can have thousands. */
 const MAX_VARIABLES = 40;
+
+/**
+ * Before the marker goes back from a bar that the pointer left: not yet on the way to the next one, or
+ * while the arrow of the tooltip slides under the pointer.
+ */
+const LEAVE_MS = 250;
 
 /** Lists loaded so far, by URL. */
 const lists = new Map<string, Promise<Suggestion[]>>();
@@ -75,10 +88,15 @@ export class MentionMenu {
   /** Where the list comes from: depends on the page, which can change while the editor is open. */
   setUrl = (url: string) => {
     this.url = url;
+    // Now rather than after the @. A failure is reported then.
+    load(url).catch(() => {});
   };
   get = () => this.state;
   isOpen = () => this.state.items.length > 0 || this.state.message !== null;
-  close = () => this.set(CLOSED);
+  close = () => {
+    this.forgetBar();
+    this.set(CLOSED);
+  };
   /** For Escape. Also tells the editor, or the next letter would open the list again. */
   dismiss = () => {
     if (this.editor) exitSuggestion(this.editor.view, this.pluginKey);
@@ -90,17 +108,63 @@ export class MentionMenu {
   private set(state: MenuState) {
     this.state = state;
     this.listeners.forEach((l) => l());
+    // For the timeline
+    const marked = state.active ? (state.bar ?? state.items[state.index]?.key) : undefined;
+    setPointedMed(this, marked && marked.kind !== "variable" ? marked : null);
+    setPicker(this, state.items.length > 0 ? this.picker : null);
   }
+
+  private all: Suggestion[] = [];
+  /** Before the pointer was on a bar. Enter must not pick what it only passed. */
+  private resume: MenuState | null = null;
+  /** Pending `leaveBar`. */
+  private leaving: ReturnType<typeof setTimeout> | null = null;
+  private stay() {
+    if (this.leaving !== null) clearTimeout(this.leaving);
+    this.leaving = null;
+  }
+  private leaveBar = () => {
+    this.stay();
+    const resume = this.resume;
+    this.resume = null;
+    if (resume) this.set(resume);
+  };
+  /** The user goes on without the bar. */
+  private forgetBar() {
+    this.stay();
+    this.resume = null;
+  }
+  private picker: Picker = {
+    hover: (entry) => {
+      this.stay();
+      if (entry === null) {
+        this.leaving = setTimeout(this.leaveBar, LEAVE_MS);
+        return;
+      }
+      if (this.state.bar && refId(this.state.bar) === refId(entry)) return;
+      this.resume ??= this.state;
+      const item = suggestionFor(this.all, entry);
+      const index = item ? this.resume.items.indexOf(item) : -1;
+      this.set({ ...this.resume, index: index < 0 ? this.resume.index : index, active: true, bar: entry });
+    },
+    pick: (entry) => {
+      const item = suggestionFor(this.all, entry);
+      if (item) this.state.pick?.(item);
+    },
+  };
 
   private show = (props: SuggestionProps<Suggestion, MentionAttrs>) => {
     // The last list stays until the next one is there, or it would flicker with every letter.
     if (props.loading) return;
     this.editor = props.editor;
+    this.forgetBar();
     const message = props.items.length > 0 ? null : this.failed ? "The list can't be loaded right now." : null;
     this.set({
       items: props.items,
       query: props.query,
       follow: true,
+      active: props.query !== "",
+      bar: null,
       index: 0,
       message: message ?? this.emptyText(props),
       pick: ({ key, label, family }) => props.command({ ref: key, label, family: family ?? null }),
@@ -119,6 +183,7 @@ export class MentionMenu {
       try {
         const all = await load(this.url);
         this.failed = false;
+        this.all = all;
         return matchSuggestions(all, query, MAX_VARIABLES);
       } catch {
         this.failed = true;
@@ -136,16 +201,27 @@ export class MentionMenu {
   /** Marks an item, for the mouse. */
   mark = (id: string) => {
     const index = this.state.items.findIndex((s) => refId(s.key) === id);
-    if (index >= 0 && index !== this.state.index) this.set({ ...this.state, index, follow: false });
+    if (index < 0 || (index === this.state.index && this.state.active)) return;
+    this.forgetBar();
+    this.set({ ...this.state, index, follow: false, active: true, bar: null });
   };
 
   /** True if the key was for the list. */
   private onKey(key: string): boolean {
+    // The pointer has left the bar just now.
+    if (this.leaving !== null) this.leaveBar();
     const { items, index, pick } = this.state;
     if (items.length === 0) return false;
     if (key === "ArrowDown" || key === "ArrowUp") {
       const step = key === "ArrowDown" ? 1 : -1;
-      this.set({ ...this.state, index: (index + step + items.length) % items.length, follow: true });
+      this.forgetBar();
+      this.set({
+        ...this.state,
+        index: (index + step + items.length) % items.length,
+        follow: true,
+        active: true,
+        bar: null,
+      });
       return true;
     }
     if (key === "Enter" || key === "Tab") {
@@ -157,7 +233,7 @@ export class MentionMenu {
 }
 
 /** The list, next to `children` (the text box). The focus stays in the text box. */
-export function MentionList({ menu, children }: { menu: MentionMenu; children: ReactNode }) {
+export function MentionList({ menu, hint, children }: { menu: MentionMenu; hint?: string; children: ReactNode }) {
   const { items, query, index, follow, message, pick } = useSyncExternalStore(menu.subscribe, menu.get, menu.get);
   const list = useRef<HTMLDivElement>(null);
   // `Command` only scrolls for its own keys, which stay in the text box here.
@@ -214,6 +290,7 @@ export function MentionList({ menu, children }: { menu: MentionMenu; children: R
                 ))}
               </MarkWords>
             </CommandList>
+            {hint && <p className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">{hint}</p>}
           </Command>
         )}
       </PopoverContent>

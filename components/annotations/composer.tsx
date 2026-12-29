@@ -17,7 +17,7 @@ import { type CommentText, docToComment } from "@/lib/annotations/comment-text";
 import type { Suggestion } from "@/lib/annotations/refs";
 import { COMMENT_MAX, refKey } from "@/lib/annotations/validate";
 import { familyByKey } from "@/lib/medications";
-import { recordPathMatch } from "@/lib/routes";
+import { recordPathMatch, routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { type MentionAttrs, MentionList, MentionMenu } from "./mention-menu";
 import { SQUARE, squareFill } from "../medications/class-square";
@@ -126,7 +126,8 @@ export default function Composer({
   });
 
   const { subjectId } = useParams<{ subjectId: string }>();
-  const record = recordPathMatch(usePathname());
+  const pathname = usePathname();
+  const record = recordPathMatch(pathname);
   const listUrl = `/api/mentions/suggest?${new URLSearchParams({
     subject: subjectId,
     ...(record && { event: record.event, form: record.form }),
@@ -134,6 +135,8 @@ export default function Composer({
   useEffect(() => {
     menu.setUrl(listUrl);
   }, [menu, listUrl]);
+  // Closed with an open list: the timeline must not stay dimmed.
+  useEffect(() => menu.close, [menu]);
 
   const focused = useRef(focusRequest);
   useEffect(() => {
@@ -154,7 +157,7 @@ export default function Composer({
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-      <MentionList menu={menu}>
+      <MentionList menu={menu} hint={pathname === routes.medications(subjectId) ? "Or click a bar on the timeline" : undefined}>
         <div
           className={cn(
             "rounded-lg border border-input transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30",

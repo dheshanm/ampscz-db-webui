@@ -5,7 +5,16 @@ import { type MedRow, toTimelineRows } from "../medications";
 import { MIGRATIONS } from "../annotations/migrations";
 import { pageLabel } from "../annotations/page-label";
 import { keyToRow, rowToKey } from "../annotations/ref-rows";
-import { matchedMember, matchSuggestions, medicationSuggestions, type RefKey, refId } from "../annotations/refs";
+import {
+  entryKey,
+  isAboutRow,
+  matchedMember,
+  matchSuggestions,
+  medicationSuggestions,
+  type RefKey,
+  refId,
+  suggestionFor,
+} from "../annotations/refs";
 import { annotationSchema } from "../annotations/schema-name";
 import { initials } from "../annotations/thread";
 import { COMMENT_MAX, commentInput, editInput, featureInput, isPageOf } from "../annotations/validate";
@@ -285,6 +294,24 @@ describe("references", () => {
       ["drug", "2024-05-01 to 2024-06-12", { at: [0], of: 1 }],
     ]);
     expect(medicationSuggestions([])).toEqual([]);
+  });
+
+  it("find what the list offers for a bar on the timeline", () => {
+    const rows = toTimelineRows([med({}), med({ medIdx: 2 }), med({ ...ativan, medIdx: 3 })], "2024-01-01", "2025-01-01").rows;
+    const all = medicationSuggestions(rows);
+    const offered = rows.map((r) => suggestionFor(all, entryKey(r))!.key);
+    // Lorazepam has only one entry, so the list has no separate item for it.
+    expect(offered.map((k) => k.kind).sort()).toEqual(["drug", "entry", "entry"]);
+    rows.forEach((r, i) => expect(offered[i].kind !== "variable" && isAboutRow(offered[i], r)).toBe(true));
+    expect(suggestionFor(all, { kind: "entry", sourceForm: "x", medIdx: 1, medId: 999 })).toBeUndefined();
+  });
+
+  it("aren't about an entry whose slot has another drug now", () => {
+    const [row] = toTimelineRows([med({})], "2024-01-01", "2025-01-01").rows;
+    expect(isAboutRow(entryKey(row), row)).toBe(true);
+    expect(isAboutRow({ ...entryKey(row), medId: 13 }, row)).toBe(false);
+    expect(isAboutRow({ ...entryKey(row), medIdx: 2 }, row)).toBe(false);
+    expect(isAboutRow({ kind: "drug", medId: 12 }, row)).toBe(true);
   });
 
   it("are the same after being stored", () => {

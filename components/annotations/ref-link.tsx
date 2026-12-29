@@ -2,6 +2,7 @@
 
 import { AlertTriangle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import Link from "@/components/nav/app-link";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import type { ThreadRef } from "@/lib/annotations/refs";
@@ -9,6 +10,7 @@ import { familyByKey } from "@/lib/medications";
 import { pickScope, withScope } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { ClassSquare } from "../medications/class-square";
+import { setPointedMed } from "./pointed";
 
 /** Look of a mention, in the text box and in a comment. */
 export const MENTION = "rounded bg-muted px-1 py-px font-medium box-decoration-clone";
@@ -19,8 +21,15 @@ const KINDS = { drug: "Medication", entry: "Medication entry", variable: "Variab
 export function RefLink({ to }: { to: ThreadRef }) {
   const family = familyByKey(to.family);
   const scope = pickScope(Object.fromEntries(useSearchParams()));
+  const [owner] = useState(() => ({}));
+  // Without this, a comment that disappears under the pointer would leave the timeline dimmed.
+  useEffect(() => () => setPointedMed(owner, null), [owner]);
   return (
-    <HoverCard openDelay={250} closeDelay={100}>
+    <HoverCard
+      openDelay={250}
+      closeDelay={100}
+      onOpenChange={(open) => setPointedMed(owner, open && to.key.kind !== "variable" ? to.key : null)}
+    >
       <HoverCardTrigger asChild>
         <Link
           href={withScope(to.path, scope)}
