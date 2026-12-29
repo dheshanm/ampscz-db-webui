@@ -10,6 +10,7 @@ import { getSubjectConsentDate } from "@/lib/queries/medications";
 import { pickScope, routes } from "@/lib/routes";
 import { SCID_FORM } from "@/lib/scid/catalog";
 import { scidHistory } from "@/lib/scid/history";
+import { findSchizotypal, SCHIZOTYPAL_FORM } from "@/lib/scid/schizotypal";
 import { diagnosisRows, symptomRows } from "@/lib/scid/table";
 import { requireUser } from "@/lib/session";
 
@@ -39,13 +40,15 @@ async function DiagnosesContent({ params, searchParams }: Pick<Props, "params" |
   const dataAt = (event: string) => values[event] ?? {};
   const visits = scidHistory(records.map(({ event }) => ({ event, data: dataAt(event) })));
   const symptoms = symptomRows(visits, dataAt);
+  const schizotypal = findSchizotypal(values);
+  const dayOf = (date: string | null) => (date && consent ? studyDay(date, consent) : null);
   const symptomFields = new Set(symptoms.flatMap((g) => g.rows.map((r) => r.field)));
 
   return (
     <>
       <SubjectTabs subjectId={subjectId} scope={scope} activeView="diagnoses" />
       <KeyboardNav bindings={{ g: routes.subject(subjectId, scope) }} />
-      {visits.length === 0 ? (
+      {visits.length === 0 && !schizotypal ? (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           No SCID is recorded for {subjectId}.
         </div>
@@ -54,11 +57,18 @@ async function DiagnosesContent({ params, searchParams }: Pick<Props, "params" |
           visits={visits.map(({ event, date, missing }) => ({
             event,
             date,
-            day: date && consent ? studyDay(date, consent) : null,
+            day: dayOf(date),
             missing,
             href: routes.form(subjectId, event, SCID_FORM, scope),
           }))}
           diagnoses={diagnosisRows(visits, dataAt)}
+          personality={
+            schizotypal && {
+              result: schizotypal,
+              day: dayOf(schizotypal.date),
+              href: routes.form(subjectId, schizotypal.event, SCHIZOTYPAL_FORM, scope),
+            }
+          }
           symptoms={symptoms}
           questions={Object.fromEntries(fields.filter((f) => symptomFields.has(f.name)).map((f) => [f.name, f.label]))}
         />

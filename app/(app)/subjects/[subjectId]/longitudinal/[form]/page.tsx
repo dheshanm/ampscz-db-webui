@@ -4,6 +4,7 @@ import { TimelineBanner } from "@/components/medications/timeline-banner";
 import Link from "@/components/nav/app-link";
 import { KeyboardNav } from "@/components/nav/keyboard-nav";
 import { Reveal } from "@/components/reveal";
+import { DiagnosesBanner } from "@/components/scid/diagnoses-banner";
 import { LongitudinalSkeleton } from "@/components/skeletons";
 import { SubjectTabs } from "@/components/subject/subject-header";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,8 @@ import { isMedicationForm } from "@/lib/medications";
 import { getFormAcrossEvents } from "@/lib/queries/forms";
 import { getSubjectMedications } from "@/lib/queries/medications";
 import { pickScope, routes } from "@/lib/routes";
+import { SCID_FORM } from "@/lib/scid/catalog";
+import { SCHIZOTYPAL_FORM } from "@/lib/scid/schizotypal";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -82,6 +85,12 @@ async function LongitudinalContent({ params, searchParams }: Pick<Props, "params
       {meds.length > 0 && (
         <div className="mb-3">
           <TimelineBanner subjectId={subjectId} scope={scope} />
+        </div>
+      )}
+
+      {records.length > 0 && (form === SCID_FORM || form === SCHIZOTYPAL_FORM) && (
+        <div className="mb-3">
+          <DiagnosesBanner subjectId={subjectId} scope={scope} />
         </div>
       )}
 

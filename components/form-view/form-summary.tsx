@@ -5,6 +5,8 @@ import { type ReactNode, useId } from "react";
 import { useStoredFlag } from "@/components/use-stored-flag";
 import { cn } from "@/lib/utils";
 
+export const FOLDED_KEY = "form-summary-folded";
+
 /** Frame of the summary above a form. Folding it is remembered, for all forms at once. */
 export function FormSummary({
   text,
@@ -18,7 +20,7 @@ export function FormSummary({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const [folded, setFolded] = useStoredFlag("form-summary-folded");
+  const [folded, setFolded] = useStoredFlag(FOLDED_KEY);
   const id = useId();
   return (
     <section aria-label="Summary" className="rounded-lg border">

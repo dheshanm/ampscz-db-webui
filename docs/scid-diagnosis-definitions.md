@@ -1,6 +1,7 @@
 # How the Diagnoses tab and the form summary read the SCID-5
 
-Form: `scid5_psychosis_mood_substance_abuse`. All variables start with `chrscid_`, left out below.
+Form: `scid5_psychosis_mood_substance_abuse`. All variables start with `chrscid_`, left out below. Schizotypal personality disorder has
+a form of its own, see there.
 The rules are data in `lib/scid/catalog.ts`; `pnpm test:scid` checks them against the database (read-only).
 
 ## Principles
@@ -69,6 +70,21 @@ two) and `b23` (never any psychotic symptoms).
   `e150_151`. **Earlier**: `e33`; `e299_301` … `e327_329`. The past year goes first if both are met.
 - Ruled out by the screening questions (`e1_a e1_b e20`; `e39`–`e46`; `e194`–`e201`) and the box `no_drug_lifetime`.
 
+## Schizotypal personality disorder
+
+Form: `scid5_schizotypal_personality_sciddpq`, variables start with `chrschizotypal_`. Rules in `lib/scid/schizotypal.ts`.
+
+- **Its codes differ from those of the main SCID**: 0 absent, 1 subthreshold, 2 threshold, 3 "?" (there: 1, 2, 3, 4).
+- **Met**: `summ` = 1, that is 5 or more of the 9 criteria `szt22a1`–`szt22a9` at threshold and criterion B `other_dx` = 0 (no other
+  disorder explains them).
+- **Not met**: fewer than 5 criteria, or `other_dx` = 1.
+- **Unclear**: 5 or more criteria and `other_dx` = 3 ("?"). The form's own result is then "no" (1 record).
+- **Not settled**: not all criteria are rated, or criterion B is missing.
+- Criterion 5 (`szt22a5`) is worked out by the form: the highest of the paranoid items `par00a1`–`a4` and `a7`.
+- Rated at screening only. In the Diagnoses tab its row spans the visits and names its own date. It is shown whenever it was rated,
+  also if it isn't met.
+- Notes that only say "n/a", "none" and the like are left out of the summary.
+
 ## Visits
 
 - Baseline, Month 12, Month 24 and conversion. A conversion visit stands where its interview date puts it.
@@ -98,3 +114,5 @@ reads both. The form view only reads the form's own record, so there these boxes
 3. **Follow-ups that contradict an earlier diagnosis** (see above): should a lifetime diagnosis be carried forward for analyses?
 4. **Psychotic symptoms** are asked as "have you ever", but follow-ups often rate them lower: of 21 subjects with threshold auditory
    hallucinations at Baseline, 9 are subthreshold and 4 absent at Month 12.
+5. **Criterion 5 of schizotypal personality disorder** (`szt22a5`) reads "absent" if a paranoid item is coded "?" and the others are
+   absent (7 records on 2026-12-29), or if they only hold missing-data codes (7 records).

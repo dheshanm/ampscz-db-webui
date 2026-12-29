@@ -49,12 +49,15 @@ export interface Outcome {
 }
 
 /** A recorded value. null for blanks and codes such as −3, −9, −99 and "NaN" (a formula without its inputs). */
-export function valueOf(data: ScidData, name: string): string | null {
-  const v = data[scidVar(name)];
+export function valueAt(data: ScidData, field: string): string | null {
+  const v = data[field];
   if (v === undefined || v === null || isMissingCode(v)) return null;
   const text = String(v).trim();
   return text === "" || text === "NaN" || text === "-99" ? null : text;
 }
+
+/** The same for a variable of the main SCID, without its prefix. */
+export const valueOf = (data: ScidData, name: string) => valueAt(data, scidVar(name));
 
 const numberOf = (data: ScidData, name: string): number | null => {
   const v = valueOf(data, name);

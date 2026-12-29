@@ -1,5 +1,6 @@
 import { type ReactNode, Suspense } from "react";
 import { SkeletonSwitch } from "@/components/explore/skeleton-switch";
+import { FormSummarySkeleton } from "@/components/form-view/form-summary-skeleton";
 import { SubjectId } from "@/components/subject/subject-id";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -232,6 +233,10 @@ export function FormSkeleton() {
             <Skeleton className="ml-auto h-7 w-28" />
             <Skeleton className="h-7 w-16" />
           </div>
+          {/* Which form it is only becomes known with the URL. */}
+          <Suspense>
+            <FormSummarySkeleton />
+          </Suspense>
           <Skeleton className="h-10" />
           <div className="divide-y rounded-lg border">
             {range(9).map((i) => (

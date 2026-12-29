@@ -12,9 +12,9 @@ const SQUARES: [DiagnosisMarkKind, string][] = [
   ["unclear", "Inadequate information"],
 ];
 const CIRCLES: [Rating, string][] = [
-  ["threshold", "Threshold (coded 3)"],
-  ["subthreshold", "Subthreshold (coded 2)"],
-  ["absent", "Absent or false (coded 1)"],
+  ["threshold", "Threshold"],
+  ["subthreshold", "Subthreshold"],
+  ["absent", "Absent or false"],
 ];
 
 /** Explains the marks, but only the ones in use. */

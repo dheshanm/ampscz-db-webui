@@ -6,6 +6,7 @@ import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseEvent } from "../events";
 import { CURRENT_MANIC_TOTAL, DIAGNOSES, type Gate, PSYCHOTIC_SYMPTOMS, SCID_FORM, scidVar } from "../scid/catalog";
+import { evaluateSchizotypal, SCHIZOTYPAL_FORM } from "../scid/schizotypal";
 import { evaluateScid, hasRatings, type ScidData, sectionCount } from "../scid/evaluate";
 
 const gateField = (g: Gate) => (typeof g === "string" ? g : g.field);
@@ -80,14 +81,41 @@ describe.skipIf(!process.env.SCID_DB)("SCID rules and the database", () => {
       "other-psychotic": "form_data->>'chrscid_c50' = '3'",
       cannabis: "form_data->>'chrscid_e138_139' in ('2','3','4','5','6','7','8','9','10','11')",
     };
-    for (const [key, condition] of Object.entries(conditions))
-      for (const timepoint of ["baseline", "month_12", "month_24"]) {
-        const { rows } = await client.query<{ n: number }>(
-          `select count(*)::int as n from forms.forms where form_name = $1 and event_name = $2 and ${condition}`,
-          [SCID_FORM, `${timepoint}_arm_1`],
-        );
-        expect(met(key, timepoint), `${key} at ${timepoint}`).toBe(rows[0].n);
+    const keys = Object.keys(conditions) as (keyof typeof conditions)[];
+    const { rows } = await client.query<{ event: string } & Record<string, number>>(
+      `select event_name as event, ${keys.map((k) => `(count(*) filter (where ${conditions[k]}))::int as "${k}"`).join(", ")}
+       from forms.forms where form_name = $1 and event_name = any($2) group by 1`,
+      [SCID_FORM, ["baseline_arm_1", "month_12_arm_1", "month_24_arm_1"]],
+    );
+    expect(rows).toHaveLength(3);
+    for (const row of rows)
+      for (const key of keys) {
+        expect(row[key]).toBeGreaterThan(0);
+        expect(met(key, row.event.replace("_arm_1", "")), `${key} at ${row.event}`).toBe(row[key]);
       }
+  });
+
+  it("agrees with the schizotypal form", async () => {
+    const { rows } = await client.query<{ data: ScidData }>("select form_data as data from forms.forms where form_name = $1", [
+      SCHIZOTYPAL_FORM,
+    ]);
+    const all = rows.flatMap(({ data }) => {
+      const result = evaluateSchizotypal(data);
+      return result ? [{ data, result }] : [];
+    });
+    const recorded = (data: ScidData, name: string) => String(data[`chrschizotypal_${name}`] ?? "");
+    expect(all.length).toBeGreaterThan(1000);
+    for (const { data, result } of all) {
+      expect(result.state === "met").toBe(recorded(data, "summ") === "1");
+      if (/^\d/.test(recorded(data, "threshold_2"))) expect(result.count.n).toBe(Number(recorded(data, "threshold_2")));
+    }
+    const { rows: names } = await client.query<{ field_name: string }>(
+      "select field_name from forms.data_dictionary where form_name = $1",
+      [SCHIZOTYPAL_FORM],
+    );
+    const known = new Set(names.map((r) => r.field_name));
+    const { criteria, paranoid } = all[0].result;
+    expect([...criteria, ...paranoid].map((i) => i.field).filter((f) => !known.has(f) || !known.has(`${f}_notes`))).toEqual([]);
   });
 
   it("settles most diagnoses", () => {

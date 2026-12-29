@@ -60,6 +60,12 @@ export function RatingMark({ rating, className }: { rating: Rating; className?: 
   return <span aria-hidden className={cn("inline-block size-2.5 shrink-0 rounded-full", className)} style={CIRCLES[rating]} />;
 }
 
+/** Behind the result of a visit. */
+export const TINTS: Partial<Record<DiagnosisMarkKind, string>> = {
+  current: `color-mix(in oklab, ${COLOR} 14%, transparent)`,
+  past: `color-mix(in oklab, ${COLOR} 5%, transparent)`,
+};
+
 /** Fill of a visit without a SCID. */
 export const MISSING_FILL: CSSProperties = {
   background:
