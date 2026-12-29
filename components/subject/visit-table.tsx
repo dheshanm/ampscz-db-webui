@@ -138,6 +138,7 @@ export function RowName({
   onToggle,
   compact,
   hint,
+  children,
 }: {
   /** Its number in the form, "P1", in a column of its own. */
   code?: string;
@@ -148,6 +149,8 @@ export function RowName({
   compact?: boolean;
   /** What it means, as a tooltip. */
   hint?: ReactNode;
+  /** Below the name. */
+  children?: ReactNode;
 }) {
   const size = compact ? "py-1.5 text-xs" : "py-2 text-sm font-medium";
   const name = onToggle ? (
@@ -192,6 +195,7 @@ export function RowName({
       ) : (
         name
       )}
+      {children}
     </th>
   );
 }

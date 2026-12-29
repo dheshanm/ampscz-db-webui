@@ -90,6 +90,9 @@ groups of the SIPS and CAARMS totals were found by comparing with it. On 2026-12
 
 A frequency is needed only for symptoms with a severity above 0.
 
+In the tab, the SIPS and CAARMS totals open to their items. A cell links to the symptom that decides the item, the first one if several are
+equal. Items of the CAARMS have a bar instead of a shade, because the shades stand for severities from 0 to 6.
+
 The tab charts all three above each other, or one of them. They are never on one axis, not even as percentages: hardly anyone gets above half
 of the PSYCHS range, so that it would always look milder than the others. They can move in opposite directions: between two visits of CHR
 participants they did in 25% of the cases (2,224 of 9,049, on 2026-12-29).

@@ -15,6 +15,7 @@ import {
   GroupRow,
   MISSING_FILL,
   MissingCell,
+  RowName,
   VisitTable,
 } from "@/components/subject/visit-table";
 import { TooltipCard } from "@/components/tooltip-card";
@@ -38,8 +39,9 @@ import type { Conversion } from "@/lib/queries/conversion";
 import { cn } from "@/lib/utils";
 import { COLUMN, type PsychsColumn } from "./column";
 import { CriteriaTable } from "./criteria-table";
-import { PsychsLegend, SeverityLegend, VisitsLegend } from "./legend";
+import { ProductLegend, PsychsLegend, SeverityLegend, VisitsLegend } from "./legend";
 import { StatusMark } from "./marks";
+import { ScoreItemRows, scoreRowKeys } from "./score-items";
 import { symptomRowKeys, SymptomRows } from "./symptom-rows";
 import { noTotalText, PSYCHOSIS_SHORT, PSYCHOSIS_TEXTS } from "./texts";
 
@@ -57,7 +59,11 @@ export function Psychs({
   const scores = score ? [score] : SCORE_KEYS;
   const open = url.setOf("open");
   /** Rows of the arrow keys, from top to bottom. */
-  const rows = ["status", ...scores, ...SYMPTOMS.flatMap((s) => symptomRowKeys(s.n, open.has(String(s.n))))];
+  const rows = [
+    "status",
+    ...scores.flatMap((k) => scoreRowKeys(k, open.has(k))),
+    ...SYMPTOMS.flatMap((s) => symptomRowKeys(s.n, open.has(String(s.n)))),
+  ];
   const { table, move, cellProps } = useGridKeys(rows.length, visits.length);
   const rowOf = (key: string) => rows.indexOf(key);
   const results = visits.flatMap((v) => v.result ?? []);
@@ -81,6 +87,7 @@ export function Psychs({
           legend={
             <PsychsLegend statuses={statuses}>
               <SeverityLegend peaks={results.some((r) => r.ratings.some((x) => peakOf(x) !== null))} />
+              {scores.includes("caarms") && open.has("caarms") && <ProductLegend />}
               <VisitsLegend missing={visits.some((v) => v.missing)} />
             </PsychsLegend>
           }
@@ -119,7 +126,7 @@ export function Psychs({
           onKeyDown={move}
         >
           <tr>
-            <th scope="row" className={cn(FIRST, "py-2 align-top text-sm font-medium")}>
+            <th scope="row" className={cn(FIRST, "py-2 pl-6 align-top text-sm font-medium")}>
               Status
             </th>
             {visits.map((v, i) =>
@@ -131,7 +138,15 @@ export function Psychs({
             )}
           </tr>
           {scores.map((k) => (
-            <ScoreRow key={k} visits={visits} score={k} compact={score === null} cell={(i) => cellProps(rowOf(k), i)} />
+            <ScoreRows
+              key={k}
+              visits={visits}
+              score={k}
+              compact={score === null}
+              open={open.has(k)}
+              onToggle={() => url.toggleIn("open", k)}
+              cell={(row, i) => cellProps(rowOf(row), i)}
+            />
           ))}
           {GROUPS.map((group) => (
             <Fragment key={group}>
@@ -186,38 +201,53 @@ function StatusCell({ visit, result: r, cell }: { visit: PsychsColumn; result: P
   );
 }
 
-function ScoreRow({
+/** A total over the visits. Those of the other interviews open to their items; those of the PSYCHS are its symptoms. */
+function ScoreRows({
   visits,
   score,
   compact,
+  open,
+  onToggle,
   cell,
 }: {
   visits: PsychsColumn[];
   score: ScoreKey;
   compact: boolean;
-  cell: (column: number) => object;
+  open: boolean;
+  onToggle: () => void;
+  /** Arrow keys: by the key of a row (scoreRowKeys) and the column. */
+  cell: (row: string, column: number) => object;
 }) {
-  const { label, max: scaleMax } = SCORES[score];
+  const { label, max: scaleMax, text, parts } = SCORES[score];
   const max = axisMax(
     visits.map((v) => v.result?.scores[score] ?? null),
     scaleMax,
   );
-  return (
+  const row = (
     <tr>
-      <th scope="row" className={cn(FIRST, "py-2 align-top")}>
-        <span className="block text-sm font-medium">{label}</span>
-        <span className="text-muted-foreground">
+      <RowName
+        label={label}
+        open={open}
+        onToggle={parts && onToggle}
+        hint={
+          <>
+            <p>{text}.</p>
+            <p className="mt-1">{parts ? "Opens to its items." : "It is made of the 15 symptoms below."}</p>
+          </>
+        }
+      >
+        <span className="-mt-1.5 block pl-3 text-muted-foreground">
           0–{scaleMax}
           {max < scaleMax && `, shown to ${max}`}
         </span>
         <ScoreAxis max={max} />
-      </th>
+      </RowName>
       <td colSpan={visits.length} className={CELL}>
         <ScoreTrend
           max={max}
           compact={compact}
           emptyFill={MISSING_FILL}
-          cellProps={cell}
+          cellProps={(i) => cell(score, i)}
           points={visits.map((v) => {
             if (!v.result) return null;
             const value = v.result.scores[score];
@@ -234,6 +264,12 @@ function ScoreRow({
         />
       </td>
     </tr>
+  );
+  return (
+    <>
+      {row}
+      {open && <ScoreItemRows score={score} visits={visits} cell={cell} />}
+    </>
   );
 }
 

@@ -182,17 +182,28 @@ export function versionOf(data: RecordData): Version | null {
 /* ------------------------------------------------------------------ scores */
 
 /** Frequency only matters for a symptom that is there. */
-const product = ({ severity, frequency }: SymptomRating) =>
+export const productOf = ({ severity, frequency }: SymptomRating) =>
   severity === 0 ? 0 : severity === null || frequency === null ? null : severity * frequency;
 
-/** The parts of a score, in the order of its groups. null for a group that isn't rated completely. */
-export function partsOf(ratings: SymptomRating[], key: ScoreKey): (number | null)[] {
+export interface ScoreItem {
+  /** null if its symptoms aren't all rated. */
+  value: number | null;
+  /** The symptoms (1–15) with that value: more than one if they are equal, none at 0. */
+  from: number[];
+}
+
+/** What a score is added up from, in the order of its groups. */
+export function itemsOf(ratings: SymptomRating[], key: ScoreKey): ScoreItem[] {
   const { groups, timesFrequency } = SCORES[key];
   return groups.map((group) => {
-    const values = group.map((n) => (timesFrequency ? product(ratings[n - 1]) : ratings[n - 1].severity));
-    return values.some((v) => v === null) ? null : Math.max(...(values as number[]));
+    const values = group.map((n) => (timesFrequency ? productOf(ratings[n - 1]) : ratings[n - 1].severity));
+    if (values.some((v) => v === null)) return { value: null, from: [] };
+    const value = Math.max(...(values as number[]));
+    return { value, from: value === 0 ? [] : group.filter((_, i) => values[i] === value) };
   });
 }
+
+export const partsOf = (ratings: SymptomRating[], key: ScoreKey) => itemsOf(ratings, key).map((i) => i.value);
 
 export function scoreOf(ratings: SymptomRating[], key: ScoreKey): number | null {
   const parts = partsOf(ratings, key);

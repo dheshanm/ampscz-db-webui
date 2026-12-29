@@ -24,10 +24,13 @@ const DETAILS = ["frequency", "longer", ...RESULTS.map((r) => r.key)];
 /** The rows of a symptom, for the arrow keys. */
 export const symptomRowKeys = (n: number, open: boolean) => [String(n), ...(open ? DETAILS.map((d) => `${n}-${d}`) : [])];
 
-const LINK =
+export const LINK =
   "block rounded-sm -outline-offset-2 outline-foreground/50 hover:outline-2 focus-visible:outline-2 focus-visible:outline-foreground";
-const DETAIL_ROW = "bg-muted/25";
-const DETAIL_NAME = cn(FIRST, "bg-[color-mix(in_oklab,var(--muted)_25%,var(--background))] py-1.5 pl-7 text-muted-foreground");
+export const DETAIL_ROW = "bg-muted/25";
+export const DETAIL_NAME = cn(
+  FIRST,
+  "bg-[color-mix(in_oklab,var(--muted)_25%,var(--background))] py-1.5 pl-7 text-muted-foreground",
+);
 
 export function SymptomRows({
   symptom: s,
@@ -109,7 +112,7 @@ export function SymptomRows({
   );
 }
 
-const NotRated = () => <span className="flex h-full items-center justify-center text-muted-foreground">·</span>;
+export const NotRated = () => <span className="flex h-full items-center justify-center text-muted-foreground">·</span>;
 
 function SeverityCell({ symptom: s, visit, cell }: { symptom: Symptom; visit: RatedColumn; cell: object }) {
   const rating = visit.result.ratings[s.n - 1];

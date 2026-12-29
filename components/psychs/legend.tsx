@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { type Status, STATUS_TEXTS, STATUSES } from "@/lib/psychs/catalog";
 import { StatusMark } from "./marks";
+import { ProductMark } from "./score-items";
 
 const SEVERITY_ROWS: [values: number[], text: string][] = [
   [[0], "Absent"],
@@ -60,6 +61,16 @@ export function SeverityLegend({ peaks }: { peaks: boolean }) {
       ))}
       {peaks && <Item mark="3 max 5">It was higher since the previous visit, before the past month</Item>}
       <Item mark="·">Not rated</Item>
+    </Part>
+  );
+}
+
+export function ProductLegend() {
+  return (
+    <Part title="Items of the CAARMS total">
+      <Item mark={<ProductMark value={12} max={36} className="w-14 px-0" />}>
+        Severity × frequency in the past month, from 0 to 36, of the symptom where it is highest
+      </Item>
     </Part>
   );
 }

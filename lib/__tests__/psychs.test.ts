@@ -13,7 +13,7 @@ import {
   type Version,
   VERSIONS,
 } from "../psychs/catalog";
-import { evaluatePsychs, missingReason, partsOf, peakOf } from "../psychs/evaluate";
+import { evaluatePsychs, itemsOf, missingReason, partsOf, peakOf } from "../psychs/evaluate";
 import { psychsHistory } from "../psychs/history";
 import { longerPeak, summarizePsychs } from "../psychs/visit";
 
@@ -52,6 +52,24 @@ describe("scores", () => {
     // SIPS: P1 is the higher of symptoms 1 and 3. CAARMS: 4×3 + 5×2 + 3×6.
     expect(r.scores).toEqual({ psychs: 12, sips: 8, caarms: 40 });
     expect(partsOf(r.ratings, "sips")).toEqual([5, 0, 0, 3, 0]);
+  });
+
+  it("says which symptoms decide an item", () => {
+    const of = (more: Record<string, unknown>, key: "sips" | "caarms") =>
+      itemsOf(evaluatePsychs(visit("followUp", 0, more))!.ratings, key);
+    // Equal ones both count; at 0 there is nothing to name.
+    const ties = { "1d1": 4, "1d2": 1, "3d1": 4, "3d2": 6, "4d1": 2, "4d2": 6 };
+    expect(of(ties, "sips").slice(0, 2)).toEqual([
+      { value: 4, from: [1, 3] },
+      { value: 0, from: [] },
+    ]);
+    // By severity × frequency it can be another symptom.
+    expect(of(ties, "caarms").slice(0, 2)).toEqual([
+      { value: 4, from: [1] },
+      { value: 24, from: [3] },
+    ]);
+    // Only the item of the missing frequency has no value.
+    expect(of({ ...ties, "9d1": 3, "9d2": null }, "caarms").map((i) => i.value)).toEqual([4, 24, null, 0]);
   });
 
   it("has no total without all ratings, instead of counting them as 0", () => {

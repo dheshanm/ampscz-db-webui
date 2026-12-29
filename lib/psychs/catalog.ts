@@ -198,6 +198,12 @@ export const FREQUENCIES = [
 export const SCORE_KEYS = ["psychs", "sips", "caarms"] as const;
 export type ScoreKey = (typeof SCORE_KEYS)[number];
 
+export interface ScorePart {
+  /** "P1", "UTC" */
+  code: string;
+  label: string;
+}
+
 export interface Score {
   label: string;
   max: number;
@@ -206,7 +212,7 @@ export interface Score {
   /** The highest value of each group of symptoms is added up. */
   groups: number[][];
   /** What the interview calls each group. Its own numbers, not those of the PSYCHS. */
-  parts?: { code: string; label: string }[];
+  parts?: ScorePart[];
   /** Severity × frequency instead of severity. */
   timesFrequency?: boolean;
 }
