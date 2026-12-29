@@ -66,9 +66,15 @@ CREATE SCHEMA IF NOT EXISTS webui AUTHORIZATION webui_rw;
 cd /opt/ampscz-db-webui && git pull && deploy/build.sh && systemctl restart ampscz-db-webui
 ```
 
+The version is the commit's date and hash, like `2026.12.29-7916ce2`: `git show 7916ce2` is the code. The app shows it at the bottom of the sidebar and on the sign-in page, and logs it at every start. On the server:
+
+```bash
+podman exec ampscz-db-webui printenv APP_VERSION
+```
+
 ## Start over with empty flags and notes
 
-Deletes everything users wrote, for good. **Needed once for the version that replaced the first migrations with `0001_users_flags_notes`**: on the older tables, it shows no flags or notes.
+Deletes everything users wrote, for good. This was needed once, when `0001_users_flags_notes` replaced the first migrations, and was done on 2026-12-29.
 
 ```bash
 cd /opt/ampscz-db-webui && git pull && deploy/build.sh
@@ -84,8 +90,8 @@ systemctl start ampscz-db-webui                          # makes the new tables
 ## Roll back
 
 ```bash
-podman images ampscz-db-webui                                              # tags are commit hashes
-podman tag localhost/ampscz-db-webui:<hash> localhost/ampscz-db-webui:current
+podman images ampscz-db-webui                                              # tags are versions (until 2026-12-29: only the hash)
+podman tag localhost/ampscz-db-webui:<version> localhost/ampscz-db-webui:current
 systemctl restart ampscz-db-webui
 ```
 

@@ -25,6 +25,9 @@ RUN addgroup -S app && adduser -S app -G app
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
 COPY --from=build --chown=app:app /app/public ./public
+# Last, so that a new version doesn't repeat the steps above. Shown in the sidebar.
+ARG APP_VERSION
+ENV APP_VERSION=$APP_VERSION
 USER app
 EXPOSE 3000
 CMD ["node", "server.js"]

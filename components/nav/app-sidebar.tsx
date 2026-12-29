@@ -50,15 +50,11 @@ function NavItems({ active }: { active: (href: string) => boolean }) {
 
 function ActiveNavItems() {
   const pathname = usePathname();
-  return (
-    <NavItems
-      active={(href) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`))}
-    />
-  );
+  return <NavItems active={(href) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`))} />;
 }
 
-/** `userCard` comes from the layout, because only the server can read the session. */
-export function AppSidebar({ userCard }: { userCard: ReactNode }) {
+/** `userCard` and `version` come from the layout, because only the server can read the session and the settings. */
+export function AppSidebar({ userCard, version }: { userCard: ReactNode; version: ReactNode }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -96,6 +92,7 @@ export function AppSidebar({ userCard }: { userCard: ReactNode }) {
           <ThemeToggle />
           <SidebarMenuItem>{userCard}</SidebarMenuItem>
         </SidebarMenu>
+        <div className="flex px-2 group-data-[collapsible=icon]:hidden">{version}</div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

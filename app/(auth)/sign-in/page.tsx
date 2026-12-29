@@ -2,6 +2,7 @@ import { Database } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { Version } from "@/components/nav/version";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { readAuthConfig, safeNextPath } from "@/lib/auth-config";
 import { getViewer } from "@/lib/session";
@@ -13,7 +14,7 @@ type Props = Pick<PageProps<"/sign-in">, "searchParams">;
 
 export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   return (
-    <main className="flex min-h-svh items-center justify-center p-4">
+    <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <div className="mb-2 flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
@@ -30,6 +31,7 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
           </Suspense>
         </CardContent>
       </Card>
+      <Version />
     </main>
   );
 }
@@ -43,10 +45,6 @@ async function SignIn({ searchParams }: Props) {
   if (!signInRequired || user) redirect(next);
 
   return (
-    <SignInButton
-      next={next}
-      providerName={readAuthConfig(process.env)?.providerName ?? ""}
-      errorCode={one("error") ?? null}
-    />
+    <SignInButton next={next} providerName={readAuthConfig(process.env)?.providerName ?? ""} errorCode={one("error") ?? null} />
   );
 }
