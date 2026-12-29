@@ -19,4 +19,5 @@ export interface SubjectView {
 export const SUBJECT_VIEWS: SubjectView[] = [
   { key: "records", label: "Record status", href: (id, scope) => routes.subject(id, scope) },
   { key: "medications", label: "Medications", href: (id, scope) => routes.medications(id, scope) },
+  { key: "diagnoses", label: "Diagnoses", href: (id, scope) => routes.diagnoses(id, scope) },
 ];

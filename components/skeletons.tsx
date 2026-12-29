@@ -250,6 +250,19 @@ export function FormSkeleton() {
   );
 }
 
+export function DiagnosesSkeleton() {
+  return (
+    <Loading>
+      <SubjectTabsSkeleton activeView="diagnoses" />
+      <div className="mb-2 flex items-center gap-4">
+        <Skeleton className="h-6 w-24" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+      </div>
+      <Rows columns={["Diagnosis", null, null, null]} rows={8} />
+    </Loading>
+  );
+}
+
 export function LongitudinalSkeleton() {
   return (
     <Loading>
