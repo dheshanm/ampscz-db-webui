@@ -114,8 +114,12 @@ function FlaggedSubjects({ subjects, marks }: { subjects: SubjectSummary[]; mark
   return (
     <section className="space-y-3">
       <div className="flex items-baseline gap-2">
-        <h2 className="text-base font-medium">Flagged subjects</h2>
-        <span className="text-sm text-muted-foreground tabular-nums">{flagged.length}</span>
+        <h2 className="text-base font-medium">
+          <Link href="/subjects?mark=flagged" className="group/flagged">
+            <span className="group-hover/flagged:underline">Flagged subjects</span>{" "}
+            <span className="ml-1 text-sm font-normal text-muted-foreground tabular-nums">{flagged.length}</span>
+          </Link>
+        </h2>
         {flagged.length > FLAGS_SHOWN && (
           <Link href="/subjects?mark=flagged" className="ml-auto text-sm text-primary hover:underline">
             Show all
@@ -156,7 +160,7 @@ function FlaggedSubjects({ subjects, marks }: { subjects: SubjectSummary[]; mark
 function Stat({ label, value, href, sub }: { label: string; value: number; href: string; sub?: string }) {
   return (
     <Link href={href}>
-      <Card className="transition-colors hover:bg-muted/40">
+      <Card className="h-full transition-colors hover:bg-muted/40">
         <CardHeader className="pb-1">
           <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
         </CardHeader>

@@ -395,7 +395,8 @@ export function OverviewSkeleton() {
               <Skeleton className="h-4 w-20" />
             </CardHeader>
             <CardContent>
-              <Skeleton className="h-9 w-24" />
+              {/* As high as the cards of the networks, which have a second line */}
+              <Skeleton className="mb-4 h-9 w-24" />
             </CardContent>
           </Card>
         ))}
