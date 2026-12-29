@@ -3,18 +3,21 @@
 import { Flag, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { addComment } from "@/lib/annotations/actions";
+import { addComment, addFlagNote, clearFlag, flagSubject, restoreFlag } from "@/lib/annotations/actions";
+import type { FlagMark } from "@/lib/annotations/marks";
+import type { CommentText } from "@/lib/annotations/comment-text";
 import { type VariableKey, variableLabel } from "@/lib/annotations/refs";
 import { isAbout, type ThreadFlag, type ThreadItem } from "@/lib/annotations/thread";
 import { fmtLocalTime } from "@/lib/format";
 import { withoutScope } from "@/lib/routes";
 import { Comment } from "./comment";
-import { COMMENTS_PANEL_ID, type Thread, useComments, useVariableComments } from "./comments-provider";
+import { CLEAR_FLAG_ID, COMMENTS_PANEL_ID, type Thread, useComments, useVariableComments } from "./comments-provider";
 import { save } from "./save";
 
 /** The editor is large, so it is only loaded once someone opens the panel. */
@@ -46,10 +49,10 @@ export function CommentsPanel() {
 }
 
 function OpenPanel({ subjectId, linked }: { subjectId: string; linked: number | null }) {
-  const { setOpen, shown } = useComments();
-  // Opening the panel puts the cursor in the text box. Going to another subject must not: the next
+  const { setOpen, shown, toWrite } = useComments();
+  // Opening the panel puts the cursor in the text box, unless it is to read. Going to another subject must not: the next
   // j or k would be typed into it.
-  const [focusFor, setFocusFor] = useState<string | null>(subjectId);
+  const [focusFor, setFocusFor] = useState(toWrite ? subjectId : null);
   if (focusFor !== null && focusFor !== subjectId) setFocusFor(null);
 
   return (
@@ -80,32 +83,58 @@ function OpenPanel({ subjectId, linked }: { subjectId: string; linked: number | 
   );
 }
 
-function ThreadView({ subjectId, thread, viewerId, linked, focus }: Thread & { linked: number | null; focus: boolean }) {
+function ThreadView({ subjectId, flag, thread, viewerId, linked, focus }: Thread & { linked: number | null; focus: boolean }) {
   const { setOpen, drafts, about, setAbout, focusRequest } = useComments();
   const { countOn } = useVariableComments();
-  const variable = about[subjectId];
+  const target = about[subjectId];
+  const variable = target?.kind === "variable" ? target : undefined;
+  // Someone else may have flagged it or written why since the button was clicked.
+  const flagging = target?.kind === "flag" && !flag;
+  const addingWhy = target?.kind === "flag" && !!flag && !flag.note;
   const onVariable = variable ? countOn(variable) : 0;
   const here = withoutScope(usePathname(), useSearchParams().toString());
 
+  const [label, submitLabel] = flagging
+    ? ["Why? (optional)", "Flag"]
+    : addingWhy
+      ? ["Why is it flagged?", "Add"]
+      : ["Write a comment. @ mentions a medication or variable", "Comment"];
+
+  const send = (text: CommentText) => {
+    if (flagging) return flagSubject(subjectId, text.body.trim() === "" ? null : text, here);
+    if (addingWhy) return addFlagNote(subjectId, text, here);
+    return addComment(subjectId, text, variable ?? null, here);
+  };
+
   return (
     <>
+      {flag && <FlagStatus subjectId={subjectId} flag={flag} canWrite={viewerId !== null} />}
       <Items thread={thread} viewerId={viewerId} linked={linked} variable={variable} />
       <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-2 border-t p-4">
         {viewerId === null ? (
           <p className="text-sm text-muted-foreground">Sign out and in again to write a comment.</p>
         ) : (
           <>
-            {variable && (
+            {(variable || flagging || addingWhy) && (
               <div className="grid gap-0.5 rounded-lg bg-muted/60 py-1.5 pr-1.5 pl-2.5 text-xs">
                 <div className="flex items-center gap-1">
                   <span className="min-w-0 flex-1 wrap-anywhere">
-                    On <span className="font-mono font-medium">{variableLabel(variable)}</span>
+                    {variable ? (
+                      <>
+                        On <span className="font-mono font-medium">{variableLabel(variable)}</span>
+                      </>
+                    ) : (
+                      <>
+                        {flagging ? "Flag" : "Why"} <span className="font-mono font-medium">{subjectId}</span>
+                        {flagging ? ", for everyone to see" : " is flagged"}
+                      </>
+                    )}
                   </span>
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    aria-label="Comment on the subject instead"
-                    title="Comment on the subject instead"
+                    aria-label={flagging ? "Only comment, without flagging" : "Comment on the subject instead"}
+                    title={flagging ? "Only comment, without flagging" : "Comment on the subject instead"}
                     onClick={() => setAbout(subjectId, undefined)}
                   >
                     <X />
@@ -123,11 +152,12 @@ function ThreadView({ subjectId, thread, viewerId, linked, focus }: Thread & { l
               initial={drafts.get(subjectId)}
               focusRequest={focusRequest}
               onEscape={() => setOpen(false)}
-              label="Write a comment. @ mentions a medication or variable"
-              submitLabel="Comment"
+              label={label}
+              submitLabel={submitLabel}
+              allowEmpty={flagging}
               onChange={(doc) => drafts.set(subjectId, doc)}
               onSubmit={async (text) => {
-                const saved = await save(addComment(subjectId, text, variable ?? null, here));
+                const saved = await save(send(text));
                 if (saved) {
                   drafts.delete(subjectId);
                   setAbout(subjectId, undefined);
@@ -139,6 +169,45 @@ function ThreadView({ subjectId, thread, viewerId, linked, focus }: Thread & { l
         )}
       </div>
     </>
+  );
+}
+
+/** That the subject is flagged, above everything else. The note is in the thread, with the other comments. */
+function FlagStatus({ subjectId, flag, canWrite }: { subjectId: string; flag: FlagMark; canWrite: boolean }) {
+  const { write } = useComments();
+  const [pending, startTransition] = useTransition();
+
+  const clear = () =>
+    startTransition(async () => {
+      if (!(await save(clearFlag(subjectId)))) return;
+      toast(`Flag of ${subjectId} cleared`, {
+        action: { label: "Undo", onClick: () => void save(restoreFlag(subjectId)) },
+      });
+    });
+
+  return (
+    <div className="grid shrink-0 gap-2 border-b bg-muted/40 px-4 py-2.5 text-xs">
+      <p className="flex items-start gap-2">
+        <Flag className="mt-0.5 size-3 shrink-0 fill-current" aria-hidden />
+        <span className="min-w-0 wrap-anywhere">
+          <span className="font-medium">Flagged by {flag.by}</span>
+          <span className="text-muted-foreground tabular-nums"> · {fmtLocalTime(flag.at)}</span>
+        </span>
+      </p>
+      {canWrite && (
+        <div className="flex gap-2">
+          <Button id={CLEAR_FLAG_ID} variant="outline" size="xs" disabled={pending} onClick={clear}>
+            {pending && <Spinner />}
+            Clear flag
+          </Button>
+          {!flag.note && (
+            <Button variant="ghost" size="xs" onClick={() => write(subjectId, { kind: "flag" })}>
+              Say why
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -211,7 +280,7 @@ function FlagChange({ flag }: { flag: ThreadFlag }) {
     <p className="flex items-start gap-2 px-2 py-1 text-xs text-muted-foreground">
       <Flag className={flag.set ? "mt-0.5 size-3 shrink-0 fill-current" : "mt-0.5 size-3 shrink-0"} aria-hidden />
       <span>
-        {flag.set ? "Flagged for review" : "Flag cleared"} by {flag.by} · {fmtLocalTime(flag.at)}
+        {flag.set ? "Flagged" : "Flag cleared"} by {flag.by} · {fmtLocalTime(flag.at)}
       </span>
     </p>
   );

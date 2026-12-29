@@ -14,9 +14,11 @@ export interface ThreadComment {
   path: string;
   at: string;
   editedAt: string | null;
+  /** Says why the subject is or was flagged: written while setting the flag, or added to it later. */
+  flagNote: "set" | "added" | null;
 }
 
-/** Someone set or cleared the flag. */
+/** Someone set the flag without a note, or cleared it. */
 export interface ThreadFlag {
   kind: "flag";
   id: string;
@@ -26,6 +28,37 @@ export interface ThreadFlag {
 }
 
 export type ThreadItem = ThreadComment | ThreadFlag;
+
+export interface FlagRecord {
+  id: number;
+  by: string;
+  byId: string;
+  at: string;
+  clearedBy: string | null;
+  clearedAt: string | null;
+  commentId: number | null;
+}
+
+/**
+ * Comments and flags in one list. Setting a flag with a note is one entry, not two: both were saved
+ * in one transaction, and so have the same time.
+ */
+export function toThread(comments: Omit<ThreadComment, "flagNote">[], flags: FlagRecord[]): ThreadItem[] {
+  const flagOf = new Map(flags.flatMap((f) => (f.commentId === null ? [] : [[f.commentId, f]])));
+  const setWith = new Set<number>();
+  const items: ThreadItem[] = comments.map((c) => {
+    const flag = flagOf.get(c.id);
+    if (!flag) return { ...c, flagNote: null };
+    if (flag.at !== c.at || flag.byId !== c.authorId) return { ...c, flagNote: "added" };
+    setWith.add(flag.id);
+    return { ...c, flagNote: "set" };
+  });
+  for (const f of flags) {
+    if (!setWith.has(f.id)) items.push({ kind: "flag", id: `flag-${f.id}`, set: true, by: f.by, at: f.at });
+    if (f.clearedAt) items.push({ kind: "flag", id: `clear-${f.id}`, set: false, by: f.clearedBy ?? "", at: f.clearedAt });
+  }
+  return items.sort((a, b) => a.at.localeCompare(b.at));
+}
 
 type VisitVariable = Pick<VariableKey, "event" | "field">;
 

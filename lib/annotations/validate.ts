@@ -3,7 +3,6 @@ import { z } from "zod";
 import { safeNextPath } from "../auth-config";
 import { MENTION_CHAR } from "./comment-text";
 
-export const CAPTION_MAX = 200;
 export const COMMENT_MAX = 4000;
 
 const subjectId = z.string().min(1).max(50);
@@ -14,8 +13,6 @@ export function isPageOf(subjectId: string, path: string): boolean {
   const base = `/subjects/${subjectId}`;
   return path === base || path.startsWith(`${base}/`) || path.startsWith(`${base}?`);
 }
-
-export const flagInput = z.object({ subjectId, on: z.boolean() });
 
 export const subjectInput = z.object({ subjectId });
 
@@ -50,23 +47,20 @@ const REFS_MESSAGE = "The mentions don't match the text.";
 
 const commentId = z.int().positive();
 
+const path = z.string().max(2000);
+const onItsPage = (v: { subjectId: string; path: string }) => isPageOf(v.subjectId, v.path);
+const PATH_MESSAGE = "That page isn't about this subject.";
+
 export const commentInput = z
-  .object({ subjectId, body, refs, about: variableKey.nullable(), path: z.string().max(2000) })
+  .object({ subjectId, body, refs, about: variableKey.nullable(), path })
   .refine(oneRefEach, REFS_MESSAGE)
-  .refine((v) => isPageOf(v.subjectId, v.path), "That page isn't about this subject.");
+  .refine(onItsPage, PATH_MESSAGE);
+
+/** A flag, with or without a note. */
+export const flagInput = z
+  .object({ subjectId, note: z.object({ body, refs }).refine(oneRefEach, REFS_MESSAGE).nullable(), path })
+  .refine(onItsPage, PATH_MESSAGE);
 
 export const editInput = z.object({ commentId, body, refs }).refine(oneRefEach, REFS_MESSAGE);
 
 export const commentIdInput = z.object({ commentId });
-
-export const featureInput = z
-  .object({
-    subjectId,
-    caption: z
-      .string()
-      .trim()
-      .min(1, "Say what the subject is an example of.")
-      .max(CAPTION_MAX, `Use at most ${CAPTION_MAX} characters.`),
-    path: z.string().max(2000),
-  })
-  .refine((v) => isPageOf(v.subjectId, v.path), "That page isn't about this subject.");

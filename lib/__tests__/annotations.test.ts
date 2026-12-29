@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
-import { commentToDoc, docToComment, MENTION_CHAR as M, splitMentions } from "../annotations/comment-text";
+import { commentLine, commentToDoc, docToComment, MENTION_CHAR as M, splitMentions } from "../annotations/comment-text";
 import { type MedRow, toTimelineRows } from "../medications";
 import { MIGRATIONS } from "../annotations/migrations";
 import { pageLabel } from "../annotations/page-label";
@@ -16,8 +16,8 @@ import {
   suggestionFor,
 } from "../annotations/refs";
 import { annotationSchema } from "../annotations/schema-name";
-import { initials } from "../annotations/thread";
-import { COMMENT_MAX, commentInput, editInput, featureInput, isPageOf } from "../annotations/validate";
+import { type FlagRecord, initials, type ThreadComment, toThread } from "../annotations/thread";
+import { COMMENT_MAX, commentInput, editInput, flagInput, isPageOf } from "../annotations/validate";
 import type { SubjectSummary } from "../queries/subjects";
 import { pickScope, routes, pickMed, scopeQuery, withoutScope, withScope } from "../routes";
 import { neighborsOf, scopeSubjects } from "../subject-scope";
@@ -66,13 +66,55 @@ describe("isPageOf", () => {
   });
 });
 
-describe("featureInput", () => {
-  const input = { subjectId: "AB1", caption: "  Dose changes ", path: "/subjects/AB1" };
-  it("trims the caption, and needs one of a reasonable length", () => {
-    expect(featureInput.parse(input).caption).toBe("Dose changes");
-    expect(featureInput.safeParse({ ...input, caption: "  " }).success).toBe(false);
-    expect(featureInput.safeParse({ ...input, caption: "x".repeat(201) }).success).toBe(false);
-    expect(featureInput.safeParse({ ...input, path: "/subjects/AB2" }).success).toBe(false);
+describe("flagInput", () => {
+  const input = { subjectId: "AB1", note: null, path: "/subjects/AB1" };
+  const ok = (over: object) => flagInput.safeParse({ ...input, ...over }).success;
+  it("needs no note, but a valid one if there is one", () => {
+    expect(ok({})).toBe(true);
+    expect(flagInput.parse({ ...input, note: { body: "  Dose changes ", refs: [] } }).note?.body).toBe("Dose changes");
+    expect(ok({ note: { body: "  ", refs: [] } })).toBe(false);
+    expect(ok({ note: { body: "x".repeat(COMMENT_MAX + 1), refs: [] } })).toBe(false);
+    expect(ok({ note: { body: `see ${M}`, refs: [] } })).toBe(false);
+    expect(ok({ note: { body: `see ${M}`, refs: [{ kind: "drug", medId: 1 }] } })).toBe(true);
+    expect(ok({ path: "/subjects/AB2" })).toBe(false);
+  });
+});
+
+describe("commentLine", () => {
+  it("is one line, with the names of the mentions", () => {
+    expect(commentLine(`Why\n\n${M} and  ${M}?`, ["lithium", "x · y"])).toBe("Why @lithium and @x · y?");
+    expect(commentLine(`lost ${M}`, [])).toBe("lost");
+  });
+});
+
+describe("toThread", () => {
+  const comment = (id: number, at: string, authorId = "a") => ({ kind: "comment", id, at, authorId }) as ThreadComment;
+  const flag = (over: Partial<FlagRecord>): FlagRecord => ({
+    ...{ id: 1, by: "Ada", byId: "a", at: "2026-01-01", clearedBy: null, clearedAt: null, commentId: null },
+    ...over,
+  });
+  const short = (comments: ThreadComment[], flags: FlagRecord[]) =>
+    toThread(comments, flags).map((t) => (t.kind === "flag" ? t.id : `${t.id}:${t.flagNote}`));
+
+  it("shows a flag and the note written with it as one entry", () => {
+    expect(short([comment(5, "2026-01-01")], [flag({ commentId: 5 })])).toEqual(["5:set"]);
+    expect(short([], [flag({})])).toEqual(["flag-1"]);
+  });
+
+  it("keeps both if the note was added later, or by someone else", () => {
+    expect(short([comment(5, "2026-01-02")], [flag({ commentId: 5 })])).toEqual(["flag-1", "5:added"]);
+    expect(short([comment(5, "2026-01-01", "b")], [flag({ commentId: 5 })]).sort()).toEqual(["5:added", "flag-1"]);
+  });
+
+  it("keeps what happened to cleared flags, among the other comments", () => {
+    const cleared = flag({ commentId: 5, clearedAt: "2026-01-03", clearedBy: "Bob" });
+    const again = flag({ id: 2, at: "2026-01-04" });
+    expect(short([comment(5, "2026-01-01"), comment(6, "2026-01-02")], [cleared, again])).toEqual([
+      "5:set",
+      "6:null",
+      "clear-1",
+      "flag-2",
+    ]);
   });
 });
 
@@ -80,7 +122,7 @@ describe("mark in the URL", () => {
   it("is carried from page to page, unless it is unknown", () => {
     expect(pickScope({ mark: "flagged", site: "AB" })).toMatchObject({ mark: "flagged", site: "AB" });
     expect(routes.medications("AB1", pickScope({ mark: "flagged" }))).toBe("/subjects/AB1/medications?mark=flagged");
-    expect(scopeQuery(pickScope({ mark: "other" }))).toBe("");
+    for (const mark of ["other", "featured"]) expect(scopeQuery(pickScope({ mark }))).toBe("");
   });
 
   it("is left out of links to a page, with the rest of the list", () => {
@@ -101,14 +143,13 @@ describe("mark in the URL", () => {
 
 describe("marked subjects", () => {
   const all = ["A1", "A2", "A3", "B1", "B2"].map((id) => ({ id, siteId: id[0] }) as SubjectSummary);
-  const flag = { by: "Alice", at: "2026-12-28T00:00:00.000Z" };
-  const marks = { flags: { A1: flag, A3: flag, B2: flag }, featured: {}, comments: {} };
+  const flag = { by: "Alice", at: "2026-12-28T00:00:00.000Z", note: null };
+  const marks = { flags: { A1: flag, A3: flag, B2: flag }, comments: {} };
   const ids = (list: { id: string }[]) => list.map((s) => s.id);
 
   it("combine with the other filters", () => {
     expect(ids(scopeSubjects(all, { mark: "flagged" }, marks))).toEqual(["A1", "A3", "B2"]);
     expect(ids(scopeSubjects(all, { mark: "flagged", site: "A" }, marks))).toEqual(["A1", "A3"]);
-    expect(ids(scopeSubjects(all, { mark: "featured" }, marks))).toEqual([]);
   });
 
   it("are none, not all, when the marks can't be read", () => {

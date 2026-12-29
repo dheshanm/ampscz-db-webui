@@ -14,7 +14,7 @@ import { keyToRow, rowToKey } from "./ref-rows";
 import { type RefKey, refId, type VariableKey } from "./refs";
 import type { AnnotationsDB, CommentRefsTable } from "./tables";
 import { type Author, saveUser } from "./users";
-import { commentIdInput, commentInput, editInput, featureInput, flagInput, subjectInput } from "./validate";
+import { commentIdInput, commentInput, editInput, flagInput, subjectInput } from "./validate";
 
 /** `error` is for the user. */
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -53,21 +53,43 @@ async function write<T extends { subjectId?: string; commentId?: number }>(
   return { ok: true };
 }
 
-/** Takes the wanted state instead of toggling: two people clicking at once don't undo each other. */
-export async function setFlag(subjectId: string, on: boolean): Promise<ActionResult> {
-  return write(flagInput, { subjectId, on }, (trx, v, author) =>
-    v.on
-      ? trx
-          .insertInto("flags")
-          .values({ subject_id: v.subjectId, flagged_by: author.id })
-          .onConflict((oc) => oc.column("subject_id").where("cleared_at", "is", null).doNothing())
-          .execute()
-      : trx
-          .updateTable("flags")
-          .set({ cleared_by: author.id, cleared_at: sql`now()` })
-          .where("subject_id", "=", v.subjectId)
-          .where("cleared_at", "is", null)
-          .execute(),
+/** If someone else flagged it in the meantime, it is still their flag. */
+export async function flagSubject(subjectId: string, note: CommentText | null, path: string): Promise<ActionResult> {
+  return write(flagInput, { subjectId, note, path }, async (trx, v, author) => {
+    await trx
+      .insertInto("flags")
+      .values({ subject_id: v.subjectId, flagged_by: author.id })
+      .onConflict((oc) => oc.column("subject_id").where("cleared_at", "is", null).doNothing())
+      .execute();
+    if (v.note) await insertFlagNote(trx, { ...v.note, subjectId: v.subjectId, path: v.path }, author);
+  });
+}
+
+/** Anyone can say why a subject is flagged, if nobody has yet. */
+export async function addFlagNote(subjectId: string, { body, refs }: CommentText, path: string): Promise<ActionResult> {
+  return write(commentInput, { subjectId, body, refs, about: null, path }, insertFlagNote);
+}
+
+/** Only a comment if the flag has another note or was cleared in the meantime: no text is lost. */
+async function insertFlagNote(trx: Transaction<AnnotationsDB>, note: NewComment, author: Author) {
+  const id = await insertComment(trx, note, author);
+  await trx
+    .updateTable("flags")
+    .set({ comment_id: id })
+    .where("subject_id", "=", note.subjectId)
+    .where("cleared_at", "is", null)
+    .where("comment_id", "is", null)
+    .execute();
+}
+
+export async function clearFlag(subjectId: string): Promise<ActionResult> {
+  return write(subjectInput, { subjectId }, (trx, v, author) =>
+    trx
+      .updateTable("flags")
+      .set({ cleared_by: author.id, cleared_at: sql`now()` })
+      .where("subject_id", "=", v.subjectId)
+      .where("cleared_at", "is", null)
+      .execute(),
   );
 }
 
@@ -86,30 +108,6 @@ export async function restoreFlag(subjectId: string): Promise<ActionResult> {
   );
 }
 
-/** Also changes the caption or page of a subject that is featured already. */
-export async function featureSubject(subjectId: string, caption: string, path: string): Promise<ActionResult> {
-  return write(featureInput, { subjectId, caption, path }, async (trx, v, author) => {
-    await closeFeatured(trx, v.subjectId, author);
-    await trx
-      .insertInto("featured")
-      .values({ subject_id: v.subjectId, caption: v.caption, path: v.path, featured_by: author.id })
-      .execute();
-  });
-}
-
-export async function unfeatureSubject(subjectId: string): Promise<ActionResult> {
-  return write(subjectInput, { subjectId }, (trx, v, author) => closeFeatured(trx, v.subjectId, author));
-}
-
-async function closeFeatured(trx: Transaction<AnnotationsDB>, subjectId: string, author: Author) {
-  await trx
-    .updateTable("featured")
-    .set({ removed_by: author.id, removed_at: sql`now()` })
-    .where("subject_id", "=", subjectId)
-    .where("removed_at", "is", null)
-    .execute();
-}
-
 /** `about`: the variable it was written beside, if any. `path`: the page it is written on. */
 export async function addComment(
   subjectId: string,
@@ -117,14 +115,23 @@ export async function addComment(
   about: VariableKey | null,
   path: string,
 ): Promise<ActionResult> {
-  return write(commentInput, { subjectId, body, refs, about, path }, async (trx, v, author) => {
-    const { id } = await trx
-      .insertInto("comments")
-      .values({ subject_id: v.subjectId, author_id: author.id, body: v.body, path: v.path })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    await insertRefs(trx, id, v.subjectId, v.about ? [{ key: v.about, position: 0 }, ...inText(v.refs)] : inText(v.refs));
-  });
+  return write(commentInput, { subjectId, body, refs, about, path }, insertComment);
+}
+
+interface NewComment extends CommentText {
+  subjectId: string;
+  about?: VariableKey | null;
+  path: string;
+}
+
+async function insertComment(trx: Transaction<AnnotationsDB>, c: NewComment, author: Author): Promise<number> {
+  const { id } = await trx
+    .insertInto("comments")
+    .values({ subject_id: c.subjectId, author_id: author.id, body: c.body, path: c.path })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  await insertRefs(trx, id, c.subjectId, c.about ? [{ key: c.about, position: 0 }, ...inText(c.refs)] : inText(c.refs));
+  return id;
 }
 
 /** Mentions are replaced. What the comment is about stays. */
@@ -193,11 +200,12 @@ async function insertRefs(
     .execute();
 }
 
-/** Hides it. The row stays. */
+/** Hides it. The row stays. A flag that it was the note of stays too, and can get another one. */
 export async function deleteComment(commentId: number): Promise<ActionResult> {
-  return write(commentIdInput, { commentId }, (trx, v, author) =>
-    changeOwnComment(trx, v.commentId, author, { deleted_at: sql<Date>`now()` }),
-  );
+  return write(commentIdInput, { commentId }, async (trx, v, author) => {
+    await changeOwnComment(trx, v.commentId, author, { deleted_at: sql<Date>`now()` });
+    await trx.updateTable("flags").set({ comment_id: null }).where("comment_id", "=", v.commentId).execute();
+  });
 }
 
 async function changeOwnComment(

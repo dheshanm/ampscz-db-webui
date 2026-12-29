@@ -38,6 +38,20 @@ export function splitMentions<T>(text: string, refs: T[]): (string | T)[] {
     .filter((p) => p !== "");
 }
 
+/** On one line without links, for lists. `labels`: of the mentions, in order. */
+export function commentLine(body: string, labels: string[]): string {
+  const parts = splitMentions(
+    body,
+    labels.map((label) => ({ label })),
+  );
+  return parts
+    .map((p) => (typeof p === "string" ? p : `@${p.label}`))
+    .join("")
+    .replaceAll(MENTION_CHAR, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function commentToDoc(body: string, refs: { key: RefKey; label: string; family?: string | null }[]): JSONContent {
   let used = 0;
   const line = (text: string): JSONContent => {

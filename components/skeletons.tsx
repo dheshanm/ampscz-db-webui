@@ -325,7 +325,10 @@ export function SubjectsSkeleton() {
     <Loading className="space-y-3">
       <Controls widths={["w-48", "w-44", "w-44", "w-44", "w-44"]} />
       <Skeleton className="h-5 w-40" />
-      <Rows columns={["Subject", "Network", "Site", "Cohort", "Marks", "Form records", "Last source update"]} rows={18} />
+      <Rows
+        columns={["Subject", "Network", "Site", "Cohort", "Flag, comments", "Form records", "Last source update"]}
+        rows={18}
+      />
     </Loading>
   );
 }
@@ -385,8 +388,8 @@ export function FormDetailSkeleton() {
 export function OverviewSkeleton() {
   return (
     <Loading className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {range(6).map((i) => (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {range(5).map((i) => (
           <Card key={i}>
             <CardHeader className="pb-1">
               <Skeleton className="h-4 w-20" />

@@ -1,4 +1,4 @@
-import { Flag, MessageSquare, Star } from "lucide-react";
+import { Flag, MessageSquare } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "@/components/nav/app-link";
 import { Reveal } from "@/components/reveal";
@@ -65,7 +65,7 @@ async function SubjectsContent({ searchParams }: Pick<PageProps<"/subjects">, "s
               <th className="px-3 py-2 font-medium">Network</th>
               <th className="px-3 py-2 font-medium">Site</th>
               <th className="px-3 py-2 font-medium">Cohort</th>
-              <th className="px-3 py-2 font-medium">Marks</th>
+              <th className="px-3 py-2 font-medium">Flag, comments</th>
               <th className="px-3 py-2 text-right font-medium">Form records</th>
               <th className="px-3 py-2 font-medium">Last source update</th>
             </tr>
@@ -107,14 +107,17 @@ async function SubjectsContent({ searchParams }: Pick<PageProps<"/subjects">, "s
 
 function SubjectMarkIcons({ id, marks }: { id: string; marks: Marks | null }) {
   const flag = marks?.flags[id];
-  const featured = marks?.featured[id];
   const comments = marks?.comments[id];
   return (
     <span className="flex items-center gap-1.5">
       {flag && (
-        <span title={`Flagged for review by ${flag.by}`}>
-          <Flag className="size-3.5 fill-current" aria-hidden />
-          <span className="sr-only">Flagged for review by {flag.by}</span>
+        <span
+          className="flex min-w-0 items-center gap-1"
+          title={`Flagged by ${flag.by}${flag.note ? `: ${flag.note.text}` : ""}`}
+        >
+          <Flag className="size-3.5 shrink-0 fill-current" aria-hidden />
+          <span className="sr-only">Flagged{flag.note && ":"}</span>
+          {flag.note && <span className="max-w-64 truncate text-xs text-muted-foreground">{flag.note.text}</span>}
         </span>
       )}
       {comments && (
@@ -122,13 +125,6 @@ function SubjectMarkIcons({ id, marks }: { id: string; marks: Marks | null }) {
           <MessageSquare className="size-3.5" aria-hidden />
           {comments}
           <span className="sr-only">comments</span>
-        </span>
-      )}
-      {featured && (
-        <span className="flex min-w-0 items-center gap-1" title={`Featured by ${featured.by}: ${featured.caption}`}>
-          <Star className="size-3.5 shrink-0 fill-current" aria-hidden />
-          <span className="sr-only">Featured:</span>
-          <span className="max-w-48 truncate text-xs text-muted-foreground">{featured.caption}</span>
         </span>
       )}
     </span>
@@ -139,13 +135,8 @@ function NoSubjects({ mark, available }: { mark?: Mark; available: boolean }) {
   const [title, hint] = !mark
     ? ["No subjects match these filters", null]
     : !available
-      ? ["Marks can't be loaded right now", "Try again in a minute. The other filters still work."]
-      : mark === "flagged"
-        ? ["No flagged subjects match these filters", "Flag one for review with the flag next to its ID, on any of its pages."]
-        : [
-            "No featured subjects match these filters",
-            "Feature one as an example with the star next to its ID, on any of its pages.",
-          ];
+      ? ["Flags can't be loaded right now", "Try again in a minute. The other filters still work."]
+      : ["No flagged subjects match these filters", "Flag one with the button next to its ID, on any of its pages."];
   return (
     <Empty>
       <EmptyHeader>

@@ -10,4 +10,4 @@ try {
 }
 
 /** Not awaited, and no reason to stop: without its own tables, the app still shows the forms. Later uses try again. */
-annotationsReady().catch((error) => console.error("Flags, featured subjects and comments are unavailable:", error));
+annotationsReady().catch((error) => console.error("Flags and comments are unavailable:", error));

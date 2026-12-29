@@ -20,19 +20,8 @@ export interface FlagsTable {
   flagged_at: CreatedAt;
   cleared_by: string | null;
   cleared_at: Date | null;
-}
-
-/** Like flags: at most one open row per subject. A changed caption is a new row. */
-export interface FeaturedTable {
-  id: Generated<number>;
-  subject_id: string;
-  caption: string;
-  /** The page to show, e.g. the subject's Medications tab. */
-  path: string;
-  featured_by: string;
-  featured_at: CreatedAt;
-  removed_by: string | null;
-  removed_at: Date | null;
+  /** Why it was set: a comment, by whoever wrote one first. */
+  comment_id: number | null;
 }
 
 export interface CommentsTable {
@@ -68,11 +57,10 @@ export interface CommentRefsTable {
   read_at: Date | null;
 }
 
-/** Tables of the app's own schema, created by ./migrations. */
+/** Tables of the app's own schema, created by ./migrations. (`featured` is there too, but no longer used: see 0004.) */
 export interface AnnotationsDB {
   users: UsersTable;
   flags: FlagsTable;
-  featured: FeaturedTable;
   comments: CommentsTable;
   comment_refs: CommentRefsTable;
 }

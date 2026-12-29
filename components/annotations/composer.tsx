@@ -9,7 +9,7 @@ import { Text } from "@tiptap/extension-text";
 import { Placeholder, UndoRedo } from "@tiptap/extensions";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useParams, usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { type CSSProperties, useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
@@ -61,6 +61,7 @@ export default function Composer({
   initial,
   label,
   submitLabel,
+  allowEmpty = false,
   onSubmit,
   onChange,
   onCancel,
@@ -72,6 +73,8 @@ export default function Composer({
   /** Placeholder, and name for screen readers. */
   label: string;
   submitLabel: string;
+  /** Submits an empty text too. */
+  allowEmpty?: boolean;
   /** True if it was saved: the box is then emptied. */
   onSubmit: (comment: CommentText) => Promise<boolean>;
   onChange?: (doc: JSONContent) => void;
@@ -94,7 +97,8 @@ export default function Composer({
       Text,
       HardBreak,
       UndoRedo,
-      Placeholder.configure({ placeholder: label }),
+      // Only marks the empty box. The text is in the style below: it changes, and options are read once.
+      Placeholder,
       RefMention.configure({
         HTMLAttributes: { class: MENTION },
         renderHTML: ({ options, node }) => {
@@ -147,7 +151,7 @@ export default function Composer({
 
   const text = comment.body;
   const left = COMMENT_MAX - text.trim().length;
-  const canSubmit = !pending && text.trim() !== "" && left >= 0;
+  const canSubmit = !pending && (allowEmpty || text.trim() !== "") && left >= 0;
   const submit = () => {
     if (!canSubmit) return;
     startTransition(async () => {
@@ -161,10 +165,11 @@ export default function Composer({
         <div
           className={cn(
             "rounded-lg border border-input transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30",
-            // The placeholder is an attribute of the empty first line.
-            "[&_.is-editor-empty:first-child]:before:pointer-events-none [&_.is-editor-empty:first-child]:before:float-left [&_.is-editor-empty:first-child]:before:h-0 [&_.is-editor-empty:first-child]:before:text-muted-foreground [&_.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]",
+            // The placeholder, on the empty first line.
+            "[&_.is-editor-empty:first-child]:before:pointer-events-none [&_.is-editor-empty:first-child]:before:float-left [&_.is-editor-empty:first-child]:before:h-0 [&_.is-editor-empty:first-child]:before:text-muted-foreground [&_.is-editor-empty:first-child]:before:content-(--placeholder)",
             pending && "opacity-60",
           )}
+          style={{ "--placeholder": JSON.stringify(label) } as CSSProperties}
           // Before the editor, which would make it a line break.
           onKeyDownCapture={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {

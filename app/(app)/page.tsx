@@ -1,5 +1,6 @@
-import { Star } from "lucide-react";
+import { Flag } from "lucide-react";
 import { connection } from "next/server";
+import { LocalDate } from "@/components/local-date";
 import Link from "@/components/nav/app-link";
 import { Reveal } from "@/components/reveal";
 import { OverviewSkeleton } from "@/components/skeletons";
@@ -8,6 +9,7 @@ import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/comp
 import type { Marks } from "@/lib/annotations/marks";
 import { tryMarks } from "@/lib/queries/annotations";
 import { listSubjects, type SubjectSummary } from "@/lib/queries/subjects";
+import { routes } from "@/lib/routes";
 import { requireUser } from "@/lib/session";
 
 export default function OverviewPage() {
@@ -51,23 +53,16 @@ async function OverviewContent() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label="Subjects" value={subjects.length} href="/subjects" />
         <Stat label="CHR" value={chr} href="/subjects?cohort=CHR" />
         <Stat label="HC" value={hc} href="/subjects?cohort=HC" />
         {[...byNetwork].map(([n, c]) => (
           <Stat key={n} label={n} value={c.total} href={`/subjects?network=${n}`} sub={`${c.CHR} CHR · ${c.HC} HC`} />
         ))}
-        {marks && (
-          <Stat
-            label="Flagged for review"
-            value={subjects.filter((s) => marks.flags[s.id]).length}
-            href="/subjects?mark=flagged"
-          />
-        )}
       </div>
 
-      {marks && <FeaturedSubjects subjects={subjects} marks={marks} />}
+      {marks && <FlaggedSubjects subjects={subjects} marks={marks} />}
 
       <Card>
         <CardHeader>
@@ -106,29 +101,47 @@ async function OverviewContent() {
   );
 }
 
-/** Examples that people picked, newest first. Nothing if there are none. */
-function FeaturedSubjects({ subjects, marks }: { subjects: SubjectSummary[]; marks: Marks }) {
+const FLAGS_SHOWN = 6;
+
+/** The latest flags, with why they were set. Nothing if there are none. */
+function FlaggedSubjects({ subjects, marks }: { subjects: SubjectSummary[]; marks: Marks }) {
   const byId = new Map(subjects.map((s) => [s.id, s]));
-  const featured = Object.entries(marks.featured).flatMap(([id, f]) => {
+  const flagged = Object.entries(marks.flags).flatMap(([id, flag]) => {
     const subject = byId.get(id);
-    return subject ? [{ subject, ...f }] : [];
+    return subject ? [{ subject, ...flag }] : [];
   });
-  if (featured.length === 0) return null;
+  if (flagged.length === 0) return null;
   return (
     <section className="space-y-3">
-      <h2 className="text-base font-medium">Featured subjects</h2>
+      <div className="flex items-baseline gap-2">
+        <h2 className="text-base font-medium">Flagged subjects</h2>
+        <span className="text-sm text-muted-foreground tabular-nums">{flagged.length}</span>
+        {flagged.length > FLAGS_SHOWN && (
+          <Link href="/subjects?mark=flagged" className="ml-auto text-sm text-primary hover:underline">
+            Show all
+          </Link>
+        )}
+      </div>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {featured.map(({ subject: s, caption, path, by }) => (
+        {flagged.slice(0, FLAGS_SHOWN).map(({ subject: s, note, by, at }) => (
           <li key={s.id}>
             <Item asChild variant="outline" className="h-full items-start">
-              <Link href={path} title={`Featured by ${by}`}>
+              <Link href={routes.subject(s.id, { mark: "flagged" })}>
                 <ItemMedia variant="icon">
-                  <Star className="fill-current" aria-hidden />
+                  <Flag className="fill-current" aria-hidden />
                 </ItemMedia>
                 <ItemContent>
-                  <ItemTitle className="line-clamp-2">{caption}</ItemTitle>
+                  <ItemTitle
+                    className={note ? "line-clamp-2 wrap-anywhere" : "font-normal text-muted-foreground"}
+                    title={note?.text}
+                  >
+                    {note?.text ?? "No note"}
+                  </ItemTitle>
                   <ItemDescription>
                     <span className="font-mono">{s.id}</span> · {[s.siteName, s.cohort].filter(Boolean).join(" · ")}
+                  </ItemDescription>
+                  <ItemDescription className="text-xs">
+                    {by} · <LocalDate iso={at} />
                   </ItemDescription>
                 </ItemContent>
               </Link>

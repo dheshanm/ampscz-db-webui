@@ -6,13 +6,12 @@ import type { Scope } from "./routes";
 /** `marks` is only needed for `scope.mark`. Without it (they can't be read), nothing matches. */
 export function scopeSubjects(subjects: SubjectSummary[], scope: Scope & { q?: string }, marks: Marks | null): SubjectSummary[] {
   const q = scope.q?.trim().toUpperCase();
-  const marked = scope.mark && (scope.mark === "flagged" ? marks?.flags : marks?.featured);
   return subjects.filter(
     (s) =>
       (!scope.site || s.siteId === scope.site) &&
       (!scope.network || s.network === scope.network) &&
       (!scope.cohort || s.cohort === scope.cohort) &&
-      (!scope.mark || !!marked?.[s.id]) &&
+      (!scope.mark || !!marks?.flags[s.id]) &&
       (!q || s.id.includes(q)),
   );
 }

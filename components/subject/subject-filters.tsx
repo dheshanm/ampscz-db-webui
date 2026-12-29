@@ -16,13 +16,7 @@ export interface FilterOption {
 }
 
 /** URL-backed filters: the same `site/network/cohort/mark` params scope prev/next on subject pages. */
-export function SubjectFilters({
-  networks,
-  sites,
-}: {
-  networks: FilterOption[];
-  sites: FilterOption[];
-}) {
+export function SubjectFilters({ networks, sites }: { networks: FilterOption[]; sites: FilterOption[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -53,12 +47,7 @@ export function SubjectFilters({
         <Search className="absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Subject ID…" className="w-48 pl-8" />
       </div>
-      <FilterSelect
-        placeholder="All networks"
-        value={network}
-        options={networks}
-        onChange={(v) => set("network", v)}
-      />
+      <FilterSelect placeholder="All networks" value={network} options={networks} onChange={(v) => set("network", v)} />
       <FilterSelect
         placeholder="All sites"
         value={sp.get("site") ?? ""}
@@ -75,12 +64,9 @@ export function SubjectFilters({
         onChange={(v) => set("cohort", v)}
       />
       <FilterSelect
-        placeholder="Marked or not"
+        placeholder="Flagged or not"
         value={sp.get("mark") ?? ""}
-        options={[
-          { value: "flagged", label: "Flagged for review" },
-          { value: "featured", label: "Featured" },
-        ]}
+        options={[{ value: "flagged", label: "Flagged" }]}
         onChange={(v) => set("mark", v)}
       />
       {pending && <span className="text-xs text-muted-foreground">Updating…</span>}

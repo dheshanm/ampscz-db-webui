@@ -7,11 +7,11 @@ export interface Scope {
   site?: string;
   network?: string;
   cohort?: string;
-  /** Only subjects that someone flagged or featured. */
+  /** Only subjects that someone flagged. */
   mark?: Mark;
 }
 
-export const MARKS = ["flagged", "featured"] as const;
+export const MARKS = ["flagged"] as const;
 export type Mark = (typeof MARKS)[number];
 
 /** Query string carrying the subject-list scope used for prev/next navigation, and the linked variable. */

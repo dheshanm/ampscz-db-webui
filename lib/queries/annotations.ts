@@ -4,20 +4,24 @@ import { sql } from "kysely";
 import { cacheLife, cacheTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { annotationsDb } from "../annotations/db";
+import { commentLine } from "../annotations/comment-text";
 import type { Marks } from "../annotations/marks";
 import { annotationsReady } from "../annotations/migrate";
 import { rowToKey } from "../annotations/ref-rows";
 import type { ThreadRef } from "../annotations/refs";
-import type { ThreadItem } from "../annotations/thread";
+import { type ThreadItem, toThread } from "../annotations/thread";
 import { describeRefs } from "./comment-refs";
 
 /** Expired by every write (lib/annotations/actions.ts). */
 export const ANNOTATIONS_TAG = "annotations";
 
+/** Lists show the beginning of a flag's note, in characters. All of it is in the thread. */
+const NOTE_MAX = 300;
+
 /**
- * All open flags, featured subjects and numbers of comments. Cached like the forms data, because a request-time read would
- * stop subject pages from being prefetched. Writers see their change at once; others keep a page
- * they have already loaded for up to a minute (`stale`).
+ * All open flags and numbers of comments. Cached like the forms data, because a request-time read
+ * would stop subject pages from being prefetched. Writers see their change at once; others keep a
+ * page they have already loaded for up to a minute (`stale`).
  */
 export async function getMarks(): Promise<Marks> {
   "use cache";
@@ -25,19 +29,22 @@ export async function getMarks(): Promise<Marks> {
   cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
 
   await annotationsReady();
-  const [flags, featured, comments] = await Promise.all([
+  const [flags, labels, comments] = await Promise.all([
     annotationsDb
       .selectFrom("flags as f")
       .innerJoin("users as u", "u.id", "f.flagged_by")
-      .select(["f.subject_id", "f.flagged_at", "u.name"])
+      .leftJoin("comments as c", (join) => join.onRef("c.id", "=", "f.comment_id").on("c.deleted_at", "is", null))
+      .select(["f.subject_id", "f.flagged_at", "u.name", "c.id as note_id", "c.body"])
       .where("f.cleared_at", "is", null)
+      .orderBy("f.flagged_at", "desc")
       .execute(),
     annotationsDb
-      .selectFrom("featured as f")
-      .innerJoin("users as u", "u.id", "f.featured_by")
-      .select(["f.subject_id", "f.caption", "f.path", "f.featured_at", "u.name"])
-      .where("f.removed_at", "is", null)
-      .orderBy("f.featured_at", "desc")
+      .selectFrom("flags as f")
+      .innerJoin("comment_refs as r", "r.comment_id", "f.comment_id")
+      .select(["r.comment_id", "r.label"])
+      .where("f.cleared_at", "is", null)
+      .where("r.inline", "=", true)
+      .orderBy("r.position")
       .execute(),
     annotationsDb
       .selectFrom("comments")
@@ -46,10 +53,17 @@ export async function getMarks(): Promise<Marks> {
       .groupBy("subject_id")
       .execute(),
   ]);
+  const noteOf = (id: number | null, body: string | null) => {
+    if (id === null || body === null) return null;
+    const text = commentLine(
+      body,
+      labels.filter((l) => l.comment_id === id).map((l) => l.label),
+    );
+    return { id, text: text.length > NOTE_MAX ? `${text.slice(0, NOTE_MAX).trimEnd()}…` : text };
+  };
   return {
-    flags: Object.fromEntries(flags.map((f) => [f.subject_id, { by: f.name, at: f.flagged_at.toISOString() }])),
-    featured: Object.fromEntries(
-      featured.map((f) => [f.subject_id, { caption: f.caption, path: f.path, by: f.name, at: f.featured_at.toISOString() }]),
+    flags: Object.fromEntries(
+      flags.map((f) => [f.subject_id, { by: f.name, at: f.flagged_at.toISOString(), note: noteOf(f.note_id, f.body) }]),
     ),
     comments: Object.fromEntries(comments.map((c) => [c.subject_id, c.n])),
   };
@@ -83,7 +97,7 @@ export async function getThread(subjectId: string): Promise<ThreadItem[]> {
       .selectFrom("flags as f")
       .innerJoin("users as u", "u.id", "f.flagged_by")
       .leftJoin("users as c", "c.id", "f.cleared_by")
-      .select(["f.id", "f.flagged_at", "u.name as flagged_by", "f.cleared_at", "c.name as cleared_by"])
+      .select(["f.id", "f.flagged_at", "f.flagged_by", "u.name", "f.cleared_at", "c.name as cleared_by", "f.comment_id"])
       .where("f.subject_id", "=", subjectId)
       .execute(),
   ]);
@@ -99,9 +113,9 @@ export async function getThread(subjectId: string): Promise<ThreadItem[]> {
     known.flatMap(({ row, key }, i) =>
       row.comment_id === id ? [{ ...infos[i], key, inline: row.inline, label: row.label }] : [],
     );
-  const items: ThreadItem[] = [
-    ...comments.map((c) => ({
-      kind: "comment" as const,
+  return toThread(
+    comments.map((c) => ({
+      kind: "comment",
       id: c.id,
       authorId: c.author_id,
       author: c.name,
@@ -111,14 +125,16 @@ export async function getThread(subjectId: string): Promise<ThreadItem[]> {
       at: c.created_at.toISOString(),
       editedAt: c.edited_at?.toISOString() ?? null,
     })),
-    ...flags.flatMap((f) => [
-      { kind: "flag" as const, id: `flag-${f.id}`, set: true, by: f.flagged_by, at: f.flagged_at.toISOString() },
-      ...(f.cleared_at
-        ? [{ kind: "flag" as const, id: `clear-${f.id}`, set: false, by: f.cleared_by ?? "", at: f.cleared_at.toISOString() }]
-        : []),
-    ]),
-  ];
-  return items.sort((a, b) => a.at.localeCompare(b.at));
+    flags.map((f) => ({
+      id: f.id,
+      by: f.name,
+      byId: f.flagged_by,
+      at: f.flagged_at.toISOString(),
+      clearedBy: f.cleared_by,
+      clearedAt: f.cleared_at?.toISOString() ?? null,
+      commentId: f.comment_id,
+    })),
+  );
 }
 
 /** Null if it can't be read. Pages then leave it out, instead of failing with it. */

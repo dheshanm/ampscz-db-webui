@@ -1,55 +1,32 @@
 "use client";
 
-import { Flag, MessageSquare, Star } from "lucide-react";
-import { usePathname, useSearchParams } from "next/navigation";
-import { type ComponentProps, useId, useLayoutEffect, useOptimistic, useState, useTransition } from "react";
-import { toast } from "sonner";
-import Link from "@/components/nav/app-link";
+import { Flag, MessageSquare } from "lucide-react";
+import { useLayoutEffect } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Spinner } from "@/components/ui/spinner";
-import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { featureSubject, restoreFlag, setFlag, unfeatureSubject } from "@/lib/annotations/actions";
-import type { FeaturedMark, FlagMark } from "@/lib/annotations/marks";
-import type { ThreadItem } from "@/lib/annotations/thread";
-import { CAPTION_MAX } from "@/lib/annotations/validate";
 import { fmtLocalTime } from "@/lib/format";
-import { withoutScope } from "@/lib/routes";
 import { cn, SELECTED } from "@/lib/utils";
-import { COMMENTS_PANEL_ID, type Thread, useComments } from "./comments-provider";
-import { save } from "./save";
+import { CLEAR_FLAG_ID, COMMENTS_PANEL_ID, type Thread, useComments } from "./comments-provider";
 
-/** What people wrote about a subject, in the app header: flag for review, featured as an example, comments. */
-export function SubjectMarks({
-  subjectId,
-  flag,
-  featured,
-  thread,
-  viewerId,
-}: {
-  subjectId: string;
-  flag: FlagMark | null;
-  featured: FeaturedMark | null;
-  thread: ThreadItem[];
-  /** Null if they have to sign in again before they can write. */
-  viewerId: string | null;
-}) {
+/**
+ * What people wrote about a subject, in the app header: its flag and comments. Both are in the panel.
+ * `viewerId` is null if they have to sign in again before they can write.
+ */
+export function SubjectMarks({ subjectId, flag, thread, viewerId }: Thread) {
+  const { show } = useComments();
+  // The panel is part of the layout, which doesn't know the subject.
+  useLayoutEffect(() => show({ subjectId, flag, thread, viewerId }), [show, subjectId, flag, thread, viewerId]);
   return (
     <div className="flex items-center gap-1">
       <FlagButton subjectId={subjectId} flag={flag} />
-      <FeatureButton subjectId={subjectId} featured={featured} />
-      <CommentsButton subjectId={subjectId} thread={thread} viewerId={viewerId} />
+      <CommentsButton n={thread.filter((t) => t.kind === "comment").length} />
     </div>
   );
 }
 
-/** Opens the panel, and gives it the thread: the panel is part of the layout, which doesn't know the subject. */
-function CommentsButton({ subjectId, thread, viewerId }: Thread) {
-  const { open, setOpen, show } = useComments();
-  useLayoutEffect(() => show({ subjectId, thread, viewerId }), [show, subjectId, thread, viewerId]);
-  const n = thread.filter((t) => t.kind === "comment").length;
+function CommentsButton({ n }: { n: number }) {
+  const { open, setOpen } = useComments();
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -71,141 +48,45 @@ function CommentsButton({ subjectId, thread, viewerId }: Thread) {
   );
 }
 
-function MarkButton({ on, className, ...props }: ComponentProps<typeof Button> & { on: boolean }) {
-  return (
-    <Button
-      variant="outline"
-      size="icon-sm"
-      className={cn(on ? cn(SELECTED, "[&_svg]:fill-current") : "text-muted-foreground", className)}
-      {...props}
-    />
-  );
-}
+/** Saves nothing itself: the flag is set and cleared in the panel, where the reason for it is. */
+function FlagButton({ subjectId, flag }: Pick<Thread, "subjectId" | "flag">) {
+  const { write, openToRead } = useComments();
 
-function FlagButton({ subjectId, flag }: { subjectId: string; flag: FlagMark | null }) {
-  const [, startTransition] = useTransition();
-  const [on, setOn] = useOptimistic(flag !== null);
-
-  const change = () =>
-    startTransition(async () => {
-      setOn(!on);
-      if (!(await save(setFlag(subjectId, !on))) || !on) return;
-      toast(`Flag of ${subjectId} cleared`, {
-        action: { label: "Undo", onClick: () => void save(restoreFlag(subjectId)) },
-      });
-    });
+  const showFlag = () => {
+    flushSync(openToRead);
+    document.querySelector(`#${COMMENTS_PANEL_ID} [data-comment="${flag?.note?.id}"]`)?.scrollIntoView({ block: "center" });
+    document.getElementById(CLEAR_FLAG_ID)?.focus();
+  };
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <MarkButton on={on} aria-pressed={on} aria-label="Flag for review" onClick={change}>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={flag ? "Flagged: show why, or clear the flag" : "Flag this subject"}
+          className={cn(
+            "w-7 px-0 @min-[40rem]/header:w-auto @min-[40rem]/header:px-2.5",
+            flag ? cn(SELECTED, "[&_svg]:fill-current") : "text-muted-foreground",
+          )}
+          onClick={flag ? showFlag : () => write(subjectId, { kind: "flag" })}
+        >
           <Flag />
-        </MarkButton>
+          <span className="hidden @min-[40rem]/header:inline">{flag ? "Flagged" : "Flag"}</span>
+        </Button>
       </TooltipTrigger>
       <TooltipContent>
-        {on ? (
-          <span>
-            Flagged for review{flag && ` by ${flag.by}, ${fmtLocalTime(flag.at)}`}
-            <br />
-            Click to clear, for everyone
+        {flag ? (
+          <span className="grid gap-0.5">
+            {flag.note && <span className="line-clamp-4 wrap-anywhere">{flag.note.text}</span>}
+            <span className={flag.note ? "opacity-70" : undefined}>
+              Flagged by {flag.by}, {fmtLocalTime(flag.at)}
+            </span>
           </span>
         ) : (
-          "Flag for review, for everyone to see"
+          "Flag this subject, for everyone to see"
         )}
       </TooltipContent>
     </Tooltip>
-  );
-}
-
-function FeatureButton({ subjectId, featured }: { subjectId: string; featured: FeaturedMark | null }) {
-  const [open, setOpen] = useState(false);
-  const label = featured ? `Featured: ${featured.caption}` : "Feature as an example";
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <MarkButton on={featured !== null} aria-label={label} className="hidden @min-[26rem]/header:inline-flex">
-              <Star />
-            </MarkButton>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-      </Tooltip>
-      <PopoverContent align="start" className="w-80 whitespace-normal">
-        <FeatureForm subjectId={subjectId} featured={featured} onDone={() => setOpen(false)} />
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function FeatureForm({ subjectId, featured, onDone }: { subjectId: string; featured: FeaturedMark | null; onDone: () => void }) {
-  const id = useId();
-  const here = withoutScope(usePathname(), useSearchParams().toString());
-  const [caption, setCaption] = useState(featured?.caption ?? "");
-  const [moveHere, setMoveHere] = useState(false);
-  const [pending, startTransition] = useTransition();
-  const elsewhere = featured !== null && featured.path !== here;
-
-  const run = (action: () => ReturnType<typeof featureSubject>) =>
-    startTransition(async () => {
-      if (await save(action())) onDone();
-    });
-
-  return (
-    <form
-      className="grid gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        run(() => featureSubject(subjectId, caption, elsewhere && !moveHere ? featured.path : here));
-      }}
-    >
-      <div className="grid gap-1.5">
-        <label htmlFor={`${id}-caption`} className="font-medium">
-          Example of
-        </label>
-        <Input
-          id={`${id}-caption`}
-          value={caption}
-          onChange={(e) => setCaption(e.target.value)}
-          maxLength={CAPTION_MAX}
-          placeholder="Several dose changes of one drug"
-          autoComplete="off"
-        />
-        <p className="text-xs text-muted-foreground">
-          {featured
-            ? `Featured by ${featured.by}, ${fmtLocalTime(featured.at)}.`
-            : "Shown to everyone on the Overview, with a link to the page you are on."}
-        </p>
-      </div>
-      {elsewhere && (
-        <div className="grid gap-1.5 text-xs">
-          <label className="flex items-center gap-2">
-            <Switch size="sm" checked={moveHere} onCheckedChange={setMoveHere} />
-            Link to this page instead
-          </label>
-          <Link href={featured.path} className="w-fit text-muted-foreground underline underline-offset-2" onClick={onDone}>
-            Open the page it links to now
-          </Link>
-        </div>
-      )}
-      <div className="flex items-center gap-2">
-        <Button type="submit" size="sm" disabled={pending || caption.trim() === ""}>
-          {pending && <Spinner />}
-          {featured ? "Save" : "Feature"}
-        </Button>
-        {featured && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={pending}
-            onClick={() => run(() => unfeatureSubject(subjectId))}
-          >
-            Remove
-          </Button>
-        )}
-      </div>
-    </form>
   );
 }

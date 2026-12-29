@@ -1,6 +1,6 @@
 "use client";
 
-import { Link2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Flag, Link2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useParams, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -72,6 +72,12 @@ export function Comment({
           </span>
           {!editing && <CommentMenu comment={comment} own={own} onEdit={() => setEditing(true)} />}
         </div>
+        {comment.flagNote && (
+          <p className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
+            <Flag className="size-3 shrink-0 fill-current" aria-hidden />
+            {comment.flagNote === "set" ? "Flagged the subject" : "Why it was flagged"}
+          </p>
+        )}
         {about && (
           <p className="mb-1 text-xs text-muted-foreground">
             On <RefLink to={about} />
@@ -165,7 +171,10 @@ function CommentMenu({ comment, own, onEdit }: { comment: ThreadComment; own: bo
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this comment?</AlertDialogTitle>
-            <AlertDialogDescription>It disappears for everyone. You can&apos;t bring it back from here.</AlertDialogDescription>
+            <AlertDialogDescription>
+              It disappears for everyone. You can&apos;t bring it back from here.
+              {comment.flagNote && " This doesn't change the flag."}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

@@ -69,7 +69,6 @@ export async function SubjectBar({
           key={subject.id}
           subjectId={subject.id}
           flag={marks.flags[subject.id] ?? null}
-          featured={marks.featured[subject.id] ?? null}
           thread={thread}
           viewerId={viewer.signInRequired ? (viewer.user?.id ?? null) : GUEST.id}
         />
