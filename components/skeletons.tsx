@@ -325,10 +325,7 @@ export function SubjectsSkeleton() {
     <Loading className="space-y-3">
       <Controls widths={["w-48", "w-44", "w-44", "w-44", "w-44"]} />
       <Skeleton className="h-5 w-40" />
-      <Rows
-        columns={["Subject", "Network", "Site", "Cohort", "Flag, comments", "Form records", "Last source update"]}
-        rows={18}
-      />
+      <Rows columns={["Subject", "Network", "Site", "Cohort", "Flag, notes", "Form records", "Last source update"]} rows={18} />
     </Loading>
   );
 }

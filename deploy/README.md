@@ -78,7 +78,7 @@ The tables of the `webui` schema stay as they are: migrations only add, so older
 
 ## Troubleshooting
 
-- "Flags and comments are unavailable" in the log: the `webui` schema couldn't be created or reached. The forms still work, and it tries again every half minute.
+- "Flags and notes are unavailable" in the log: the `webui` schema couldn't be created or reached. The forms still work, and it tries again every half minute.
 - `journalctl -u ampscz-db-webui`: the container exits at once if the sign-in settings are missing or incomplete, and names them.
 - "The sign-in service can't be reached": the app couldn't load the discovery URL. It retries on the next sign-in. `unable to get local issuer certificate` in the log means `root_ca.crt` is missing or wrong.
 - Sign everyone out: change `BETTER_AUTH_SECRET` and restart.

@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquare } from "lucide-react";
+import { NotebookPen } from "lucide-react";
 import { useParams } from "next/navigation";
 import { flushSync } from "react-dom";
 import type { VariableKey } from "@/lib/annotations/refs";
@@ -23,7 +23,7 @@ export function VariableComments({
   if (!subjectId || shown?.subjectId !== subjectId) return null;
   const n = countOn({ event, field });
   if (n === 0 && (onlyCount || shown.viewerId === null)) return null;
-  const text = n === 0 ? "Comment on this variable" : `${n} ${n === 1 ? "comment" : "comments"} on this variable`;
+  const text = n === 0 ? "Add a note on this variable" : `${n} ${n === 1 ? "note" : "notes"} on this variable`;
   return (
     <button
       type="button"
@@ -42,7 +42,7 @@ export function VariableComments({
         className,
       )}
     >
-      <MessageSquare className="size-3" />
+      <NotebookPen className="size-3" />
       {n > 0 && n}
     </button>
   );

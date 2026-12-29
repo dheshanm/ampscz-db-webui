@@ -58,7 +58,7 @@ function OpenPanel({ subjectId, linked }: { subjectId: string; linked: number | 
   return (
     <aside
       id={COMMENTS_PANEL_ID}
-      aria-label={`Comments on ${subjectId}`}
+      aria-label={`Notes on ${subjectId}`}
       className="fixed inset-y-0 right-0 z-40 flex h-svh w-full shrink-0 flex-col border-l bg-background shadow-lg sm:w-96 xl:sticky xl:top-0 xl:shadow-none"
       onKeyDown={(e) => {
         if (e.key === "Escape" && !e.defaultPrevented) setOpen(false);
@@ -66,9 +66,9 @@ function OpenPanel({ subjectId, linked }: { subjectId: string; linked: number | 
     >
       <div className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
         <h2 className="text-sm font-medium">
-          Comments on <span className="font-mono">{subjectId}</span>
+          Notes on <span className="font-mono">{subjectId}</span>
         </h2>
-        <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Close comments" onClick={() => setOpen(false)}>
+        <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Close notes" onClick={() => setOpen(false)}>
           <X />
         </Button>
       </div>
@@ -97,8 +97,8 @@ function ThreadView({ subjectId, flag, thread, viewerId, linked, focus }: Thread
   const [label, submitLabel] = flagging
     ? ["Why? (optional)", "Flag"]
     : addingWhy
-      ? ["Why is it flagged?", "Add"]
-      : ["Write a comment. @ mentions a medication or variable", "Comment"];
+      ? ["Why is it flagged?", "Add note"]
+      : ["Write a note. @ mentions a medication or variable", "Add note"];
 
   const send = (text: CommentText) => {
     if (flagging) return flagSubject(subjectId, text.body.trim() === "" ? null : text, here);
@@ -112,7 +112,7 @@ function ThreadView({ subjectId, flag, thread, viewerId, linked, focus }: Thread
       <Items thread={thread} viewerId={viewerId} linked={linked} variable={variable} />
       <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-2 border-t p-4">
         {viewerId === null ? (
-          <p className="text-sm text-muted-foreground">Sign out and in again to write a comment.</p>
+          <p className="text-sm text-muted-foreground">Sign out and in again to write a note.</p>
         ) : (
           <>
             {(variable || flagging || addingWhy) && (
@@ -133,8 +133,8 @@ function ThreadView({ subjectId, flag, thread, viewerId, linked, focus }: Thread
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    aria-label={flagging ? "Only comment, without flagging" : "Comment on the subject instead"}
-                    title={flagging ? "Only comment, without flagging" : "Comment on the subject instead"}
+                    aria-label={flagging ? "Only add a note, without flagging" : "Add a note on the subject instead"}
+                    title={flagging ? "Only add a note, without flagging" : "Add a note on the subject instead"}
                     onClick={() => setAbout(subjectId, undefined)}
                   >
                     <X />
@@ -142,7 +142,7 @@ function ThreadView({ subjectId, flag, thread, viewerId, linked, focus }: Thread
                 </div>
                 {onVariable > 0 && (
                   <span className="text-muted-foreground">
-                    {onVariable} {onVariable === 1 ? "comment" : "comments"} on it, highlighted above
+                    {onVariable} {onVariable === 1 ? "note" : "notes"} on it, highlighted above
                   </span>
                 )}
               </div>
@@ -247,8 +247,8 @@ function Items({
     return (
       <Empty>
         <EmptyHeader>
-          <EmptyTitle>No comments yet</EmptyTitle>
-          <EmptyDescription>Each comment links to the page it was written on.</EmptyDescription>
+          <EmptyTitle>No notes yet</EmptyTitle>
+          <EmptyDescription>Each note links to the page it was written on.</EmptyDescription>
         </EmptyHeader>
       </Empty>
     );

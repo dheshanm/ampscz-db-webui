@@ -41,7 +41,7 @@ export const refKey = z.discriminatedUnion("kind", [
 ]);
 
 export const REFS_MAX = 20;
-const refs = z.array(refKey).max(REFS_MAX, `Mention at most ${REFS_MAX} things in a comment.`);
+const refs = z.array(refKey).max(REFS_MAX, `Mention at most ${REFS_MAX} things in a note.`);
 const oneRefEach = (v: { body: string; refs: unknown[] }) => v.body.split(MENTION_CHAR).length - 1 === v.refs.length;
 const REFS_MESSAGE = "The mentions don't match the text.";
 

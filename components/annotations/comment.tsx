@@ -87,7 +87,7 @@ export function Comment({
           <Composer
             autoFocus
             initial={commentToDoc(comment.body, mentions)}
-            label="Edit comment"
+            label="Edit note"
             submitLabel="Save"
             onCancel={() => setEditing(false)}
             onSubmit={async (text) => {
@@ -141,7 +141,7 @@ function CommentMenu({ comment, own, onEdit }: { comment: ThreadComment; own: bo
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={`More for the comment by ${comment.author}`}
+            aria-label={`More for the note by ${comment.author}`}
             className="ml-auto text-muted-foreground"
           >
             <MoreHorizontal />
@@ -170,7 +170,7 @@ function CommentMenu({ comment, own, onEdit }: { comment: ThreadComment; own: bo
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this comment?</AlertDialogTitle>
+            <AlertDialogTitle>Delete this note?</AlertDialogTitle>
             <AlertDialogDescription>
               It disappears for everyone. You can&apos;t bring it back from here.
               {comment.flagNote && " This doesn't change the flag."}

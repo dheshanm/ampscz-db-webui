@@ -222,6 +222,6 @@ async function changeOwnComment(
     .where("deleted_at", "is", null)
     .returning("subject_id")
     .executeTakeFirst();
-  if (!changed) throw new Refused("Only the author can change a comment, and this one may be deleted.");
+  if (!changed) throw new Refused("Only the author can change a note, and this one may be deleted.");
   return changed.subject_id;
 }

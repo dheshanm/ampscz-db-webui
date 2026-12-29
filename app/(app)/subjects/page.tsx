@@ -1,4 +1,4 @@
-import { Flag, MessageSquare } from "lucide-react";
+import { Flag, NotebookPen } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "@/components/nav/app-link";
 import { Reveal } from "@/components/reveal";
@@ -65,7 +65,7 @@ async function SubjectsContent({ searchParams }: Pick<PageProps<"/subjects">, "s
               <th className="px-3 py-2 font-medium">Network</th>
               <th className="px-3 py-2 font-medium">Site</th>
               <th className="px-3 py-2 font-medium">Cohort</th>
-              <th className="px-3 py-2 font-medium">Flag, comments</th>
+              <th className="px-3 py-2 font-medium">Flag, notes</th>
               <th className="px-3 py-2 text-right font-medium">Form records</th>
               <th className="px-3 py-2 font-medium">Last source update</th>
             </tr>
@@ -121,10 +121,10 @@ function SubjectMarkIcons({ id, marks }: { id: string; marks: Marks | null }) {
         </span>
       )}
       {comments && (
-        <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums" title="Comments">
-          <MessageSquare className="size-3.5" aria-hidden />
+        <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums" title="Notes">
+          <NotebookPen className="size-3.5" aria-hidden />
           {comments}
-          <span className="sr-only">comments</span>
+          <span className="sr-only">notes</span>
         </span>
       )}
     </span>

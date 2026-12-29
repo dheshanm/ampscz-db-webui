@@ -1229,7 +1229,7 @@ const entryValues = (r: TimelineRow) => [
   ...(fieldStates(r.med).compliance === "notAsked" ? [] : [complianceText(r) || "?%"]),
 ];
 
-const CLICK_MENTIONS = "Click to mention this entry in the comment";
+const CLICK_MENTIONS = "Click to mention this entry in the note";
 
 /** For the link of an entry: while the `@` list of a comment is open, a click mentions the entry. */
 function usePickable(row: TimelineRow | null) {

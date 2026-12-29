@@ -60,7 +60,9 @@ export function RefLink({ to }: { to: ThreadRef }) {
           {family && ` · ${family.label}`}
         </p>
         <p className="mb-1.5 font-medium wrap-anywhere">{to.label}</p>
-        {to.problem && <p className="mb-1.5 text-amber-700 dark:text-amber-400">Changed since the comment. {to.problem}</p>}
+        {to.problem && (
+          <p className="mb-1.5 text-amber-700 dark:text-amber-400">Changed since the note was written. {to.problem}</p>
+        )}
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
           {to.facts.map((f) => (
             <div key={f.label} className="contents">

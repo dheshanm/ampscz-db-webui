@@ -1,4 +1,7 @@
-/** What the comment panel shows for a subject, oldest first. Times are ISO strings. */
+/**
+ * What the panel shows for a subject, oldest first. Times are ISO strings.
+ * The interface calls comments "notes". Code, tables and links (`?comment=`) keep the older name.
+ */
 import type { ThreadRef, VariableKey } from "./refs";
 
 export interface ThreadComment {

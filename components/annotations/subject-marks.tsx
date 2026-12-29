@@ -1,6 +1,6 @@
 "use client";
 
-import { Flag, MessageSquare } from "lucide-react";
+import { Flag, NotebookPen } from "lucide-react";
 import { useLayoutEffect } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { fmtLocalTime } from "@/lib/format";
 import { cn, SELECTED } from "@/lib/utils";
 import { CLEAR_FLAG_ID, COMMENTS_PANEL_ID, type Thread, useComments } from "./comments-provider";
+
+/** For a button that only has its icon left when the header is too narrow for the text. */
+const ICON_IF_NARROW = "w-7 px-0 @min-[40rem]/header:w-auto @min-[40rem]/header:px-2.5";
 
 /**
  * What people wrote about a subject, in the app header: its flag and comments. Both are in the panel.
@@ -32,18 +35,19 @@ function CommentsButton({ n }: { n: number }) {
       <TooltipTrigger asChild>
         <Button
           variant="outline"
-          size={n > 0 ? "sm" : "icon-sm"}
+          size="sm"
           aria-expanded={open}
           aria-controls={COMMENTS_PANEL_ID}
-          aria-label={n > 0 ? `Comments (${n})` : "Comments"}
-          className={cn("tabular-nums", open ? SELECTED : n === 0 && "text-muted-foreground")}
+          aria-label={n > 0 ? `Notes (${n})` : "Notes"}
+          className={cn("tabular-nums", n === 0 && ICON_IF_NARROW, open ? SELECTED : n === 0 && "text-muted-foreground")}
           onClick={() => setOpen(!open)}
         >
-          <MessageSquare />
+          <NotebookPen />
+          <span className="hidden @min-[40rem]/header:inline">Notes</span>
           {n > 0 && n}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{open ? "Close comments" : n > 0 ? "Read and write comments" : "Write a comment"}</TooltipContent>
+      <TooltipContent>{open ? "Close notes" : n > 0 ? "Read and write notes" : "Write a note"}</TooltipContent>
     </Tooltip>
   );
 }
@@ -65,10 +69,7 @@ function FlagButton({ subjectId, flag }: Pick<Thread, "subjectId" | "flag">) {
           variant="outline"
           size="sm"
           aria-label={flag ? "Flagged: show why, or clear the flag" : "Flag this subject"}
-          className={cn(
-            "w-7 px-0 @min-[40rem]/header:w-auto @min-[40rem]/header:px-2.5",
-            flag ? cn(SELECTED, "[&_svg]:fill-current") : "text-muted-foreground",
-          )}
+          className={cn(ICON_IF_NARROW, flag ? cn(SELECTED, "[&_svg]:fill-current") : "text-muted-foreground")}
           onClick={flag ? showFlag : () => write(subjectId, { kind: "flag" })}
         >
           <Flag />
