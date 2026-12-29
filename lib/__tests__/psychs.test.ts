@@ -241,6 +241,22 @@ describe("summary above the forms", () => {
     expect(events("month_3_arm_1", "psychs_p1p8_fu")).toEqual(["month_1_arm_1", "screening_arm_1"]);
   });
 
+  it("has the course of the totals, with gaps and visits without a total", () => {
+    const { course } = summarizePsychs(
+      { ...values, month_6_arm_1: visit("followUp", 2, { "4d1": null }) },
+      "month_1_arm_1",
+      "psychs_p9ac32_fu",
+    )!;
+    expect(course.map((v) => [v.event.replace("_arm_1", ""), v.form, v.scores?.psychs ?? null, v.nRated])).toEqual([
+      ["screening", "psychs_p9ac32", 45, 15],
+      ["baseline", null, null, 0],
+      ["month_1", "psychs_p9ac32_fu", 30, 15],
+      ["month_2", null, null, 0],
+      ["month_3", "psychs_p9ac32_fu", 15, 15],
+      ["month_6", "psychs_p9ac32_fu", null, 14],
+    ]);
+  });
+
   it("points out a longer time frame only if it was higher", () => {
     const of = (version: Version, more: Record<string, unknown>) =>
       longerPeak(evaluatePsychs(visit(version, 3, more))!.ratings[0]);

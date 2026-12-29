@@ -8,8 +8,8 @@ const MOVES: Record<string, [number, number]> = {
 };
 
 /** A grid as one tab stop: arrow keys move between its cells. */
-export function useGridKeys(rows: number, cols: number) {
-  const table = useRef<HTMLTableElement>(null);
+export function useGridKeys<T extends HTMLElement = HTMLTableElement>(rows: number, cols: number) {
+  const table = useRef<T>(null);
   const [active, setActive] = useState<[number, number]>([0, 0]);
   // The grid can shrink.
   const row = Math.min(active[0], rows - 1);
@@ -19,7 +19,7 @@ export function useGridKeys(rows: number, cols: number) {
     table,
     row,
     col,
-    /** On the table's key presses. */
+    /** On the key presses of `table`, the element around the cells. */
     move: (e: KeyboardEvent) => {
       const step = MOVES[e.key];
       if (!step) return;

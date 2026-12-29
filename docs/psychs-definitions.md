@@ -90,6 +90,10 @@ groups of the SIPS and CAARMS totals were found by comparing with it. On 2026-12
 
 A frequency is needed only for symptoms with a severity above 0.
 
+The tab charts all three above each other, or one of them. They are never on one axis, not even as percentages: hardly anyone gets above half
+of the PSYCHS range, so that it would always look milder than the others. They can move in opposite directions: between two visits of CHR
+participants they did in 25% of the cases (2,224 of 9,049, on 2026-12-29).
+
 ## Criteria
 
 All are read from the form's own results. Of those with four variables, each stands for a phase: progression, persistence, partial
@@ -131,6 +135,9 @@ remission, full remission.
   follow it. It holds until the page is reloaded.
 - The grey bar behind a symptom is its severity at that earlier visit. "Was 4" is only written if it changed.
 - A red triangle up means worse than at that visit, a green one down better.
+- The line next to a total shows it at all visits, from the first to the last one with ratings, also those after this visit. It breaks at
+  visits without a total. Visits are evenly spaced. Each total has its own scale, up to at least a third of its range: a few
+  points must not look like a swing.
 - The tick beyond a bar (max 5) is the highest severity since the previous visit; at screening, the highest ever.
 
 ## Open points for the PIs

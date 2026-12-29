@@ -13,5 +13,5 @@ export const PSYCHOSIS_TEXTS: Record<PsychosisTime, string> = {
 };
 
 /** Why a visit has no total. */
-export const noTotalText = ({ nRated }: PsychsResult) =>
+export const noTotalText = ({ nRated }: Pick<PsychsResult, "nRated">) =>
   nRated < SYMPTOMS.length ? `${nRated} of ${SYMPTOMS.length} rated` : "Frequency missing";

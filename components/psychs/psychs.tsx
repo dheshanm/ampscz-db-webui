@@ -53,10 +53,11 @@ export function Psychs({
   conversion: (Conversion & { day: number | null }) | null;
 }) {
   const url = useUrlState();
-  const score = SCORE_KEYS.find((k) => k === url.get("score")) ?? "psychs";
+  const score = SCORE_KEYS.find((k) => k === url.get("score")) ?? null;
+  const scores = score ? [score] : SCORE_KEYS;
   const open = url.setOf("open");
   /** Rows of the arrow keys, from top to bottom. */
-  const rows = ["status", "score", ...SYMPTOMS.flatMap((s) => symptomRowKeys(s.n, open.has(String(s.n))))];
+  const rows = ["status", ...scores, ...SYMPTOMS.flatMap((s) => symptomRowKeys(s.n, open.has(String(s.n))))];
   const { table, move, cellProps } = useGridKeys(rows.length, visits.length);
   const rowOf = (key: string) => rows.indexOf(key);
   const results = visits.flatMap((v) => v.result ?? []);
@@ -86,13 +87,15 @@ export function Psychs({
         >
           <div role="group" aria-label="Total score" className="flex items-center gap-1.5">
             <span className="text-muted-foreground">Total score</span>
+            <PressButton
+              pressed={score === null}
+              title="All three above each other, each with its own axis"
+              onClick={() => url.set("score", null)}
+            >
+              All
+            </PressButton>
             {SCORE_KEYS.map((k) => (
-              <PressButton
-                key={k}
-                pressed={k === score}
-                title={SCORES[k].text}
-                onClick={() => url.set("score", k === "psychs" ? null : k)}
-              >
+              <PressButton key={k} pressed={k === score} title={SCORES[k].text} onClick={() => url.set("score", k)}>
                 {SCORES[k].label.replace(" total", "")}
               </PressButton>
             ))}
@@ -127,7 +130,9 @@ export function Psychs({
               ),
             )}
           </tr>
-          <ScoreRow visits={visits} score={score} cell={(i) => cellProps(rowOf("score"), i)} />
+          {scores.map((k) => (
+            <ScoreRow key={k} visits={visits} score={k} compact={score === null} cell={(i) => cellProps(rowOf(k), i)} />
+          ))}
           {GROUPS.map((group) => (
             <Fragment key={group}>
               <GroupRow label={SYMPTOM_GROUPS[group]} visits={visits} />
@@ -181,7 +186,17 @@ function StatusCell({ visit, result: r, cell }: { visit: PsychsColumn; result: P
   );
 }
 
-function ScoreRow({ visits, score, cell }: { visits: PsychsColumn[]; score: ScoreKey; cell: (column: number) => object }) {
+function ScoreRow({
+  visits,
+  score,
+  compact,
+  cell,
+}: {
+  visits: PsychsColumn[];
+  score: ScoreKey;
+  compact: boolean;
+  cell: (column: number) => object;
+}) {
   const { label, max: scaleMax } = SCORES[score];
   const max = axisMax(
     visits.map((v) => v.result?.scores[score] ?? null),
@@ -200,6 +215,7 @@ function ScoreRow({ visits, score, cell }: { visits: PsychsColumn[]; score: Scor
       <td colSpan={visits.length} className={CELL}>
         <ScoreTrend
           max={max}
+          compact={compact}
           emptyFill={MISSING_FILL}
           cellProps={cell}
           points={visits.map((v) => {

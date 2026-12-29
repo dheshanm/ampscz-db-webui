@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ChangeMark } from "@/components/charts/change-mark";
 import { RatingBar } from "@/components/charts/rating-bar";
 import { SeverityMark } from "@/components/charts/severity";
+import { SparkDot } from "@/components/charts/spark-trend";
 import { MISSING_FILL } from "@/components/subject/visit-table";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -72,6 +73,19 @@ export function VisitsLegend({ missing }: { missing: boolean }) {
       {missing && (
         <Item mark={<span className="h-3.5 w-5 rounded-sm border" style={MISSING_FILL} />}>No PSYCHS at this visit</Item>
       )}
+    </Part>
+  );
+}
+
+/** For the lines next to the totals of the summary. */
+export function SparkLegend({ now, previous }: { now: string; previous: string | null }) {
+  return (
+    <Part title="Totals over the visits">
+      <Item mark={<SparkDot mark="now" />}>This visit, {now}</Item>
+      {previous && <Item mark={<SparkDot mark="before" />}>Compared with, {previous}</Item>}
+      <Item mark={<span className="h-px w-5 bg-(--viz-1)" />}>
+        Evenly spaced visits, whatever the time between them. Each total has its own scale: compare the numbers, not the heights
+      </Item>
     </Part>
   );
 }

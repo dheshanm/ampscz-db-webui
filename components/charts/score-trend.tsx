@@ -10,7 +10,9 @@ const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-v
 
 /** Space for the numbers above the points and for the line on 0. The axis needs the same (ScoreAxis). */
 const PLOT = "absolute inset-x-0 top-7 bottom-2.5";
-export const TREND_HEIGHT = "h-26";
+const HEIGHT = "h-26";
+/** For several trends above each other. */
+const COMPACT_HEIGHT = "h-20";
 
 export interface TrendPoint {
   key: string;
@@ -38,12 +40,14 @@ export function axisMax(values: (number | null)[], max: number): number {
 export function ScoreTrend({
   points,
   max,
+  compact,
   emptyFill,
   cellProps,
 }: {
   /** null = no visit. */
   points: (TrendPoint | null)[];
   max: number;
+  compact?: boolean;
   /** Behind the columns without a visit. */
   emptyFill: React.CSSProperties;
   /** Arrow keys (useGridKeys), by column. */
@@ -59,7 +63,7 @@ export function ScoreTrend({
   });
 
   return (
-    <div className={cn("relative", TREND_HEIGHT)}>
+    <div className={cn("relative", compact ? COMPACT_HEIGHT : HEIGHT)}>
       <div className={cn(PLOT, "pointer-events-none border-b border-(--viz-other)")}>
         <div className="absolute inset-x-0 top-0 border-t border-(--viz-grid)" />
         <svg aria-hidden className="absolute inset-0 size-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">

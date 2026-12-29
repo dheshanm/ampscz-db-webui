@@ -4,6 +4,9 @@ import { Table2 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { ChangeMark } from "@/components/charts/change-mark";
 import { RatingBar } from "@/components/charts/rating-bar";
+import { axisMax } from "@/components/charts/score-trend";
+import { SparkTrend } from "@/components/charts/spark-trend";
+import { useGridKeys } from "@/components/charts/use-grid-keys";
 import { FieldLink } from "@/components/form-view/field-link";
 import { FormSummary, SummaryPart } from "@/components/form-view/form-summary";
 import { Hint } from "@/components/hint";
@@ -13,7 +16,7 @@ import { fieldHref } from "@/components/subject/visit-table";
 import { TooltipCard } from "@/components/tooltip-card";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
-import { eventLabel } from "@/lib/events";
+import { eventLabel, eventShortLabel } from "@/lib/events";
 import {
   ATTENUATED,
   CRITERIA,
@@ -39,10 +42,10 @@ import {
   TERMS,
 } from "@/lib/psychs/catalog";
 import { partsOf, type PsychsResult, type VisitCriterion } from "@/lib/psychs/evaluate";
-import { type EarlierVisit, longerPeak, type PsychsVisitSummary } from "@/lib/psychs/visit";
+import { type CourseVisit, type EarlierVisit, longerPeak, type PsychsVisitSummary } from "@/lib/psychs/visit";
 import { cn } from "@/lib/utils";
 import { CriterionCard, CriterionMark, criterionText } from "./criterion";
-import { BarsLegend, PsychsLegend } from "./legend";
+import { BarsLegend, PsychsLegend, SparkLegend } from "./legend";
 import { StatusMark } from "./marks";
 import { RatingCard, severityText } from "./rating-card";
 import { noTotalText, PSYCHOSIS_SHORT, PSYCHOSIS_TEXTS } from "./texts";
@@ -77,13 +80,22 @@ function VariableLink({
 /** The whole interview at a glance, above each of its two forms. */
 export function PsychsSummary({
   event,
-  summary: { result: r, earlier },
+  summary: { result: r, earlier, course },
+  courseHrefs,
   acrossHref,
   ...place
-}: Place & { event: string; summary: PsychsVisitSummary; acrossHref: string }) {
+}: Place & {
+  event: string;
+  summary: PsychsVisitSummary;
+  /** The form at each visit of `course`. */
+  courseHrefs: (string | null)[];
+  acrossHref: string;
+}) {
   const [compareFirst, setCompareFirst] = useCompareFirst();
   /** Everything below compares with this one visit. */
   const previous = (compareFirst ? earlier.at(-1) : earlier[0]) ?? null;
+  const charted = SCORE_KEYS.filter((k) => course.filter((v) => v.scores && v.scores[k] !== null).length > 1);
+  const { table: totals, move, cellProps } = useGridKeys<HTMLDListElement>(charted.length, course.length);
   const met = r.criteria.flatMap((c, i) => (c.state === "met" ? [{ info: CRITERIA[i], criterion: c }] : []));
   const count = (state: VisitCriterion["state"], text: string) => {
     const n = r.criteria.filter((c) => c.state === state).length;
@@ -121,6 +133,7 @@ export function PsychsSummary({
             </div>
           )}
           <PsychsLegend statuses={statuses}>
+            {charted.length > 0 && <SparkLegend now={eventLabel(event)} previous={since} />}
             <BarsLegend longer={r.version === "screening" ? "earlier in life" : "since the previous visit"} previous={since} />
           </PsychsLegend>
           <Button variant="outline" size="xs" asChild>
@@ -148,9 +161,25 @@ export function PsychsSummary({
       >
         <div className="flex flex-wrap items-stretch gap-x-6 gap-y-3">
           <StatusCard result={r} previous={previous} event={event} place={place} />
-          <dl className="flex flex-wrap gap-x-6 gap-y-3">
+          <dl
+            ref={totals}
+            onKeyDown={move}
+            // With the lines, all three stay in one row down to 40rem: beside the status, or below it.
+            className={cn("flex flex-wrap gap-x-5 gap-y-3", charted.length > 0 && "min-w-0 flex-1 basis-[min(100%,40rem)]")}
+          >
             {SCORE_KEYS.map((k) => (
-              <Total key={k} score={k} result={r} previous={previous} />
+              <Total key={k} score={k} result={r} previous={previous}>
+                {charted.includes(k) && (
+                  <TotalCourse
+                    score={k}
+                    course={course}
+                    hrefs={courseHrefs}
+                    event={event}
+                    previous={previous}
+                    cell={(i) => cellProps(charted.indexOf(k), i)}
+                  />
+                )}
+              </Total>
             ))}
           </dl>
         </div>
@@ -319,13 +348,29 @@ const Change = ({ value, before, className }: { value: number | null; before: nu
   </span>
 );
 
-function Total({ score, result, previous }: { score: ScoreKey; result: PsychsResult; previous: EarlierVisit | null }) {
+function Total({
+  score,
+  result,
+  previous,
+  children,
+}: {
+  score: ScoreKey;
+  result: PsychsResult;
+  previous: EarlierVisit | null;
+  /** Its course, next to the number. */
+  children: ReactNode;
+}) {
   const { label, max, text, groups, parts } = SCORES[score];
   const values = partsOf(result.ratings, score);
   const value = result.scores[score];
   const before = previous?.result.scores[score] ?? null;
   return (
-    <div className="py-1.5 text-xs">
+    <div
+      className={cn(
+        "grid grid-cols-[minmax(5.5rem,auto)_minmax(0,1fr)] grid-rows-[auto_1fr] gap-x-3 py-1.5 text-xs",
+        children && "max-w-76 min-w-0 flex-1 basis-50",
+      )}
+    >
       <dt className="text-muted-foreground">
         <Hint
           card={
@@ -376,7 +421,65 @@ function Total({ score, result, previous }: { score: ScoreKey; result: PsychsRes
           </>
         )}
       </dd>
+      {children && <dd className="col-start-2 row-span-2 row-start-1">{children}</dd>}
     </div>
+  );
+}
+
+/** A total at all visits, with this one and the one compared with marked. */
+function TotalCourse({
+  score,
+  course,
+  hrefs,
+  event,
+  previous,
+  cell,
+}: {
+  score: ScoreKey;
+  course: CourseVisit[];
+  hrefs: (string | null)[];
+  event: string;
+  previous: EarlierVisit | null;
+  cell: (column: number) => object;
+}) {
+  const { label, max } = SCORES[score];
+  const values = course.map((v) => v.scores?.[score] ?? null);
+  const now = values[course.findIndex((v) => v.event === event)];
+  return (
+    <SparkTrend
+      // It has no numbers on its axis, so that a few points must not look like a swing.
+      max={Math.max(axisMax(values, max), max / 3)}
+      from={eventShortLabel(course[0].event)}
+      to={eventShortLabel(course.at(-1)!.event)}
+      cellProps={cell}
+      points={course.map((v, i) => {
+        const value = values[i];
+        const mark = v.event === event ? "now" : v.event === previous?.event ? "before" : null;
+        const text = value !== null ? `${value} of ${max}` : v.scores ? noTotalText(v) : "No PSYCHS";
+        const role = mark && (mark === "now" ? "The visit of this page" : "The visit it is compared with");
+        return {
+          key: v.event,
+          value,
+          mark,
+          href: hrefs[i],
+          label: [`${label}, ${eventLabel(v.event)}: ${text}`, role].filter(Boolean).join(", "),
+          tooltip: (
+            <TooltipCard className="space-y-0.5">
+              <div className="font-medium">
+                {label} · {eventLabel(v.event)}
+              </div>
+              <div className="tabular-nums">{text}</div>
+              {mark !== "now" && value !== null && now !== null && (
+                <div className="text-muted-foreground tabular-nums">
+                  {eventLabel(event)}: {now}
+                </div>
+              )}
+              {role && <div className="text-muted-foreground">{role}</div>}
+            </TooltipCard>
+          ),
+        };
+      })}
+    />
   );
 }
 

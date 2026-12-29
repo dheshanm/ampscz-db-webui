@@ -13,6 +13,7 @@ export function PsychsWidget({ form, subjectId, event, scope, values }: FormWidg
         event={event}
         summary={summary}
         otherHref={routes.form(subjectId, event, summary.otherForm, scope)}
+        courseHrefs={summary.course.map((v) => v.form && routes.form(subjectId, v.event, v.form, scope))}
         acrossHref={routes.psychs(subjectId, scope)}
       />
     )
